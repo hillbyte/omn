@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { and, eq } from 'drizzle-orm'
+import { and, desc, eq, ne } from 'drizzle-orm'
 import {
   db,
   events,
@@ -17,7 +17,7 @@ import { getProgramByEventId } from '../../lib/fund-summary'
 
 const createEventSchema = z.object({
   masjidId: z.string().uuid(),
-  type: z.enum(['fundraiser', 'iftar_fund', 'community', 'volunteer_drive']),
+  type: z.enum(['fundraiser', 'iftar_fund', 'urgent_need', 'community', 'volunteer_drive']),
   title: z.string().min(3).max(200),
   description: z.string().max(2000).optional(),
   startsAt: z.string().optional(),
@@ -37,6 +37,45 @@ const updateFundDaySchema = z.object({
 })
 
 export function registerEventRoutes(app: Hono) {
+  // Public multipurpose feed of masjid needs & events
+  app.get('/v1/events', async (c) => {
+    const typeFilter = c.req.query('type')?.trim()
+    const rows = await db
+      .select({
+        id: events.id,
+        type: events.type,
+        title: events.title,
+        description: events.description,
+        startsAt: events.startsAt,
+        endsAt: events.endsAt,
+        status: events.status,
+        goalMinor: events.goalMinor,
+        currency: events.currency,
+        createdAt: events.createdAt,
+        masjidId: masjids.id,
+        masjidName: masjids.name,
+        masjidSlug: masjids.slug,
+        masjidCity: masjids.city,
+        masjidVerified: masjids.status,
+      })
+      .from(events)
+      .innerJoin(masjids, eq(events.masjidId, masjids.id))
+      .where(and(eq(events.status, 'active'), ne(masjids.status, 'suspended')))
+      .orderBy(desc(events.createdAt))
+      .limit(40)
+
+    const filtered =
+      typeFilter && typeFilter !== 'all' ? rows.filter((r) => r.type === typeFilter) : rows
+
+    return ok(
+      c,
+      filtered.map((r) => ({
+        ...r,
+        verified: r.masjidVerified === 'verified',
+      })),
+    )
+  })
+
   app.get('/v1/events/:id', async (c) => {
     const id = c.req.param('id')
     const [event] = await db.select().from(events).where(eq(events.id, id)).limit(1)

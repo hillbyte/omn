@@ -145,8 +145,8 @@
 
           {#if data.nightStrip}
             <div style="margin-top: 24px;">
-              <h3 style="margin-bottom: 10px;">Live 30-night coverage</h3>
-              <NightStrip days={data.nightStrip.days} currency={data.nightStrip.currency} />
+              <h3 style="margin-bottom: 12px;">30-night calendar</h3>
+              <NightStrip view="calendar" days={data.nightStrip.days} currency={data.nightStrip.currency} />
               <p class="muted num" style="font-size: 14px; margin-top: 10px;">
                 Confirmed: {formatMoney(data.nightStrip.totalConfirmedMinor, data.nightStrip.currency)}
                 · Remaining: {formatMoney(data.nightStrip.totalShortageMinor, data.nightStrip.currency)}

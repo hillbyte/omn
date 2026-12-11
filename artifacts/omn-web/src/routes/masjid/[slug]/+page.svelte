@@ -118,7 +118,7 @@
         details: reportDetails,
       }),
     })
-    reportSuccess = 'Report submitted to OMN staff for review.'
+    reportSuccess = 'Report sent to OMN staff.'
     reporterName = ''
     reportReason = ''
     reportDetails = ''
@@ -128,11 +128,11 @@
   onMount(load)
 </script>
 
-<div class="container" style="padding-top: 28px;">
-  <a href="/" class="muted" style="font-size: 14px;">&larr; Back to masjids</a>
+<div class="container" style="padding-top: 24px;">
+  <a href="/" class="muted" style="font-size: 13px;">&larr; All masjids</a>
 
   {#if loading}
-    <p class="muted" style="margin-top: 24px;">Loading masjid profile...</p>
+    <p class="muted" style="margin-top: 24px;">Loading...</p>
   {:else if error || !data}
     <div class="notice" style="margin-top: 24px;">
       <strong>[!]</strong>
@@ -148,15 +148,12 @@
           <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
             <h1>{m.name}</h1>
             {#if m.verified}
-              <span class="badge badge-verified">Verified masjid</span>
+              <span class="badge badge-verified">Verified</span>
             {:else}
-              <span class="badge">Pending human verification</span>
+              <span class="badge">Pending review</span>
             {/if}
           </div>
-          <p class="muted" style="margin-top: 8px;">{m.address}</p>
-          {#if m.description}
-            <p style="margin-top: 10px;">{m.description}</p>
-          {/if}
+          <p class="muted" style="margin-top: 6px; font-size: 14px;">{m.address}</p>
         </div>
 
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -166,7 +163,7 @@
               class="btn btn-primary"
               onclick={() => (activeClaimDay = strip.tonight)}
             >
-              Cover tonight's gap
+              Cover tonight
             </button>
           {/if}
           {#if strip?.eventId}
@@ -179,38 +176,19 @@
       </div>
 
       {#if reportSuccess}
-        <div class="notice notice-pine" style="margin-top: 16px;">
-          <span>{reportSuccess}</span>
-        </div>
+        <div class="notice notice-pine" style="margin-top: 14px;"><span>{reportSuccess}</span></div>
       {/if}
 
       {#if showReport}
-        <form onsubmit={submitReport} class="panel" style="margin-top: 16px; max-width: 560px;">
-          <h3 style="margin-bottom: 12px;">Report an issue with this listing</h3>
-          <div style="display: flex; flex-direction: column; gap: 12px;">
-            <div class="field">
-              <label class="label" for="rep-name">Your name</label>
-              <input id="rep-name" class="input" bind:value={reporterName} required />
-            </div>
-            <div class="field">
-              <label class="label" for="rep-reason">Reason</label>
-              <input
-                id="rep-reason"
-                class="input"
-                bind:value={reportReason}
-                placeholder="e.g. Incorrect prayer times, duplicate listing"
-                required
-              />
-            </div>
-            <div class="field">
-              <label class="label" for="rep-details">Details</label>
-              <textarea id="rep-details" class="textarea" bind:value={reportDetails}></textarea>
-            </div>
+        <form onsubmit={submitReport} class="panel" style="margin-top: 14px; max-width: 520px;">
+          <h3 style="margin-bottom: 10px;">Report an issue</h3>
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+            <input class="input" bind:value={reporterName} placeholder="Your name" required />
+            <input class="input" bind:value={reportReason} placeholder="Reason" required />
+            <textarea class="textarea" bind:value={reportDetails} placeholder="Details"></textarea>
             <div style="display: flex; gap: 8px;">
-              <button type="submit" class="btn btn-primary btn-sm">Submit report</button>
-              <button type="button" class="btn btn-sm" onclick={() => (showReport = false)}>
-                Cancel
-              </button>
+              <button type="submit" class="btn btn-primary btn-sm">Submit</button>
+              <button type="button" class="btn btn-sm" onclick={() => (showReport = false)}>Cancel</button>
             </div>
           </div>
         </form>
@@ -221,19 +199,15 @@
       <section class="section">
         <div class="section-head">
           <div>
-            <h2>{strip.title} — Night Strip</h2>
+            <h2>{strip.title}</h2>
             <p class="muted" style="font-size: 14px; margin-top: 4px;">
-              Select any square to inspect that night's shortage and reserve money, meals, water, or
-              volunteer slots.
+              Select any night on the calendar to cover remaining money, meals, water, or volunteers.
             </p>
           </div>
           <div class="num" style="text-align: right; font-size: 14px;">
-            <div>
-              <strong>{formatMoney(strip.totalConfirmedMinor, strip.currency)}</strong> confirmed
-            </div>
+            <div><strong>{formatMoney(strip.totalConfirmedMinor, strip.currency)}</strong> confirmed</div>
             <div class="muted">
-              {formatMoney(strip.totalFundedMinor, strip.currency)} funded ·
-              {formatMoney(strip.totalShortageMinor, strip.currency)} remaining of
+              {formatMoney(strip.totalShortageMinor, strip.currency)} left of
               {formatMoney(strip.monthTargetMinor, strip.currency)}
             </div>
           </div>
@@ -242,14 +216,13 @@
         {#if data.paymentsPausedForReview}
           <div class="notice" style="margin-bottom: 16px;">
             <strong>[!]</strong>
-            <span>
-              This masjid recently updated its payment details. Online payment methods are hidden
-              until OMN staff complete re-verification.
-            </span>
+            <span>Payment details are under admin re-verification.</span>
           </div>
         {/if}
 
+        <!-- BIG INTERACTIVE CALENDAR VIEW -->
         <NightStrip
+          view="calendar"
           days={strip.days}
           currency={strip.currency}
           selectedDayNumber={activeClaimDay?.dayNumber ?? null}
@@ -258,22 +231,6 @@
             if (full) activeClaimDay = full
           }}
         />
-
-        {#if strip.tonight}
-          {@const t = strip.tonight}
-          <div class="tonight-bar">
-            <div>
-              <strong>Tonight (Night {t.dayNumber} · {t.date})</strong>
-              <span class="muted">
-                — {formatMoney(t.shortageMinor, strip.currency)} remaining · {t.shortageMeals} meals ·
-                {t.shortageWater} water cases · {t.shortageVolunteers} volunteers
-              </span>
-            </div>
-            <button type="button" class="btn btn-primary btn-sm" onclick={() => (activeClaimDay = t)}>
-              Claim tonight
-            </button>
-          </div>
-        {/if}
       </section>
     {/if}
 
@@ -290,41 +247,14 @@
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>Fajr</td>
-                <td class="num">{m.prayerTimes.fajr.adhan}</td>
-                <td class="num"><strong>{m.prayerTimes.fajr.jamaat}</strong></td>
-              </tr>
-              <tr>
-                <td>Dhuhr</td>
-                <td class="num">{m.prayerTimes.dhuhr.adhan}</td>
-                <td class="num"><strong>{m.prayerTimes.dhuhr.jamaat}</strong></td>
-              </tr>
-              <tr>
-                <td>Asr</td>
-                <td class="num">{m.prayerTimes.asr.adhan}</td>
-                <td class="num"><strong>{m.prayerTimes.asr.jamaat}</strong></td>
-              </tr>
-              <tr>
-                <td>Maghrib</td>
-                <td class="num">{m.prayerTimes.maghrib.adhan}</td>
-                <td class="num"><strong>{m.prayerTimes.maghrib.jamaat}</strong></td>
-              </tr>
-              <tr>
-                <td>Isha</td>
-                <td class="num">{m.prayerTimes.isha.adhan}</td>
-                <td class="num"><strong>{m.prayerTimes.isha.jamaat}</strong></td>
-              </tr>
-              <tr>
-                <td>Jummah</td>
-                <td class="num">{m.prayerTimes.jummah.khutbah} (khutbah)</td>
-                <td class="num"><strong>{m.prayerTimes.jummah.jamaat}</strong></td>
-              </tr>
+              <tr><td>Fajr</td><td class="num">{m.prayerTimes.fajr.adhan}</td><td class="num"><strong>{m.prayerTimes.fajr.jamaat}</strong></td></tr>
+              <tr><td>Dhuhr</td><td class="num">{m.prayerTimes.dhuhr.adhan}</td><td class="num"><strong>{m.prayerTimes.dhuhr.jamaat}</strong></td></tr>
+              <tr><td>Asr</td><td class="num">{m.prayerTimes.asr.adhan}</td><td class="num"><strong>{m.prayerTimes.asr.jamaat}</strong></td></tr>
+              <tr><td>Maghrib</td><td class="num">{m.prayerTimes.maghrib.adhan}</td><td class="num"><strong>{m.prayerTimes.maghrib.jamaat}</strong></td></tr>
+              <tr><td>Isha</td><td class="num">{m.prayerTimes.isha.adhan}</td><td class="num"><strong>{m.prayerTimes.isha.jamaat}</strong></td></tr>
+              <tr><td>Jummah</td><td class="num">{m.prayerTimes.jummah.khutbah}</td><td class="num"><strong>{m.prayerTimes.jummah.jamaat}</strong></td></tr>
             </tbody>
           </table>
-          {#if m.prayerTimes.method}
-            <p class="muted" style="font-size: 14px; margin-top: 8px;">{m.prayerTimes.method}</p>
-          {/if}
         </div>
 
         <div>
@@ -345,8 +275,7 @@
               </div>
             {:else}
               <p class="muted" style="font-size: 14px;">
-                Phone and WhatsApp numbers are hidden until an OMN staff reviewer completes human
-                verification of this masjid.
+                Contact numbers appear once staff complete verification.
               </p>
             {/if}
           </div>
@@ -355,17 +284,17 @@
     </section>
 
     <section class="section">
-      <h2 style="margin-bottom: 12px;">Events &amp; drives</h2>
+      <h2 style="margin-bottom: 12px;">Masjid needs &amp; events</h2>
       {#if data.events.length === 0}
-        <p class="muted">No active events listed.</p>
+        <p class="muted">No active posts.</p>
       {:else}
         <table class="omn-table">
           <thead>
             <tr>
               <th>Title</th>
               <th>Type</th>
-              <th style="text-align: right;">Goal</th>
-              <th style="text-align: right;">QR &amp; details</th>
+              <th style="text-align: right;">Target</th>
+              <th style="text-align: right;"></th>
             </tr>
           </thead>
           <tbody>
@@ -374,12 +303,12 @@
                 <td>
                   <a href="/events/{ev.id}" style="font-weight: 500;">{ev.title}</a>
                   {#if ev.description}
-                    <div class="muted" style="font-size: 14px; margin-top: 2px;">{ev.description}</div>
+                    <div class="muted" style="font-size: 13px; margin-top: 2px;">{ev.description}</div>
                   {/if}
                 </td>
                 <td><span class="badge">{ev.type.replace('_', ' ')}</span></td>
                 <td class="num" style="text-align: right;">
-                  {ev.goalMinor > 0 ? formatMoney(ev.goalMinor, ev.currency) : '—'}
+                  {ev.goalMinor > 0 ? formatMoney(ev.goalMinor, ev.currency) : 'Open'}
                 </td>
                 <td style="text-align: right;">
                   <a href="/events/{ev.id}" class="btn btn-sm">Open &amp; QR</a>
@@ -392,11 +321,7 @@
     </section>
 
     <section class="section" style="border-bottom: none;">
-      <h2 style="margin-bottom: 6px;">Fund transparency ledger</h2>
-      <p class="muted" style="font-size: 14px; margin-bottom: 14px;">
-        Only masjid-confirmed contributions count as covered. Paid or pledged entries show as
-        funded until confirmed.
-      </p>
+      <h2 style="margin-bottom: 12px;">Transparency ledger</h2>
       {#if ledger.length === 0}
         <p class="muted">No claims recorded yet.</p>
       {:else}
@@ -405,17 +330,15 @@
             <tr>
               <th>Night</th>
               <th>Contributor</th>
-              <th>Type</th>
-              <th>Amount / qty</th>
+              <th>Contribution</th>
               <th>Status</th>
             </tr>
           </thead>
           <tbody>
             {#each ledger as row (row.id)}
               <tr>
-                <td class="num">Night {row.dayNumber} ({row.date})</td>
+                <td class="num">Night {row.dayNumber}</td>
                 <td>{row.donorName}</td>
-                <td>{row.kind}</td>
                 <td class="num">
                   {row.kind === 'money'
                     ? formatMoney(row.amountMinor, row.currency)
@@ -423,7 +346,7 @@
                 </td>
                 <td>
                   <span class="badge" class:badge-verified={row.status === 'confirmed'}>
-                    {row.status === 'confirmed' ? 'Confirmed (covered)' : `${row.status} (funded)`}
+                    {row.status === 'confirmed' ? 'Confirmed' : `${row.status} (funded)`}
                   </span>
                 </td>
               </tr>
@@ -461,21 +384,8 @@
     align-items: flex-end;
     justify-content: space-between;
     gap: 16px;
-    margin-bottom: 16px;
+    margin-bottom: 18px;
     flex-wrap: wrap;
-  }
-
-  .tonight-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
-    margin-top: 16px;
-    padding: 14px 16px;
-    border: 1px solid var(--line-strong);
-    background: var(--pine-soft);
-    font-size: 14px;
   }
 
   .two-col {

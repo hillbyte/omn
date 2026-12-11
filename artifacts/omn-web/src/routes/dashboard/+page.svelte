@@ -38,7 +38,7 @@
   let masjidDetail = $state<any>(null)
   let inbox = $state<InboxClaim[]>([])
 
-  let tab = $state<'inbox' | 'fund' | 'prayers' | 'payments' | 'register'>('inbox')
+  let tab = $state<'inbox' | 'fund' | 'documents' | 'prayers' | 'payments' | 'register'>('inbox')
   let authMode = $state<'login' | 'register'>('login')
   let email = $state('')
   let password = $state('')
@@ -47,11 +47,29 @@
   let errorMsg = $state('')
   let loading = $state(true)
 
-  // New event / fund form
-  let evType = $state<'iftar_fund' | 'fundraiser' | 'community' | 'volunteer_drive'>('iftar_fund')
+  // Verification documents state
+  let docs = $state<
+    Array<{
+      id: string
+      docType: string
+      fileName: string
+      mimeType: string
+      sizeBytes: number
+      uploadedAt: string
+    }>
+  >([])
+  let vCaseStatus = $state<string>('submitted')
+  let newDocType = $state<'trust_registration' | 'utility_bill' | 'committee_id' | 'bank_proof' | 'other'>('trust_registration')
+  let replaceDocId = $state<string>('')
+  let pickedFileName = $state('')
+  let pickedMime = $state<'application/pdf' | 'image/jpeg' | 'image/png'>('application/pdf')
+  let pickedSize = $state(120000)
+
+  // New event / need form
+  let evType = $state<'urgent_need' | 'iftar_fund' | 'fundraiser' | 'community' | 'volunteer_drive'>('urgent_need')
   let evTitle = $state('')
   let evDesc = $state('')
-  let evGoalInr = $state(300000)
+  let evGoalInr = $state(25000)
 
   // New payment method form
   let pmType = $state<'upi' | 'bank' | 'gateway_razorpay' | 'gateway_stripe' | 'link'>('upi')
@@ -92,12 +110,74 @@
   }
 
   async function loadMasjidWorkspace(m: ManagedMasjid) {
-    const [detailRes, claimsRes] = await Promise.all([
+    const [detailRes, claimsRes, docsRes] = await Promise.all([
       apiFetch<any>(`/v1/masjids/${m.slug}`),
       apiFetch<{ claims: InboxClaim[] }>(`/v1/masjids/${m.masjidId}/claims`),
+      apiFetch<{ verificationCase: { status: string } | null; documents: typeof docs }>(
+        `/v1/masjids/${m.masjidId}/documents`,
+      ),
     ])
     masjidDetail = detailRes.data
     inbox = claimsRes.data.claims
+    docs = docsRes.data.documents
+    vCaseStatus = docsRes.data.verificationCase?.status ?? m.status
+  }
+
+  function handleDocFilePick(e: Event) {
+    const input = e.currentTarget as HTMLInputElement
+    const file = input.files?.[0]
+    if (!file) return
+    pickedFileName = file.name
+    pickedSize = Math.max(1, file.size)
+    if (file.type === 'image/jpeg' || file.name.toLowerCase().endsWith('.jpg') || file.name.toLowerCase().endsWith('.jpeg')) {
+      pickedMime = 'image/jpeg'
+    } else if (file.type === 'image/png' || file.name.toLowerCase().endsWith('.png')) {
+      pickedMime = 'image/png'
+    } else {
+      pickedMime = 'application/pdf'
+    }
+  }
+
+  async function uploadOrUpdateDocument(e: SubmitEvent) {
+    e.preventDefault()
+    if (!selectedMasjid) return
+    errorMsg = ''
+    statusMsg = ''
+    if (!pickedFileName.trim()) {
+      errorMsg = 'Choose a PDF, JPG, or PNG file first.'
+      return
+    }
+    try {
+      await apiFetch(`/v1/masjids/${selectedMasjid.masjidId}/documents`, {
+        method: 'POST',
+        body: JSON.stringify({
+          docType: newDocType,
+          fileName: pickedFileName.trim(),
+          mimeType: pickedMime,
+          sizeBytes: pickedSize,
+          replaceDocId: replaceDocId || undefined,
+        }),
+      })
+      statusMsg = replaceDocId
+        ? 'Document replaced and logged for staff review.'
+        : 'Document uploaded and logged for staff review.'
+      pickedFileName = ''
+      replaceDocId = ''
+      await loadMasjidWorkspace(selectedMasjid)
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : 'Document upload failed.'
+    }
+  }
+
+  async function removeDocument(docId: string) {
+    if (!selectedMasjid) return
+    errorMsg = ''
+    statusMsg = ''
+    await apiFetch(`/v1/masjids/${selectedMasjid.masjidId}/documents/${docId}`, {
+      method: 'DELETE',
+    })
+    statusMsg = 'Document removed.'
+    await loadMasjidWorkspace(selectedMasjid)
   }
 
   async function handleAuth(e: SubmitEvent) {
@@ -345,7 +425,10 @@
         Confirmations inbox ({inbox.filter((c) => c.status === 'paid' || c.status === 'pledged').length})
       </button>
       <button type="button" class="btn btn-sm" class:btn-primary={tab === 'fund'} onclick={() => (tab = 'fund')}>
-        Fund builder &amp; events
+        Needs, events &amp; fund
+      </button>
+      <button type="button" class="btn btn-sm" class:btn-primary={tab === 'documents'} onclick={() => (tab = 'documents')}>
+        Documents ({docs.length})
       </button>
       <button type="button" class="btn btn-sm" class:btn-primary={tab === 'prayers'} onclick={() => (tab = 'prayers')}>
         Prayer times
@@ -463,29 +546,124 @@
         </div>
 
         <form onsubmit={createEvent} class="panel" style="display: flex; flex-direction: column; gap: 14px;">
-          <h3>Create event or iftar fund</h3>
+          <h3>Post a masjid need or event</h3>
           <div class="field">
-            <label class="label" for="ev-type">Event type</label>
+            <label class="label" for="ev-type">Category</label>
             <select id="ev-type" class="select" bind:value={evType}>
-              <option value="iftar_fund">Ramadan iftar fund (30-night split)</option>
-              <option value="fundraiser">Fundraiser</option>
-              <option value="community">Community event</option>
+              <option value="urgent_need">Masjid need (repairs, bills, mats, utilities)</option>
+              <option value="iftar_fund">Ramadan iftar fund (30-night calendar)</option>
+              <option value="fundraiser">General fundraiser</option>
+              <option value="community">Community event / class</option>
               <option value="volunteer_drive">Volunteer drive</option>
             </select>
           </div>
           <div class="field">
             <label class="label" for="ev-title">Title</label>
-            <input id="ev-title" class="input" bind:value={evTitle} required placeholder="e.g. Ramadan Iftar Dastarkhwan" />
+            <input id="ev-title" class="input" bind:value={evTitle} required placeholder="e.g. Wudu area tap repair or Ramadan iftar" />
           </div>
           <div class="field">
-            <label class="label" for="ev-desc">Description</label>
+            <label class="label" for="ev-desc">Short description</label>
             <textarea id="ev-desc" class="textarea" bind:value={evDesc}></textarea>
           </div>
           <div class="field">
-            <label class="label" for="ev-goal">Monthly / event target (INR)</label>
+            <label class="label" for="ev-goal">Target amount (INR, 0 for open event)</label>
             <input id="ev-goal" class="input num" type="number" min="0" bind:value={evGoalInr} />
           </div>
-          <button type="submit" class="btn btn-primary">Publish event</button>
+          <button type="submit" class="btn btn-primary">Publish</button>
+        </form>
+      </div>
+    {:else if tab === 'documents'}
+      <div class="two-col">
+        <div>
+          <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
+            <h2>Verification documents</h2>
+            <span class="badge" class:badge-verified={vCaseStatus === 'approved'}>{vCaseStatus}</span>
+          </div>
+          <p class="muted" style="font-size: 14px; margin-bottom: 14px;">
+            Private and visible only to OMN staff reviewers. Upload updated certificates or utility bills anytime.
+          </p>
+          {#if docs.length === 0}
+            <div class="panel"><p class="muted">No documents uploaded yet.</p></div>
+          {:else}
+            <table class="omn-table">
+              <thead>
+                <tr>
+                  <th>Type</th>
+                  <th>File</th>
+                  <th>Size</th>
+                  <th style="text-align: right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each docs as doc (doc.id)}
+                  <tr>
+                    <td><span class="badge">{doc.docType.replace('_', ' ')}</span></td>
+                    <td>{doc.fileName}</td>
+                    <td class="num muted">{Math.max(1, Math.round(doc.sizeBytes / 1024))} KB</td>
+                    <td style="text-align: right;">
+                      <div style="display: inline-flex; gap: 6px;">
+                        <button
+                          type="button"
+                          class="btn btn-sm"
+                          onclick={() => {
+                            replaceDocId = doc.id
+                            newDocType = doc.docType as typeof newDocType
+                          }}
+                        >
+                          Replace
+                        </button>
+                        <button type="button" class="btn btn-sm" onclick={() => removeDocument(doc.id)}>
+                          Remove
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          {/if}
+        </div>
+
+        <form onsubmit={uploadOrUpdateDocument} class="panel" style="display: flex; flex-direction: column; gap: 14px;">
+          <h3>{replaceDocId ? 'Replace selected document' : 'Upload or update document'}</h3>
+          <div class="field">
+            <label class="label" for="doc-type">Document type</label>
+            <select id="doc-type" class="select" bind:value={newDocType}>
+              <option value="trust_registration">Trust / Waqf registration</option>
+              <option value="utility_bill">Utility bill (address proof)</option>
+              <option value="committee_id">Committee office-bearer ID</option>
+              <option value="bank_proof">Bank / UPI verification letter</option>
+              <option value="other">Other supporting document</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="label" for="doc-file">Choose PDF, JPG, or PNG (max 10 MB)</label>
+            <input
+              id="doc-file"
+              class="input"
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png"
+              onchange={handleDocFilePick}
+            />
+          </div>
+          <div class="field">
+            <label class="label" for="doc-name">File name</label>
+            <input
+              id="doc-name"
+              class="input"
+              bind:value={pickedFileName}
+              placeholder="e.g. waqf-certificate-2026.pdf"
+              required
+            />
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button type="submit" class="btn btn-primary">
+              {replaceDocId ? 'Save replacement' : 'Upload document'}
+            </button>
+            {#if replaceDocId}
+              <button type="button" class="btn" onclick={() => (replaceDocId = '')}>Cancel replace</button>
+            {/if}
+          </div>
         </form>
       </div>
     {:else if tab === 'prayers' && masjidDetail}

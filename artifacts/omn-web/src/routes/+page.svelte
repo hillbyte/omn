@@ -2,48 +2,62 @@
   import { onMount } from 'svelte'
   import { apiFetch, formatMoney } from '$lib/api'
   import NightStrip, { type NightStripDay } from '$lib/components/NightStrip.svelte'
+  import Mascot from '$lib/components/Mascot.svelte'
 
   interface MasjidRow {
     id: string
     name: string
     slug: string
     city: string
-    address: string
     verified: boolean
-    status: string
     distanceKm: number | null
     tonightShortageMinor: number
     currency: string
     tonight: {
       dayNumber: number
-      targetMinor: number
-      confirmedMinor: number
-      fundedMinor: number
-      shortageMinor: number
-      shortageMeals: number
-      shortageWater: number
-      shortageVolunteers: number
       confirmedPct: number
       fundedPct: number
     } | null
     nightStripPreview: NightStripDay[]
   }
 
+  interface CommunityEventRow {
+    id: string
+    type: string
+    title: string
+    description: string | null
+    goalMinor: number
+    currency: string
+    masjidName: string
+    masjidSlug: string
+    masjidCity: string
+    verified: boolean
+  }
+
   let masjids = $state<MasjidRow[]>([])
+  let feed = $state<CommunityEventRow[]>([])
+  let feedFilter = $state<string>('all')
   let loading = $state(true)
   let error = $state('')
   let query = $state('')
   let selectedCity = $state('')
-  let nearLabel = $state('')
 
   const cityPresets = [
-    { name: 'All cities', city: '', lat: null, lng: null },
+    { name: 'All', city: '', lat: null, lng: null },
     { name: 'Bengaluru', city: 'Bengaluru', lat: 12.9716, lng: 77.5946 },
     { name: 'Hyderabad', city: 'Hyderabad', lat: 17.385, lng: 78.4867 },
     { name: 'Mumbai', city: 'Mumbai', lat: 19.076, lng: 72.8777 },
     { name: 'New Delhi', city: 'Delhi', lat: 28.6139, lng: 77.209 },
     { name: 'Lucknow', city: 'Lucknow', lat: 26.8467, lng: 80.9462 },
   ]
+
+  const eventTypeLabel: Record<string, string> = {
+    urgent_need: 'Masjid need',
+    iftar_fund: 'Iftar fund',
+    fundraiser: 'Fundraiser',
+    community: 'Community event',
+    volunteer_drive: 'Volunteer drive',
+  }
 
   async function loadMasjids(params: { q?: string; city?: string; lat?: number; lng?: number } = {}) {
     loading = true
@@ -65,6 +79,13 @@
     }
   }
 
+  async function loadFeed(type = 'all') {
+    feedFilter = type
+    const sp = type === 'all' ? '' : `?type=${encodeURIComponent(type)}`
+    const res = await apiFetch<CommunityEventRow[]>(`/v1/events${sp}`)
+    feed = res.data
+  }
+
   function handleSearch(e: SubmitEvent) {
     e.preventDefault()
     loadMasjids({ q: query.trim(), city: selectedCity })
@@ -72,7 +93,6 @@
 
   function pickCity(preset: (typeof cityPresets)[number]) {
     selectedCity = preset.city
-    nearLabel = preset.city ? `Filtered to ${preset.name}` : ''
     loadMasjids({
       q: query.trim(),
       city: preset.city,
@@ -83,99 +103,112 @@
 
   function useMyLocation() {
     if (!navigator.geolocation) {
-      error = 'Browser location is unavailable. Choose a city preset instead.'
+      error = 'Location unavailable. Select a city.'
       return
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         selectedCity = ''
-        nearLabel = `Near you (${pos.coords.latitude.toFixed(2)}, ${pos.coords.longitude.toFixed(2)})`
         loadMasjids({ q: query.trim(), lat: pos.coords.latitude, lng: pos.coords.longitude })
       },
       () => {
-        error = 'Location permission declined. Choose a city preset below.'
+        error = 'Location declined. Select a city.'
       },
     )
   }
 
   onMount(() => {
     loadMasjids()
+    loadFeed('all')
   })
 
   const totalTonightShortage = $derived(
     masjids.reduce((acc, m) => acc + (m.tonightShortageMinor || 0), 0),
   )
-  const verifiedCount = $derived(masjids.filter((m) => m.verified).length)
 </script>
 
-<section class="section">
-  <div class="container">
-    <div class="hero-grid">
-      <div>
-        <h1>Verified masjids, prayer times, and what is still needed tonight.</h1>
-        <p class="muted" style="margin-top: 12px; font-size: 16px;">
-          Find a verified masjid near you, check tonight's iftar shortage, and cover a gap directly.
-          Open Masjid Network never holds money — a gap is marked covered only after the masjid
-          confirms receipt.
-        </p>
+<!-- Mascot-Branded Hero (inspired by clean peeking mascot layout, strictly 3 colors) -->
+<section class="hero-band">
+  <div class="container hero-grid">
+    <div class="hero-left">
+      <h1>
+        Verified masjids,<br />
+        <span class="accent-pine">honest</span> community giving.
+      </h1>
 
-        <form onsubmit={handleSearch} class="search-bar">
-          <input
-            class="input"
-            type="search"
-            bind:value={query}
-            placeholder="Search by masjid name, area, or city"
-            aria-label="Search masjids"
-          />
-          <button type="submit" class="btn btn-primary">Search</button>
-          <button type="button" class="btn" onclick={useMyLocation}>Near me</button>
-          <a href="/discover" class="btn">Open map</a>
-        </form>
-
-        <div class="city-row">
-          {#each cityPresets as preset}
-            <button
-              type="button"
-              class="btn btn-sm"
-              class:btn-primary={selectedCity === preset.city && !nearLabel.startsWith('Near you')}
-              onclick={() => pickCity(preset)}
-            >
-              {preset.name}
-            </button>
-          {/each}
-        </div>
+      <div class="hero-actions">
+        <a href="#shortages" class="btn btn-primary">Cover tonight's gap</a>
+        <a href="/discover" class="btn">Explore map</a>
       </div>
 
-      <div class="panel stats-panel">
-        <div class="stat-row">
-          <span class="muted">Tonight's open shortage</span>
-          <strong class="num" style="font-size: 24px; font-family: var(--font-serif);">
-            {formatMoney(totalTonightShortage, 'INR')}
-          </strong>
-        </div>
-        <div class="stat-row">
-          <span class="muted">Verified masjids listed</span>
-          <strong class="num">{verifiedCount}</strong>
-        </div>
-        <div class="stat-row" style="border-bottom: none; padding-bottom: 0;">
-          <span class="muted">Settlement</span>
-          <span>Direct to masjid</span>
-        </div>
+      <div class="hero-sublink">
+        <a href="/dashboard">Masjid manager? Post a need or event</a>
+      </div>
+    </div>
+
+    <div class="hero-right">
+      <p class="hero-blurb">
+        <strong>One trusted place for your masjid.</strong> Prayer times, Ramadan iftar calendars,
+        urgent repairs, and local events — settled directly to verified trusts.
+      </p>
+
+      <div class="hero-mascot-wrap">
+        <Mascot variant="hero" size={200} />
       </div>
     </div>
   </div>
 </section>
 
-<section class="section" style="border-bottom: none;">
+<!-- Quiet Sincerity (Ikhlas) Reminder -->
+<section class="sincerity-band" aria-label="Sincerity reminder">
+  <div class="container sincerity-inner">
+    <Mascot variant="badge" size={30} />
+    <p class="sincerity-text">
+      <strong>Renew your intention.</strong> Give quietly, sincerely, for the sake of Allah alone.
+      We never hold funds.
+    </p>
+    <span class="num sincerity-metric">
+      Tonight's open gap: <strong>{formatMoney(totalTonightShortage, 'INR')}</strong>
+    </span>
+  </div>
+</section>
+
+<!-- Masjids Ranked by Tonight's Shortage -->
+<section id="shortages" class="section">
   <div class="container">
-    <div class="list-header">
+    <div class="section-top">
       <div>
-        <h2>Ranked by tonight's shortage</h2>
+        <h2>Masjids near you</h2>
         <p class="muted" style="font-size: 14px; margin-top: 4px;">
-          {nearLabel || 'Masjids with the largest remaining need tonight appear first.'}
+          Ranked by tonight's remaining need.
         </p>
       </div>
-      <a href="/dashboard" class="btn btn-sm">Register a masjid</a>
+
+      <form onsubmit={handleSearch} class="search-inline">
+        <input
+          class="input"
+          style="width: 240px;"
+          type="search"
+          bind:value={query}
+          placeholder="Search masjid or city"
+          aria-label="Search masjids"
+        />
+        <button type="submit" class="btn btn-primary btn-sm">Search</button>
+        <button type="button" class="btn btn-sm" onclick={useMyLocation}>Near me</button>
+      </form>
+    </div>
+
+    <div class="chip-row">
+      {#each cityPresets as preset}
+        <button
+          type="button"
+          class="btn btn-sm"
+          class:btn-primary={selectedCity === preset.city}
+          onclick={() => pickCity(preset)}
+        >
+          {preset.name}
+        </button>
+      {/each}
     </div>
 
     {#if error}
@@ -186,11 +219,9 @@
     {/if}
 
     {#if loading}
-      <p class="muted">Loading masjids...</p>
+      <p class="muted">Loading...</p>
     {:else if masjids.length === 0}
-      <div class="panel">
-        <p>No masjids matched your filter.</p>
-      </div>
+      <div class="panel"><p class="muted">No masjids found.</p></div>
     {:else}
       <div class="table-wrap">
         <table class="omn-table">
@@ -199,21 +230,21 @@
               <th>Masjid</th>
               <th>Status</th>
               <th>30-night strip</th>
-              <th style="text-align: right;">Tonight remaining</th>
-              <th style="text-align: right;">Action</th>
+              <th style="text-align: right;">Tonight</th>
+              <th style="text-align: right;"></th>
             </tr>
           </thead>
           <tbody>
             {#each masjids as m (m.id)}
               <tr>
                 <td>
-                  <a href="/masjid/{m.slug}" style="font-weight: 500; font-size: 16px;">
+                  <a href="/masjid/{m.slug}" style="font-weight: 500; font-size: 15px;">
                     {m.name}
                   </a>
-                  <div class="muted" style="font-size: 14px; margin-top: 2px;">
+                  <div class="muted" style="font-size: 13px; margin-top: 2px;">
                     {m.city}
                     {#if m.distanceKm !== null}
-                      · <span class="num">{m.distanceKm} km away</span>
+                      · <span class="num">{m.distanceKm} km</span>
                     {/if}
                   </div>
                 </td>
@@ -221,35 +252,37 @@
                   {#if m.verified}
                     <span class="badge badge-verified">Verified</span>
                   {:else}
-                    <span class="badge">Pending review</span>
+                    <span class="badge">Pending</span>
                   {/if}
                 </td>
                 <td>
                   {#if m.nightStripPreview.length > 0}
                     <NightStrip days={m.nightStripPreview} compact={true} currency={m.currency} />
                   {:else}
-                    <span class="muted">No active iftar fund</span>
+                    <span class="muted">—</span>
                   {/if}
                 </td>
                 <td style="text-align: right;">
                   {#if m.tonight}
                     <div class="num" style="font-weight: 600;">
-                      {#if m.tonightShortageMinor > 0}
-                        {formatMoney(m.tonightShortageMinor, m.currency)}
-                      {:else}
-                        Covered
-                      {/if}
+                      {m.tonightShortageMinor > 0
+                        ? formatMoney(m.tonightShortageMinor, m.currency)
+                        : 'Covered'}
                     </div>
-                    <div class="muted num" style="font-size: 14px;">
-                      {m.tonight.confirmedPct}% confirmed · {m.tonight.fundedPct}% funded
+                    <div class="muted num" style="font-size: 13px;">
+                      {m.tonight.confirmedPct}% confirmed
                     </div>
                   {:else}
                     <span class="muted">—</span>
                   {/if}
                 </td>
                 <td style="text-align: right;">
-                  <a href="/masjid/{m.slug}" class="btn btn-sm" class:btn-primary={m.tonightShortageMinor > 0}>
-                    {m.tonightShortageMinor > 0 ? 'Cover tonight' : 'View profile'}
+                  <a
+                    href="/masjid/{m.slug}"
+                    class="btn btn-sm"
+                    class:btn-primary={m.tonightShortageMinor > 0}
+                  >
+                    {m.tonightShortageMinor > 0 ? 'Cover' : 'Open'}
                   </a>
                 </td>
               </tr>
@@ -261,55 +294,197 @@
   </div>
 </section>
 
+<!-- Multipurpose Platform: Masjid Needs, Fundraisers, Events & Volunteers -->
+<section class="section" style="border-bottom: none;">
+  <div class="container">
+    <div class="section-top">
+      <div>
+        <h2>Community needs &amp; events</h2>
+        <p class="muted" style="font-size: 14px; margin-top: 4px;">
+          Repairs, utility bills, community classes, volunteer drives, and Ramadan funds.
+        </p>
+      </div>
+      <a href="/dashboard" class="btn btn-sm">Post a need</a>
+    </div>
+
+    <div class="chip-row">
+      {#each [
+        { id: 'all', label: 'All' },
+        { id: 'urgent_need', label: 'Masjid needs' },
+        { id: 'iftar_fund', label: 'Iftar funds' },
+        { id: 'community', label: 'Events' },
+        { id: 'volunteer_drive', label: 'Volunteers' },
+      ] as tab}
+        <button
+          type="button"
+          class="btn btn-sm"
+          class:btn-primary={feedFilter === tab.id}
+          onclick={() => loadFeed(tab.id)}
+        >
+          {tab.label}
+        </button>
+      {/each}
+    </div>
+
+    {#if feed.length === 0}
+      <div class="panel"><p class="muted">No active posts in this category.</p></div>
+    {:else}
+      <div class="table-wrap">
+        <table class="omn-table">
+          <thead>
+            <tr>
+              <th>Need or event</th>
+              <th>Category</th>
+              <th>Masjid</th>
+              <th style="text-align: right;">Target</th>
+              <th style="text-align: right;"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each feed as item (item.id)}
+              <tr>
+                <td>
+                  <a href="/events/{item.id}" style="font-weight: 500; font-size: 15px;">
+                    {item.title}
+                  </a>
+                  {#if item.description}
+                    <div class="muted" style="font-size: 13px; margin-top: 2px;">
+                      {item.description.slice(0, 110)}{item.description.length > 110 ? '...' : ''}
+                    </div>
+                  {/if}
+                </td>
+                <td>
+                  <span class="badge" class:badge-verified={item.type === 'urgent_need'}>
+                    {eventTypeLabel[item.type] ?? item.type}
+                  </span>
+                </td>
+                <td>
+                  <a href="/masjid/{item.masjidSlug}" style="font-size: 14px;">{item.masjidName}</a>
+                  <div class="muted" style="font-size: 13px;">{item.masjidCity}</div>
+                </td>
+                <td class="num" style="text-align: right; font-weight: 500;">
+                  {item.goalMinor > 0 ? formatMoney(item.goalMinor, item.currency) : 'Open'}
+                </td>
+                <td style="text-align: right;">
+                  <a href="/events/{item.id}" class="btn btn-sm">View</a>
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
+  </div>
+</section>
+
 <style>
-  .hero-grid {
-    display: grid;
-    grid-template-columns: 1fr 300px;
-    gap: 32px;
-    align-items: start;
+  .hero-band {
+    border-bottom: 1px solid var(--line-strong);
+    padding-top: 52px;
+    padding-bottom: 0;
+    overflow: hidden;
   }
 
-  .search-bar {
+  .hero-grid {
+    display: grid;
+    grid-template-columns: 1.2fr 0.8fr;
+    gap: 40px;
+    align-items: end;
+  }
+
+  .hero-left {
+    padding-bottom: 52px;
+  }
+
+  .hero-left h1 {
+    font-size: 48px;
+    line-height: 1.08;
+    font-weight: 600;
+  }
+
+  .hero-actions {
     display: flex;
-    gap: 8px;
-    margin-top: 20px;
+    gap: 10px;
+    margin-top: 28px;
     flex-wrap: wrap;
   }
 
-  .search-bar .input {
+  .hero-sublink {
+    margin-top: 14px;
+    font-size: 14px;
+  }
+
+  .hero-right {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 28px;
+  }
+
+  .hero-blurb {
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--ink-muted);
+    max-width: 38ch;
+  }
+
+  .hero-blurb strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .hero-mascot-wrap {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    line-height: 0;
+    margin-bottom: -1px;
+  }
+
+  .sincerity-band {
+    border-bottom: 1px solid var(--line);
+    background: var(--pine-soft);
+    padding: 12px 0;
+  }
+
+  .sincerity-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 14px;
+  }
+
+  .sincerity-text {
     flex: 1;
     min-width: 220px;
   }
 
-  .city-row {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    margin-top: 12px;
-  }
-
-  .stats-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .stat-row {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid var(--line);
+  .sincerity-metric {
     font-size: 14px;
+    color: var(--pine);
   }
 
-  .list-header {
+  .section-top {
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
     gap: 16px;
-    margin-bottom: 16px;
     flex-wrap: wrap;
+  }
+
+  .search-inline {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .chip-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 16px 0 20px;
   }
 
   .table-wrap {
@@ -319,6 +494,13 @@
   @media (max-width: 860px) {
     .hero-grid {
       grid-template-columns: 1fr;
+      gap: 24px;
+    }
+    .hero-left {
+      padding-bottom: 8px;
+    }
+    .hero-left h1 {
+      font-size: 36px;
     }
   }
 </style>

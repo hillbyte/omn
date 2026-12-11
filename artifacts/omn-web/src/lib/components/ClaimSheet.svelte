@@ -1,6 +1,7 @@
 <script lang="ts">
   import QRCode from 'qrcode'
   import { apiFetch, buildUpiUri, formatMoney } from '$lib/api'
+  import Mascot from '$lib/components/Mascot.svelte'
 
   export interface ClaimDay {
     id: string
@@ -58,13 +59,12 @@
   let donorName = $state('')
   let amountMajor = $state(1000)
   let quantity = $state(10)
-
-  $effect(() => {
-    const suggested = Math.min(2500, Math.max(500, Math.floor(day.shortageMinor / 100) || 500))
-    amountMajor = suggested
-  })
   let submitting = $state(false)
   let errorMsg = $state('')
+
+  $effect(() => {
+    amountMajor = Math.min(2500, Math.max(500, Math.floor(day.shortageMinor / 100) || 500))
+  })
 
   let createdClaim = $state<{
     id: string
@@ -108,7 +108,7 @@
     e.preventDefault()
     errorMsg = ''
     if (!donorName.trim()) {
-      errorMsg = 'Enter your name (first name or family name is enough).'
+      errorMsg = 'Enter your name.'
       return
     }
     submitting = true
@@ -134,7 +134,7 @@
       }
       onClaimUpdated()
     } catch (err) {
-      errorMsg = err instanceof Error ? err.message : 'Could not record claim.'
+      errorMsg = err instanceof Error ? err.message : 'Could not reserve gap.'
     } finally {
       submitting = false
     }
@@ -154,7 +154,7 @@
       createdClaim = res.data.claim
       onClaimUpdated()
     } catch (err) {
-      errorMsg = err instanceof Error ? err.message : 'Could not update claim status.'
+      errorMsg = err instanceof Error ? err.message : 'Could not update status.'
     } finally {
       markingPaid = false
     }
@@ -165,40 +165,37 @@
   <div class="sheet">
     <div class="sheet-header">
       <div>
-        <h3>Night {day.dayNumber} {day.isTonight ? '(Tonight)' : ''}</h3>
-        <p class="muted" style="font-size: 14px;">{day.date} — {masjidName}</p>
+        <h3>Night {day.dayNumber} {day.isTonight ? '· Tonight' : ''}</h3>
+        <p class="muted" style="font-size: 13px;">{day.date} — {masjidName}</p>
       </div>
       <button type="button" class="btn btn-sm" onclick={onClose}>Close</button>
     </div>
 
     <div class="sheet-body">
-      <table class="omn-table" style="margin-bottom: 20px;">
+      <div class="sincerity-note">
+        <Mascot variant="badge" size={26} />
+        <span>Renew your intention — give sincerely, for the sake of Allah alone.</span>
+      </div>
+
+      <table class="omn-table" style="margin-bottom: 18px;">
         <tbody>
           <tr>
-            <td class="muted">Money remaining</td>
-            <td class="num" style="text-align: right; font-weight: 500;">
-              {formatMoney(day.shortageMinor, currency)} of {formatMoney(day.targetMinor, currency)}
+            <td class="muted">Money left</td>
+            <td class="num" style="text-align: right; font-weight: 600;">
+              {formatMoney(day.shortageMinor, currency)}
             </td>
           </tr>
           <tr>
-            <td class="muted">Meals remaining</td>
-            <td class="num" style="text-align: right;">{day.shortageMeals} of {day.needMeals}</td>
-          </tr>
-          <tr>
-            <td class="muted">Water cases remaining</td>
-            <td class="num" style="text-align: right;">{day.shortageWater} of {day.needWater}</td>
-          </tr>
-          <tr>
-            <td class="muted">Volunteers remaining</td>
+            <td class="muted">Meals / Water / Volunteers left</td>
             <td class="num" style="text-align: right;">
-              {day.shortageVolunteers} of {day.needVolunteers}
+              {day.shortageMeals} / {day.shortageWater} / {day.shortageVolunteers}
             </td>
           </tr>
         </tbody>
       </table>
 
       {#if errorMsg}
-        <div class="notice" style="margin-bottom: 16px;">
+        <div class="notice" style="margin-bottom: 14px;">
           <strong>[!]</strong>
           <span>{errorMsg}</span>
         </div>
@@ -207,7 +204,7 @@
       {#if !createdClaim}
         <form onsubmit={submitClaim} class="claim-form">
           <div class="field">
-            <span class="label">What would you like to cover?</span>
+            <span class="label">Contribution</span>
             <div class="kind-row">
               {#each [
                 { id: 'money', label: 'Money' },
@@ -230,20 +227,17 @@
           {#if kind === 'money' && paymentsPaused}
             <div class="notice">
               <strong>[!]</strong>
-              <span>
-                Online payment details for this masjid are currently under admin re-verification.
-                You can still pledge meals, water, or volunteer time.
-              </span>
+              <span>Payment details are under admin re-verification. Pledge meals, water, or time instead.</span>
             </div>
           {:else}
             <div class="field">
-              <label class="label" for="donor-name">Your name (minimal donor info)</label>
+              <label class="label" for="donor-name">Your name</label>
               <input
                 id="donor-name"
                 class="input"
                 type="text"
                 bind:value={donorName}
-                placeholder="e.g. Bilal Ahmed"
+                placeholder="First name or family"
                 required
               />
             </div>
@@ -260,27 +254,11 @@
                   bind:value={amountMajor}
                   required
                 />
-                <span class="muted" style="font-size: 14px;">
-                  Claims lock the remaining gap so this night is never overbooked.
-                </span>
               </div>
             {:else}
               <div class="field">
-                <label class="label" for="qty-input">
-                  Quantity ({kind === 'meals'
-                    ? 'meal packs'
-                    : kind === 'water'
-                      ? 'water cases'
-                      : 'volunteers'})
-                </label>
-                <input
-                  id="qty-input"
-                  class="input num"
-                  type="number"
-                  min="1"
-                  bind:value={quantity}
-                  required
-                />
+                <label class="label" for="qty-input">Quantity</label>
+                <input id="qty-input" class="input num" type="number" min="1" bind:value={quantity} required />
               </div>
             {/if}
 
@@ -289,7 +267,7 @@
               class="btn btn-primary"
               disabled={submitting || (kind === 'money' && day.shortageMinor === 0)}
             >
-              {submitting ? 'Reserving gap...' : 'Reserve this gap'}
+              {submitting ? 'Reserving...' : 'Reserve gap'}
             </button>
           {/if}
         </form>
@@ -298,13 +276,11 @@
           <div>
             <strong>
               {createdClaim.status === 'paid'
-                ? 'Marked as paid — awaiting masjid confirmation'
-                : 'Gap reserved (pledged)'}
+                ? 'Marked paid — awaiting masjid confirmation'
+                : 'Gap reserved'}
             </strong>
-            <p style="margin-top: 4px;">
-              Open Masjid Network never holds money. Send directly to the masjid's verified account
-              below. Until the masjid confirms receipt, this gap displays as funded rather than
-              covered.
+            <p style="margin-top: 4px; font-size: 13px;">
+              Send directly to the verified account below. Shows as funded until the masjid confirms.
             </p>
           </div>
         </div>
@@ -314,31 +290,22 @@
             <p class="label" style="margin-bottom: 6px;">{primaryPayment.label}</p>
             {#if primaryPayment.details.upiId}
               <p class="num" style="margin-bottom: 8px;">
-                UPI ID: <strong>{primaryPayment.details.upiId}</strong>
+                UPI: <strong>{primaryPayment.details.upiId}</strong>
               </p>
             {/if}
             {#if primaryPayment.details.accountNumber}
               <p class="num" style="margin-bottom: 8px;">
-                {primaryPayment.details.bankName} — A/C {primaryPayment.details.accountNumber} (IFSC
-                {primaryPayment.details.ifsc})
+                {primaryPayment.details.bankName} · {primaryPayment.details.accountNumber} ({primaryPayment.details.ifsc})
               </p>
             {/if}
             {#if qrDataUrl}
-              <div style="margin: 12px 0;">
-                <img
-                  src={qrDataUrl}
-                  alt="Verified payment QR generated from masjid payment ID"
-                  width="180"
-                  height="180"
-                  style="border: 1px solid var(--line-strong); display: block;"
-                />
-                <p class="muted" style="font-size: 14px; margin-top: 4px;">
-                  QR generated directly from verified payment ID for {formatMoney(
-                    createdClaim.amountMinor,
-                    currency,
-                  )}.
-                </p>
-              </div>
+              <img
+                src={qrDataUrl}
+                alt="Verified payment QR"
+                width="176"
+                height="176"
+                style="border: 1px solid var(--line-strong); display: block; margin-top: 10px;"
+              />
             {/if}
           </div>
         {/if}
@@ -347,26 +314,12 @@
           <div class="claim-form">
             <div class="field">
               <label class="label" for="payment-ref">
-                {createdClaim.kind === 'money'
-                  ? 'UPI UTR / Bank reference (optional)'
-                  : 'Delivery note (optional)'}
+                {createdClaim.kind === 'money' ? 'UTR / reference (optional)' : 'Delivery note (optional)'}
               </label>
-              <input
-                id="payment-ref"
-                class="input"
-                type="text"
-                bind:value={paymentRef}
-                placeholder={createdClaim.kind === 'money'
-                  ? 'e.g. UTR 609184729101'
-                  : 'e.g. Dropping off at 5:30 PM'}
-              />
+              <input id="payment-ref" class="input" type="text" bind:value={paymentRef} />
             </div>
             <button type="button" class="btn btn-primary" onclick={markAsPaid} disabled={markingPaid}>
-              {markingPaid
-                ? 'Updating...'
-                : createdClaim.kind === 'money'
-                  ? 'I have sent the payment'
-                  : 'Mark as ready for delivery'}
+              {markingPaid ? 'Updating...' : createdClaim.kind === 'money' ? 'I have sent payment' : 'Mark ready'}
             </button>
           </div>
         {:else}
@@ -381,7 +334,7 @@
   .sheet-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(16, 21, 18, 0.55);
+    background: rgba(20, 32, 27, 0.45);
     display: flex;
     justify-content: flex-end;
     z-index: 1000;
@@ -389,7 +342,7 @@
 
   .sheet {
     width: 100%;
-    max-width: 460px;
+    max-width: 440px;
     height: 100%;
     background: var(--paper);
     border-left: 1px solid var(--line-strong);
@@ -403,18 +356,29 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
-    padding: 20px 24px;
+    padding: 18px 22px;
     border-bottom: 1px solid var(--line-strong);
   }
 
   .sheet-body {
-    padding: 20px 24px;
+    padding: 18px 22px;
+  }
+
+  .sincerity-note {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--pine);
+    background: var(--pine-soft);
+    font-size: 13px;
+    margin-bottom: 16px;
   }
 
   .claim-form {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
   }
 
   .kind-row {

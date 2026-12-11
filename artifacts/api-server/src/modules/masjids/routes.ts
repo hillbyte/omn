@@ -410,4 +410,169 @@ export function registerMasjidRoutes(app: Hono) {
 
     return ok(c, { paymentMethod: created }, 201)
   })
+
+  // List verification documents for a masjid (owner/manager only)
+  app.get('/v1/masjids/:id/documents', async (c) => {
+    const session = await getSession(c, 'web')
+    if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in required.', 401)
+
+    const masjidId = c.req.param('id')
+    const [member] = await db
+      .select()
+      .from(masjidMembers)
+      .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, masjidId)))
+      .limit(1)
+    if (!member) return fail(c, 'FORBIDDEN', 'Masjid membership required.', 403)
+
+    const [vCase] = await db
+      .select()
+      .from(verificationCases)
+      .where(eq(verificationCases.masjidId, masjidId))
+      .orderBy(desc(verificationCases.createdAt))
+      .limit(1)
+
+    if (!vCase) {
+      return ok(c, { verificationCase: null, documents: [] })
+    }
+
+    const docs = await db
+      .select()
+      .from(verificationDocuments)
+      .where(eq(verificationDocuments.caseId, vCase.id))
+      .orderBy(desc(verificationDocuments.uploadedAt))
+
+    return ok(c, { verificationCase: vCase, documents: docs })
+  })
+
+  // Upload or update a verification document (owner/manager)
+  app.post('/v1/masjids/:id/documents', async (c) => {
+    const session = await getSession(c, 'web')
+    if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in required.', 401)
+
+    const masjidId = c.req.param('id')
+    const [member] = await db
+      .select()
+      .from(masjidMembers)
+      .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, masjidId)))
+      .limit(1)
+    if (!member || member.role === 'volunteer') {
+      return fail(c, 'FORBIDDEN', 'Manager or owner role required.', 403)
+    }
+
+    const docSchema = z.object({
+      docType: z.enum([
+        'trust_registration',
+        'utility_bill',
+        'committee_id',
+        'bank_proof',
+        'other',
+      ]),
+      fileName: z.string().min(2).max(255),
+      mimeType: z.enum(['application/pdf', 'image/jpeg', 'image/png']).default('application/pdf'),
+      sizeBytes: z.number().int().min(1).max(10 * 1024 * 1024).default(102400),
+      replaceDocId: z.string().uuid().optional(),
+    })
+
+    const body = await c.req.json().catch(() => null)
+    const parsed = docSchema.safeParse(body)
+    if (!parsed.success) {
+      return fail(
+        c,
+        'VALIDATION_ERROR',
+        'Allowed formats: PDF, JPG, or PNG under 10 MB.',
+        400,
+        parsed.error.flatten(),
+      )
+    }
+
+    let [vCase] = await db
+      .select()
+      .from(verificationCases)
+      .where(eq(verificationCases.masjidId, masjidId))
+      .orderBy(desc(verificationCases.createdAt))
+      .limit(1)
+
+    if (!vCase) {
+      ;[vCase] = await db
+        .insert(verificationCases)
+        .values({ masjidId, status: 'submitted', submittedAt: new Date() })
+        .returning()
+    } else if (vCase.status === 'needs_info' || vCase.status === 'draft') {
+      ;[vCase] = await db
+        .update(verificationCases)
+        .set({ status: 'submitted', submittedAt: new Date(), updatedAt: new Date() })
+        .where(eq(verificationCases.id, vCase.id))
+        .returning()
+    }
+
+    if (parsed.data.replaceDocId) {
+      await db
+        .delete(verificationDocuments)
+        .where(
+          and(
+            eq(verificationDocuments.id, parsed.data.replaceDocId),
+            eq(verificationDocuments.caseId, vCase.id),
+          ),
+        )
+    }
+
+    const safeName = parsed.data.fileName.replace(/[^a-zA-Z0-9._-]/g, '_')
+    const [doc] = await db
+      .insert(verificationDocuments)
+      .values({
+        caseId: vCase.id,
+        docType: parsed.data.docType,
+        fileName: parsed.data.fileName,
+        storageKey: `private/verification/${masjidId}/${Date.now()}-${safeName}`,
+        mimeType: parsed.data.mimeType,
+        sizeBytes: parsed.data.sizeBytes,
+      })
+      .returning()
+
+    await writeAuditLog({
+      actorId: session.userId,
+      actorEmail: session.email,
+      action: parsed.data.replaceDocId ? 'document.replaced' : 'document.uploaded',
+      entityType: 'verification_document',
+      entityId: doc.id,
+      after: { docType: doc.docType, fileName: doc.fileName, sizeBytes: doc.sizeBytes },
+    })
+
+    return ok(c, { document: doc, verificationCase: vCase }, 201)
+  })
+
+  // Delete a verification document
+  app.delete('/v1/masjids/:id/documents/:docId', async (c) => {
+    const session = await getSession(c, 'web')
+    if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in required.', 401)
+
+    const masjidId = c.req.param('id')
+    const docId = c.req.param('docId')
+    const [member] = await db
+      .select()
+      .from(masjidMembers)
+      .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, masjidId)))
+      .limit(1)
+    if (!member || member.role === 'volunteer') {
+      return fail(c, 'FORBIDDEN', 'Manager or owner role required.', 403)
+    }
+
+    const [deleted] = await db
+      .delete(verificationDocuments)
+      .where(eq(verificationDocuments.id, docId))
+      .returning()
+
+    if (!deleted) return fail(c, 'NOT_FOUND', 'Document not found.', 404)
+
+    await writeAuditLog({
+      actorId: session.userId,
+      actorEmail: session.email,
+      action: 'document.removed',
+      entityType: 'verification_document',
+      entityId: docId,
+      before: { fileName: deleted.fileName, docType: deleted.docType },
+    })
+
+    return ok(c, { deletedId: docId })
+  })
 }

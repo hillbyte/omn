@@ -1,7 +1,6 @@
-/* Open Masjid Network — Design Tokens (DESIGN.md)
- * Three colours only: paper, ink, pine.
- * No rounded corners. No shadows, gradients, or blur.
- * Separation comes from 1px lines and whitespace.
+/* Open Masjid Network — Three-Color Design System
+ * Strictly three colours: paper (#F7F6F2), ink (#14201B), pine (#0F4C3A).
+ * Light mode only. Zero rounded corners. No shadows, gradients, or blur.
  */
 
 :root {
@@ -9,22 +8,22 @@
   --ink: #14201b;
   --pine: #0f4c3a;
 
-  --ink-muted: rgba(20, 32, 27, 0.65);
-  --ink-subtle: rgba(20, 32, 27, 0.45);
-  --line: rgba(20, 32, 27, 0.2);
+  --ink-muted: rgba(20, 32, 27, 0.62);
+  --ink-subtle: rgba(20, 32, 27, 0.42);
+  --line: rgba(20, 32, 27, 0.16);
   --line-strong: rgba(20, 32, 27, 0.85);
-  --pine-soft: rgba(15, 76, 58, 0.1);
-  --ink-wash: rgba(20, 32, 27, 0.05);
+  --pine-soft: rgba(15, 76, 58, 0.08);
+  --pine-mid: rgba(15, 76, 58, 0.16);
+  --ink-wash: rgba(20, 32, 27, 0.04);
 
   --font-serif: 'Source Serif 4', Georgia, serif;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 
-  --text-xs: 14px;
   --text-sm: 14px;
   --text-base: 16px;
   --text-lg: 20px;
   --text-xl: 28px;
-  --text-2xl: 40px;
+  --text-2xl: 44px;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -35,19 +34,6 @@
   --space-8: 32px;
   --space-10: 40px;
   --space-12: 48px;
-}
-
-[data-theme='dark'] {
-  --paper: #101512;
-  --ink: #ecebe4;
-  --pine: #6fb89e;
-
-  --ink-muted: rgba(236, 235, 228, 0.68);
-  --ink-subtle: rgba(236, 235, 228, 0.45);
-  --line: rgba(236, 235, 228, 0.22);
-  --line-strong: rgba(236, 235, 228, 0.85);
-  --pine-soft: rgba(111, 184, 158, 0.14);
-  --ink-wash: rgba(236, 235, 228, 0.06);
 }
 
 *,
@@ -66,7 +52,7 @@ body {
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: var(--text-base);
-  line-height: 1.55;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -76,7 +62,8 @@ h3,
 h4 {
   font-family: var(--font-serif);
   font-weight: 500;
-  line-height: 1.2;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
   margin: 0;
   color: var(--ink);
 }
@@ -93,7 +80,7 @@ h3 {
 
 p {
   margin: 0;
-  max-width: 72ch;
+  max-width: 68ch;
 }
 
 a {
@@ -112,9 +99,12 @@ a:hover {
   outline-offset: 2px;
 }
 
-/* Layout container */
+.accent-pine {
+  color: var(--pine);
+}
+
 .container {
-  max-width: 1120px;
+  max-width: 1140px;
   margin: 0 auto;
   padding: 0 var(--space-6);
 }
@@ -125,23 +115,24 @@ a:hover {
   padding: 0 var(--space-5);
 }
 
-/* Buttons: rectangular, 1px ink outline; primary is solid pine with paper text */
+/* Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  padding: 8px 16px;
+  padding: 10px 18px;
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   font-weight: 500;
   line-height: 1.2;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--line-strong);
   background: var(--paper);
   color: var(--ink);
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
+  transition: background-color 120ms ease, opacity 120ms ease;
 }
 
 .btn:hover:not(:disabled) {
@@ -170,35 +161,35 @@ a:hover {
 
 .btn-sm {
   padding: 6px 12px;
-  font-size: var(--text-sm);
+  font-size: 13px;
 }
 
-/* Inputs: square, 1px border */
+/* Inputs */
 .input,
 .select,
 .textarea {
   width: 100%;
-  padding: 8px 12px;
+  padding: 9px 12px;
   font-family: var(--font-sans);
-  font-size: var(--text-base);
+  font-size: var(--text-sm);
   color: var(--ink);
   background: var(--paper);
   border: 1px solid var(--line-strong);
 }
 
 .textarea {
-  min-height: 84px;
+  min-height: 80px;
   resize: vertical;
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 5px;
 }
 
 .label {
-  font-size: var(--text-sm);
+  font-size: 13px;
   font-weight: 500;
   color: var(--ink);
 }
@@ -211,14 +202,14 @@ a:hover {
   color: var(--ink-subtle);
 }
 
-/* Badges: square, 1px border */
+/* Badges */
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   padding: 2px 8px;
-  font-size: 14px;
-  line-height: 1.3;
+  font-size: 13px;
+  line-height: 1.35;
   border: 1px solid var(--line-strong);
   color: var(--ink);
   background: var(--paper);
@@ -232,7 +223,7 @@ a:hover {
   font-weight: 500;
 }
 
-/* Tables: 1px divider, no zebra */
+/* Tables */
 .omn-table {
   width: 100%;
   border-collapse: collapse;
@@ -248,21 +239,21 @@ a:hover {
 }
 
 .omn-table td {
-  padding: 12px;
+  padding: 14px 12px;
   border-bottom: 1px solid var(--line);
-  vertical-align: top;
+  vertical-align: middle;
 }
 
 .omn-table tbody tr:hover {
   background: var(--ink-wash);
 }
 
-/* Notice / Error box — ink with icon and plain words, never red */
+/* Notice */
 .notice {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  padding: 12px 16px;
   border: 1px solid var(--ink);
   background: var(--ink-wash);
   font-size: var(--text-sm);
@@ -273,9 +264,8 @@ a:hover {
   background: var(--pine-soft);
 }
 
-/* Borders & sections */
 .section {
-  padding: var(--space-8) 0;
+  padding: var(--space-10) 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -285,7 +275,6 @@ a:hover {
   background: var(--paper);
 }
 
-/* Map frame: square, 1px border */
 .map-frame {
   border: 1px solid var(--line-strong);
   width: 100%;
@@ -297,16 +286,18 @@ a:hover {
   background: var(--paper) !important;
 }
 
-/* Mono figures */
 .num {
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 760px) {
   h1 {
     font-size: 32px;
   }
   .container {
     padding: 0 var(--space-4);
+  }
+  .section {
+    padding: var(--space-8) 0;
   }
 }
