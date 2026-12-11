@@ -1,0 +1,115 @@
+export const openApiSpec = {
+  openapi: '3.1.0',
+  info: {
+    title: 'Open Masjid Network API',
+    version: '1.0.0',
+    description:
+      'Verified masjid profiles, prayer times, events, Ramadan iftar funds, atomic claims, direct payments, and admin verification.',
+  },
+  servers: [{ url: '/api', description: 'API base path' }],
+  paths: {
+    '/healthz': {
+      get: { summary: 'Health check', tags: ['system'], responses: { '200': { description: 'OK' } } },
+    },
+    '/v1/auth/register': {
+      post: { summary: 'Register masjid manager account', tags: ['auth'], responses: { '201': { description: 'Registered' } } },
+    },
+    '/v1/auth/login': {
+      post: { summary: 'Sign in (web or admin)', tags: ['auth'], responses: { '200': { description: 'Authenticated' } } },
+    },
+    '/v1/auth/admin/mfa': {
+      post: { summary: 'Verify admin MFA code', tags: ['auth'], responses: { '200': { description: 'MFA verified' } } },
+    },
+    '/v1/auth/me': {
+      get: { summary: 'Current session user', tags: ['auth'], responses: { '200': { description: 'Session info' } } },
+    },
+    '/v1/masjids': {
+      get: {
+        summary: 'Discover masjids ranked by tonight shortage',
+        tags: ['masjids'],
+        responses: { '200': { description: 'Paginated masjids with tonight shortage' } },
+      },
+      post: {
+        summary: 'Create a masjid profile',
+        tags: ['masjids'],
+        responses: { '201': { description: 'Masjid created' } },
+      },
+    },
+    '/v1/masjids/{slug}': {
+      get: {
+        summary: 'Get masjid profile, prayer times, Night Strip, events, and verified payment methods',
+        tags: ['masjids'],
+        responses: { '200': { description: 'Masjid detail' } },
+      },
+    },
+    '/v1/masjids/{id}/prayer-times': {
+      patch: { summary: 'Update masjid jamaat prayer times', tags: ['masjids'], responses: { '200': { description: 'Updated' } } },
+    },
+    '/v1/masjids/{id}/payment-methods': {
+      post: {
+        summary: 'Add or update payment method (triggers admin re-verification)',
+        tags: ['payment-methods'],
+        responses: { '201': { description: 'Pending review' } },
+      },
+    },
+    '/v1/events': {
+      post: { summary: 'Create event and optional 30-day Ramadan iftar fund', tags: ['events'], responses: { '201': { description: 'Created' } } },
+    },
+    '/v1/events/{id}': {
+      get: { summary: 'Get event detail with fund program and Night Strip', tags: ['events'], responses: { '200': { description: 'Event detail' } } },
+    },
+    '/v1/funds/days/{dayId}': {
+      patch: { summary: 'Edit daily iftar fund target and item needs', tags: ['funds'], responses: { '200': { description: 'Updated' } } },
+    },
+    '/v1/claims': {
+      post: {
+        summary: 'Create atomic partial claim (row-locked, never overbooks)',
+        tags: ['claims'],
+        responses: { '201': { description: 'Claim pledged' } },
+      },
+    },
+    '/v1/claims/{id}/mark-paid': {
+      post: { summary: 'Mark direct-payment claim as paid', tags: ['claims'], responses: { '200': { description: 'Marked paid' } } },
+    },
+    '/v1/claims/{id}/confirm': {
+      post: { summary: 'Masjid confirms delivery/receipt (marks gap covered)', tags: ['claims'], responses: { '200': { description: 'Confirmed' } } },
+    },
+    '/v1/claims/{id}/cancel': {
+      post: { summary: 'Cancel or reject a claim and reopen the gap', tags: ['claims'], responses: { '200': { description: 'Cancelled' } } },
+    },
+    '/v1/verification': {
+      post: { summary: 'Submit verification case with documents', tags: ['verification'], responses: { '201': { description: 'Submitted' } } },
+    },
+    '/v1/reports': {
+      post: { summary: 'Report a masjid or event for moderation', tags: ['reports'], responses: { '201': { description: 'Reported' } } },
+    },
+    '/v1/admin/overview': {
+      get: { summary: 'Admin verification queue, payment reviews, reports, and audit log', tags: ['admin'], responses: { '200': { description: 'Admin data' } } },
+    },
+    '/v1/admin/cases/{id}/decision': {
+      post: { summary: 'Approve, reject, or request info on a verification case', tags: ['admin'], responses: { '200': { description: 'Decision recorded' } } },
+    },
+    '/v1/admin/payment-methods/{id}/decision': {
+      post: { summary: 'Approve or reject a payment method change', tags: ['admin'], responses: { '200': { description: 'Decision recorded' } } },
+    },
+    '/v1/admin/masjids/{id}/suspend': {
+      post: { summary: 'Suspend or restore a masjid', tags: ['admin'], responses: { '200': { description: 'Updated' } } },
+    },
+    '/v1/admin/reports/{id}/resolve': {
+      post: { summary: 'Resolve or dismiss a report', tags: ['admin'], responses: { '200': { description: 'Resolved' } } },
+    },
+  },
+}
+
+export const scalarDocsHtml = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Open Masjid Network — API Docs</title>
+  </head>
+  <body>
+    <script id="api-reference" data-url="/api/openapi.json"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
+  </body>
+</html>`

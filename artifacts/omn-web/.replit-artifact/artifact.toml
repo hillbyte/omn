@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Open Masjid Network"
+description = "Verified masjid profiles, prayer times, community events, and Ramadan iftar funds with atomic claims, direct payments, Night Strip tracker, manager dashboard, and admin verification console."
+version = "1.0.0"
+id = "artifacts/omn-web"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 23598
+
+[services.development]
+run = "pnpm --filter @workspace/omn-web run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/omn-web", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/omn-web/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23598"
+BASE_PATH = "/"

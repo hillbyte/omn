@@ -1,34 +1,45 @@
-import express, { type Express } from "express";
-import cors from "cors";
-import pinoHttp from "pino-http";
-import router from "./routes";
-import { logger } from "./lib/logger";
+import { Hono } from 'hono'
+import { cors } from 'hono/cors'
+import { logger } from './lib/logger'
+import { ok, fail } from './lib/response'
+import { openApiSpec, scalarDocsHtml } from './lib/openapi'
+import { registerAuthRoutes } from './modules/auth/routes'
+import { registerMasjidRoutes } from './modules/masjids/routes'
+import { registerEventRoutes } from './modules/events/routes'
+import { registerClaimRoutes } from './modules/claims/routes'
+import { registerAdminAndReportRoutes } from './modules/admin/routes'
 
-const app: Express = express();
+const root = new Hono()
 
-app.use(
-  pinoHttp({
-    logger,
-    serializers: {
-      req(req) {
-        return {
-          id: req.id,
-          method: req.method,
-          url: req.url?.split("?")[0],
-        };
-      },
-      res(res) {
-        return {
-          statusCode: res.statusCode,
-        };
-      },
-    },
+root.use(
+  '*',
+  cors({
+    origin: (origin) => origin || '*',
+    credentials: true,
+    allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+    allowHeaders: ['Content-Type', 'Authorization'],
   }),
-);
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+)
 
-app.use("/api", router);
+root.onError((err, c) => {
+  logger.error({ err, path: c.req.path }, 'Unhandled API error')
+  return fail(c, 'INTERNAL_ERROR', 'An unexpected error occurred.', 500)
+})
 
-export default app;
+const api = new Hono()
+
+api.get('/healthz', (c) => ok(c, { status: 'ok', service: 'omn-api', engine: 'hono' }))
+api.get('/openapi.json', (c) => c.json(openApiSpec))
+api.get('/docs', (c) => c.html(scalarDocsHtml))
+
+registerAuthRoutes(api)
+registerMasjidRoutes(api)
+registerEventRoutes(api)
+registerClaimRoutes(api)
+registerAdminAndReportRoutes(api)
+
+root.route('/api', api)
+
+root.notFound((c) => fail(c, 'NOT_FOUND', 'Route not found.', 404))
+
+export default root

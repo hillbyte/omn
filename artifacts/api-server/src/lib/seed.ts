@@ -1,0 +1,539 @@
+import { count } from 'drizzle-orm'
+import {
+  db,
+  users,
+  masjids,
+  masjidMembers,
+  verificationCases,
+  verificationDocuments,
+  paymentMethods,
+  events,
+  fundPrograms,
+  fundDays,
+  claims,
+  reports,
+  auditLogs,
+  type PrayerTimesConfig,
+} from '@workspace/db'
+import { hashPassword } from './auth'
+import { todayIsoDate, addDaysIso } from './geo'
+import { logger } from './logger'
+
+const defaultPrayerTimes = (offsetMin = 0): PrayerTimesConfig => ({
+  fajr: { adhan: '05:12', jamaat: offsetMin ? '05:40' : '05:35' },
+  dhuhr: { adhan: '12:24', jamaat: offsetMin ? '13:15' : '13:00' },
+  asr: { adhan: '15:48', jamaat: offsetMin ? '16:30' : '16:15' },
+  maghrib: { adhan: '18:22', jamaat: '18:27' },
+  isha: { adhan: '19:38', jamaat: offsetMin ? '20:30' : '20:15' },
+  jummah: { khutbah: '13:00', jamaat: '13:30' },
+  method: 'Karachi / Hanafi (calculated defaults + masjid jamaat)',
+})
+
+export async function seedIfEmpty() {
+  const [{ value }] = await db.select({ value: count() }).from(masjids)
+  if (Number(value) > 0) return
+
+  logger.info('Seeding Open Masjid Network initial dataset...')
+
+  const today = todayIsoDate()
+  // Center the 30-day Ramadan fund so Day 14 is tonight
+  const startDate = addDaysIso(today, -13)
+  const endDate = addDaysIso(startDate, 29)
+
+  const [adminUser] = await db
+    .insert(users)
+    .values({
+      email: 'admin@openmasjid.org',
+      name: 'Tariq Mahmood (OMN Staff)',
+      passwordHash: hashPassword('OmnAdmin2026!'),
+      role: 'admin',
+      emailVerifiedAt: new Date(),
+      mfaEnabled: true,
+      mfaCode: '482910',
+    })
+    .returning()
+
+  const [managerUser] = await db
+    .insert(users)
+    .values({
+      email: 'manager@masjidebilal.org',
+      name: 'Imran Qureshi',
+      passwordHash: hashPassword('OmnManager2026!'),
+      role: 'member',
+      emailVerifiedAt: new Date(),
+    })
+    .returning()
+
+  const [secondManager] = await db
+    .insert(users)
+    .values({
+      email: 'committee@noorlucknow.org',
+      name: 'Salman Rizvi',
+      passwordHash: hashPassword('OmnManager2026!'),
+      role: 'member',
+      emailVerifiedAt: new Date(),
+    })
+    .returning()
+
+  const masjidSeeds = [
+    {
+      name: 'Masjid-e-Bilal, Bannerghatta Road',
+      slug: 'masjid-e-bilal-bengaluru',
+      city: 'Bengaluru',
+      address: '14 Bannerghatta Main Road, Bilekahalli, Bengaluru, Karnataka 560076',
+      lat: 12.9012,
+      lng: 77.6018,
+      osmPlaceId: 'osm:node/8812401',
+      status: 'verified',
+      phone: '+91 80 2668 4120',
+      whatsapp: '+91 98450 41209',
+      email: 'trust@masjidebilal.org',
+      description:
+        'Community masjid serving Bilekahalli and BTM Layout with daily community iftar for 220 fasting workers, students, and travellers.',
+      prayerTimes: defaultPrayerTimes(0),
+      upiId: 'masjidebilal.trust@sbi',
+      monthTargetMinor: 45000000, // INR 4,50,000 (15,000/day)
+      needMeals: 220,
+      needWater: 30,
+      needVolunteers: 10,
+      tonightConfirmedMinor: 600000, // 6,000 confirmed
+      tonightFundedMinor: 250000, // 2,500 paid awaiting confirmation
+    },
+    {
+      name: 'Masjid-e-Azizia, Mehdipatnam',
+      slug: 'masjid-e-azizia-hyderabad',
+      city: 'Hyderabad',
+      address: 'Humayun Nagar Main Road, Mehdipatnam, Hyderabad, Telangana 500028',
+      lat: 17.3958,
+      lng: 78.4412,
+      osmPlaceId: 'osm:node/9923104',
+      status: 'verified',
+      phone: '+91 40 2351 7740',
+      whatsapp: '+91 98491 77401',
+      email: 'office@masjideazizia.in',
+      description:
+        'Historic neighbourhood masjid hosting nightly community iftar, medical aid desk, and youth volunteer drives throughout Ramadan.',
+      prayerTimes: defaultPrayerTimes(1),
+      upiId: 'azizia.waqf@hdfcbank',
+      monthTargetMinor: 60000000, // INR 6,00,000 (20,000/day)
+      needMeals: 300,
+      needWater: 40,
+      needVolunteers: 14,
+      tonightConfirmedMinor: 400000, // 4,000 confirmed -> large shortage (16,000!)
+      tonightFundedMinor: 150000,
+    },
+    {
+      name: 'Minara Masjid Community Trust',
+      slug: 'minara-masjid-mumbai',
+      city: 'Mumbai',
+      address: 'Mohammed Ali Road, Pydhonie, Mandvi, Mumbai, Maharashtra 400003',
+      lat: 18.9537,
+      lng: 72.8339,
+      osmPlaceId: 'osm:node/7734112',
+      status: 'verified',
+      phone: '+91 22 2346 1180',
+      whatsapp: '+91 98201 11804',
+      email: 'admin@minaramasjidtrust.org',
+      description:
+        'Central South Mumbai masjid providing hot iftar dastarkhwan, dates, and cold water stations for commuters and local families.',
+      prayerTimes: defaultPrayerTimes(0),
+      upiId: 'minaramasjid@icici',
+      monthTargetMinor: 36000000, // INR 3,60,000 (12,000/day)
+      needMeals: 180,
+      needWater: 25,
+      needVolunteers: 8,
+      tonightConfirmedMinor: 850000,
+      tonightFundedMinor: 150000,
+    },
+    {
+      name: 'Masjid Fatehpuri Community Desk',
+      slug: 'masjid-fatehpuri-delhi',
+      city: 'New Delhi',
+      address: 'Chandni Chowk, Fatehpuri, Old Delhi, Delhi 110006',
+      lat: 28.6562,
+      lng: 77.2226,
+      osmPlaceId: 'osm:node/6610945',
+      status: 'verified',
+      phone: '+91 11 2394 5022',
+      whatsapp: '+91 98112 50221',
+      email: 'desk@fatehpurimasjid.org',
+      description:
+        'Verified community outreach desk coordinating daily iftar parcels for daily-wage labourers and rickshaw pullers in Old Delhi.',
+      prayerTimes: defaultPrayerTimes(1),
+      upiId: 'fatehpuridesk@axisbank',
+      monthTargetMinor: 30000000, // INR 3,00,000 (10,000/day)
+      needMeals: 160,
+      needWater: 20,
+      needVolunteers: 8,
+      tonightConfirmedMinor: 1000000, // Fully covered tonight!
+      tonightFundedMinor: 0,
+    },
+  ]
+
+  const createdMasjids: { id: string; slug: string; name: string }[] = []
+
+  for (let idx = 0; idx < masjidSeeds.length; idx++) {
+    const m = masjidSeeds[idx]!
+    const [masjid] = await db
+      .insert(masjids)
+      .values({
+        name: m.name,
+        slug: m.slug,
+        country: 'India',
+        city: m.city,
+        address: m.address,
+        lat: m.lat,
+        lng: m.lng,
+        osmPlaceId: m.osmPlaceId,
+        timezone: 'Asia/Kolkata',
+        status: m.status,
+        phone: m.phone,
+        whatsapp: m.whatsapp,
+        email: m.email,
+        description: m.description,
+        prayerTimes: m.prayerTimes,
+      })
+      .returning()
+
+    createdMasjids.push({ id: masjid.id, slug: masjid.slug, name: masjid.name })
+
+    // Link managerUser as owner of the first masjid (and manager of the second for testing)
+    if (idx === 0) {
+      await db.insert(masjidMembers).values({
+        userId: managerUser.id,
+        masjidId: masjid.id,
+        role: 'owner',
+      })
+    }
+
+    // Verified case
+    const [vCase] = await db
+      .insert(verificationCases)
+      .values({
+        masjidId: masjid.id,
+        status: 'approved',
+        submittedAt: new Date(Date.now() - 15 * 86400_000),
+        reviewedBy: adminUser.id,
+        reviewedAt: new Date(Date.now() - 12 * 86400_000),
+        callNotes: 'Spoke with committee secretary on landline and verified Waqf registration and UPI account name.',
+      })
+      .returning()
+
+    await db.insert(verificationDocuments).values({
+      caseId: vCase.id,
+      docType: 'trust_registration',
+      fileName: `${m.slug}-trust-certificate.pdf`,
+      storageKey: `private/verification/${masjid.id}/trust-certificate.pdf`,
+      mimeType: 'application/pdf',
+      sizeBytes: 248120,
+    })
+
+    // Verified payment method
+    await db.insert(paymentMethods).values({
+      masjidId: masjid.id,
+      type: 'upi',
+      label: 'Primary Trust UPI',
+      details: {
+        upiId: m.upiId,
+        payeeName: m.name,
+      },
+      status: 'verified',
+      verifiedAt: new Date(Date.now() - 12 * 86400_000),
+      verifiedBy: adminUser.id,
+    })
+
+    // Pending payment-method change review on the 3rd masjid for Admin demo
+    if (idx === 2) {
+      await db.insert(paymentMethods).values({
+        masjidId: masjid.id,
+        type: 'bank',
+        label: 'New FCRA / Domestic Bank Account',
+        details: {
+          accountName: 'Minara Masjid Community Trust',
+          accountNumber: 'XXXX-XXXX-4821',
+          ifsc: 'ICIC0000104',
+          bankName: 'ICICI Bank, Mandvi Branch',
+        },
+        status: 'pending',
+      })
+    }
+
+    // Ramadan Iftar Fund event + 30-day program
+    const [iftarEvent] = await db
+      .insert(events)
+      .values({
+        masjidId: masjid.id,
+        type: 'iftar_fund',
+        title: 'Ramadan 1447 Community Iftar Dastarkhwan',
+        description:
+          'Daily hot iftar meals, dates, and cold water for fasting neighbours, daily-wage workers, and travellers. Every rupee settles directly to the masjid trust.',
+        startsAt: new Date(`${startDate}T12:00:00Z`),
+        endsAt: new Date(`${endDate}T18:00:00Z`),
+        status: 'active',
+        goalMinor: m.monthTargetMinor,
+        currency: 'INR',
+      })
+      .returning()
+
+    // Second community event
+    await db
+      .insert(events)
+      .values({
+        masjidId: masjid.id,
+        type: idx % 2 === 0 ? 'volunteer_drive' : 'community',
+        title:
+          idx % 2 === 0
+            ? 'Iftar Serving & Clean-up Volunteers'
+            : 'Weekly Tafsir & Community Q&A',
+        description:
+          idx % 2 === 0
+            ? 'Join 45 minutes before Maghrib to pack dates, distribute water bottles, and tidy the courtyard after Jamaat.'
+            : 'Open study circle after Isha prayer with refreshments provided.',
+        startsAt: new Date(`${today}T12:00:00Z`),
+        endsAt: new Date(`${addDaysIso(today, 7)}T16:00:00Z`),
+        status: 'active',
+        goalMinor: 0,
+        currency: 'INR',
+      })
+
+    const [program] = await db
+      .insert(fundPrograms)
+      .values({
+        eventId: iftarEvent.id,
+        masjidId: masjid.id,
+        title: 'Ramadan 1447 Iftar Fund',
+        monthTargetMinor: m.monthTargetMinor,
+        currency: 'INR',
+        startDate,
+        endDate,
+      })
+      .returning()
+
+    const dailyTarget = Math.floor(m.monthTargetMinor / 30)
+    const insertedDays = await db
+      .insert(fundDays)
+      .values(
+        Array.from({ length: 30 }, (_, i) => ({
+          programId: program.id,
+          dayNumber: i + 1,
+          date: addDaysIso(startDate, i),
+          targetMinor: dailyTarget,
+          needMeals: m.needMeals,
+          needWater: m.needWater,
+          needVolunteers: m.needVolunteers,
+        })),
+      )
+      .returning()
+
+    // Seed claims across nights 1..14 so the Night Strip looks realistic and informative
+    const claimRows: Array<typeof claims.$inferInsert> = []
+    for (const day of insertedDays) {
+      if (day.dayNumber < 14) {
+        // Past nights mostly confirmed
+        const pct = day.dayNumber % 5 === 0 ? 0.85 : 1.0
+        claimRows.push({
+          fundDayId: day.id,
+          donorName: 'Community Donors',
+          kind: 'money',
+          quantity: 0,
+          amountMinor: Math.round(dailyTarget * pct),
+          currency: 'INR',
+          paymentProvider: 'direct',
+          paymentRef: `UTR-PAST-${day.dayNumber}`,
+          status: 'confirmed',
+          confirmedAt: new Date(),
+          confirmedBy: managerUser.id,
+        })
+      } else if (day.dayNumber === 14) {
+        // Tonight!
+        if (m.tonightConfirmedMinor > 0) {
+          claimRows.push({
+            fundDayId: day.id,
+            donorName: 'Faizan Ahmed',
+            kind: 'money',
+            quantity: 0,
+            amountMinor: m.tonightConfirmedMinor,
+            currency: 'INR',
+            paymentProvider: 'direct',
+            paymentRef: 'UPI-609184729101',
+            status: 'confirmed',
+            confirmedAt: new Date(),
+            confirmedBy: managerUser.id,
+          })
+        }
+        if (m.tonightFundedMinor > 0) {
+          claimRows.push({
+            fundDayId: day.id,
+            donorName: 'Amina Siddiqui',
+            kind: 'money',
+            quantity: 0,
+            amountMinor: m.tonightFundedMinor,
+            currency: 'INR',
+            paymentProvider: 'direct',
+            paymentRef: 'UPI-609199441822',
+            status: 'paid',
+            expiresAt: new Date(Date.now() + 6 * 3600_000),
+          })
+        }
+        // Add meal and volunteer claims tonight for Masjid-e-Bilal
+        if (idx === 0) {
+          claimRows.push(
+            {
+              fundDayId: day.id,
+              donorName: 'Zubair Khan',
+              kind: 'meals',
+              quantity: 80,
+              amountMinor: 0,
+              currency: 'INR',
+              paymentProvider: 'direct',
+              status: 'confirmed',
+              confirmedAt: new Date(),
+              confirmedBy: managerUser.id,
+            },
+            {
+              fundDayId: day.id,
+              donorName: 'Hafsa Begum',
+              kind: 'water',
+              quantity: 12,
+              amountMinor: 0,
+              currency: 'INR',
+              paymentProvider: 'direct',
+              status: 'pledged',
+              expiresAt: new Date(Date.now() + 4 * 3600_000),
+            },
+            {
+              fundDayId: day.id,
+              donorName: 'Yusuf Patel',
+              kind: 'volunteer',
+              quantity: 3,
+              amountMinor: 0,
+              currency: 'INR',
+              paymentProvider: 'direct',
+              status: 'confirmed',
+              confirmedAt: new Date(),
+              confirmedBy: managerUser.id,
+            },
+          )
+        }
+      } else if (day.dayNumber === 15 || day.dayNumber === 27) {
+        // Partial future pledges (e.g. Laylatul Qadr night 27!)
+        claimRows.push({
+          fundDayId: day.id,
+          donorName: day.dayNumber === 27 ? 'Noor Family Trust' : 'Rashid Ali',
+          kind: 'money',
+          quantity: 0,
+          amountMinor: Math.round(dailyTarget * (day.dayNumber === 27 ? 0.65 : 0.3)),
+          currency: 'INR',
+          paymentProvider: 'direct',
+          status: day.dayNumber === 27 ? 'confirmed' : 'pledged',
+          confirmedAt: day.dayNumber === 27 ? new Date() : null,
+          expiresAt: day.dayNumber === 27 ? null : new Date(Date.now() + 24 * 3600_000),
+        })
+      }
+    }
+
+    if (claimRows.length > 0) {
+      await db.insert(claims).values(claimRows)
+    }
+  }
+
+  // 5th Masjid: Pending human verification (appears in Admin Verification Queue; phone/whatsapp hidden publicly!)
+  const [pendingMasjid] = await db
+    .insert(masjids)
+    .values({
+      name: 'Masjid-e-Noor, Gomti Nagar',
+      slug: 'masjid-e-noor-lucknow',
+      country: 'India',
+      city: 'Lucknow',
+      address: 'Sector 4, Vibhuti Khand, Gomti Nagar, Lucknow, Uttar Pradesh 226010',
+      lat: 26.8606,
+      lng: 81.0011,
+      osmPlaceId: 'osm:node/5518290',
+      status: 'pending',
+      phone: '+91 522 401 9920',
+      whatsapp: '+91 94150 99201',
+      email: 'committee@noorlucknow.org',
+      description: 'Newly registered neighbourhood masjid seeking verification ahead of its community iftar programme.',
+      prayerTimes: defaultPrayerTimes(0),
+    })
+    .returning()
+
+  await db.insert(masjidMembers).values({
+    userId: secondManager.id,
+    masjidId: pendingMasjid.id,
+    role: 'owner',
+  })
+
+  const [pendingCase] = await db
+    .insert(verificationCases)
+    .values({
+      masjidId: pendingMasjid.id,
+      status: 'submitted',
+      submittedAt: new Date(Date.now() - 4 * 3600_000),
+      callNotes: '',
+    })
+    .returning()
+
+  await db.insert(verificationDocuments).values([
+    {
+      caseId: pendingCase.id,
+      docType: 'trust_registration',
+      fileName: 'noor-waqf-registration-2024.pdf',
+      storageKey: `private/verification/${pendingMasjid.id}/waqf-reg.pdf`,
+      mimeType: 'application/pdf',
+      sizeBytes: 312400,
+    },
+    {
+      caseId: pendingCase.id,
+      docType: 'utility_bill',
+      fileName: 'uppcl-electricity-bill-feb.jpg',
+      storageKey: `private/verification/${pendingMasjid.id}/utility-bill.jpg`,
+      mimeType: 'image/jpeg',
+      sizeBytes: 184220,
+    },
+  ])
+
+  await db.insert(paymentMethods).values({
+    masjidId: pendingMasjid.id,
+    type: 'upi',
+    label: 'Gomti Nagar Masjid UPI',
+    details: { upiId: 'masjidenoor.lko@sbi', payeeName: 'Masjid-e-Noor Committee' },
+    status: 'pending',
+  })
+
+  // One open community report for Admin Moderation queue
+  if (createdMasjids[1]) {
+    await db.insert(reports).values({
+      targetType: 'masjid',
+      targetId: createdMasjids[1].id,
+      reporterName: 'Sameer H.',
+      reason: 'Prayer time update needed',
+      details: 'Asr jamaat moved to 16:45 this week according to the masjid noticeboard.',
+      status: 'open',
+    })
+  }
+
+  // Initial audit log entries
+  await db.insert(auditLogs).values([
+    {
+      actorId: adminUser.id,
+      actorEmail: adminUser.email,
+      action: 'verification.approved',
+      entityType: 'masjid',
+      entityId: createdMasjids[0]!.id,
+      beforeJson: { status: 'submitted' },
+      afterJson: { status: 'approved', note: 'Phone call and trust certificate verified.' },
+    },
+    {
+      actorId: managerUser.id,
+      actorEmail: managerUser.email,
+      action: 'claim.confirmed',
+      entityType: 'masjid',
+      entityId: createdMasjids[0]!.id,
+      beforeJson: { status: 'paid' },
+      afterJson: { status: 'confirmed', amountMinor: 600000, currency: 'INR' },
+    },
+  ])
+
+  logger.info('Seed complete: 4 verified masjids + 1 pending verification case.')
+}

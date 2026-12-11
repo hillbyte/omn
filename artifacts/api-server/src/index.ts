@@ -1,25 +1,40 @@
-import app from "./app";
-import { logger } from "./lib/logger";
+import { serve } from '@hono/node-server'
+import { and, eq, lt } from 'drizzle-orm'
+import { db, claims } from '@workspace/db'
+import app from './app'
+import { config } from './config'
+import { logger } from './lib/logger'
+import { seedIfEmpty } from './lib/seed'
 
-const rawPort = process.env["PORT"];
-
-if (!rawPort) {
-  throw new Error(
-    "PORT environment variable is required but was not provided.",
-  );
-}
-
-const port = Number(rawPort);
-
-if (Number.isNaN(port) || port <= 0) {
-  throw new Error(`Invalid PORT value: "${rawPort}"`);
-}
-
-app.listen(port, (err) => {
-  if (err) {
-    logger.error({ err }, "Error listening on port");
-    process.exit(1);
+async function expireStaleClaims() {
+  try {
+    await db
+      .update(claims)
+      .set({ status: 'expired' })
+      .where(and(eq(claims.status, 'pledged'), lt(claims.expiresAt, new Date())))
+  } catch (err) {
+    logger.error({ err }, 'Error expiring stale claims')
   }
+}
 
-  logger.info({ port }, "Server listening");
-});
+async function boot() {
+  await seedIfEmpty()
+  await expireStaleClaims()
+  setInterval(expireStaleClaims, 15 * 60 * 1000).unref()
+
+  serve(
+    {
+      fetch: app.fetch,
+      port: config.PORT,
+      hostname: '0.0.0.0',
+    },
+    (info) => {
+      logger.info({ port: info.port, engine: 'hono' }, 'Open Masjid Network API listening')
+    },
+  )
+}
+
+boot().catch((err) => {
+  logger.error({ err }, 'Fatal boot error')
+  process.exit(1)
+})

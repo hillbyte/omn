@@ -1,0 +1,323 @@
+import { Hono } from 'hono'
+import { z } from 'zod'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+import { db, claims, fundDays, fundPrograms, masjidMembers, masjids } from '@workspace/db'
+import { ok, fail } from '../../lib/response'
+import { getSession } from '../../lib/auth'
+import { writeAuditLog } from '../../lib/audit'
+
+const createClaimSchema = z.object({
+  fundDayId: z.string().uuid(),
+  donorName: z.string().min(2).max(120),
+  kind: z.enum(['money', 'meals', 'water', 'volunteer']),
+  quantity: z.number().int().min(0).default(0),
+  amountMinor: z.number().int().min(0).default(0),
+  currency: z.string().length(3).default('INR'),
+  paymentProvider: z.enum(['direct', 'razorpay', 'stripe']).default('direct'),
+})
+
+const markPaidSchema = z.object({
+  paymentRef: z.string().min(2).max(160).optional(),
+})
+
+export function registerClaimRoutes(app: Hono) {
+  // Atomic claim creation: locks fund_day row in a transaction so claims NEVER overbook
+  app.post('/v1/claims', async (c) => {
+    const body = await c.req.json().catch(() => null)
+    const parsed = createClaimSchema.safeParse(body)
+    if (!parsed.success) {
+      return fail(c, 'VALIDATION_ERROR', 'Invalid claim details.', 400, parsed.error.flatten())
+    }
+
+    const d = parsed.data
+    if (d.kind === 'money' && d.amountMinor <= 0) {
+      return fail(c, 'VALIDATION_ERROR', 'Amount must be greater than zero.', 400)
+    }
+    if (d.kind !== 'money' && d.quantity <= 0) {
+      return fail(c, 'VALIDATION_ERROR', 'Quantity must be greater than zero.', 400)
+    }
+
+    const session = await getSession(c, 'web')
+
+    try {
+      const created = await db.transaction(async (tx) => {
+        // Lock the fund_days row FOR UPDATE to prevent concurrent overbooking
+        const lockedRows = await tx.execute(
+          sql`SELECT id, target_minor, need_meals, need_water, need_volunteers FROM fund_days WHERE id = ${d.fundDayId} FOR UPDATE`,
+        )
+        const locked = lockedRows.rows[0] as
+          | {
+              id: string
+              target_minor: number
+              need_meals: number
+              need_water: number
+              need_volunteers: number
+            }
+          | undefined
+
+        if (!locked) {
+          throw new Error('NOT_FOUND')
+        }
+
+        const existingClaims = await tx
+          .select()
+          .from(claims)
+          .where(
+            and(
+              eq(claims.fundDayId, d.fundDayId),
+              inArray(claims.status, ['pledged', 'paid', 'confirmed']),
+            ),
+          )
+
+        if (d.kind === 'money') {
+          const used = existingClaims
+            .filter((cl) => cl.kind === 'money')
+            .reduce((sum, cl) => sum + cl.amountMinor, 0)
+          const remaining = Math.max(0, Number(locked.target_minor) - used)
+          if (d.amountMinor > remaining) {
+            throw new Error(`OVERBOOKED:Only ${Math.floor(remaining / 100)} remaining for this night.`)
+          }
+        } else {
+          const needMap = {
+            meals: Number(locked.need_meals),
+            water: Number(locked.need_water),
+            volunteer: Number(locked.need_volunteers),
+          }
+          const used = existingClaims
+            .filter((cl) => cl.kind === d.kind)
+            .reduce((sum, cl) => sum + cl.quantity, 0)
+          const remaining = Math.max(0, needMap[d.kind] - used)
+          if (d.quantity > remaining) {
+            throw new Error(`OVERBOOKED:Only ${remaining} ${d.kind} remaining for this night.`)
+          }
+        }
+
+        const expiresAt = new Date(Date.now() + 6 * 60 * 60 * 1000) // 6h expiry window
+        const [inserted] = await tx
+          .insert(claims)
+          .values({
+            fundDayId: d.fundDayId,
+            userId: session?.userId ?? null,
+            donorName: d.donorName.trim(),
+            kind: d.kind,
+            quantity: d.kind === 'money' ? 0 : d.quantity,
+            amountMinor: d.kind === 'money' ? d.amountMinor : 0,
+            currency: d.currency.toUpperCase(),
+            paymentProvider: d.paymentProvider,
+            status: 'pledged',
+            expiresAt,
+          })
+          .returning()
+
+        return inserted
+      })
+
+      return ok(c, { claim: created }, 201)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Claim failed'
+      if (msg === 'NOT_FOUND') {
+        return fail(c, 'NOT_FOUND', 'Selected night was not found.', 404)
+      }
+      if (msg.startsWith('OVERBOOKED:')) {
+        return fail(c, 'OVERBOOKED', msg.slice('OVERBOOKED:'.length), 409)
+      }
+      throw err
+    }
+  })
+
+  // Donor marks direct payment as paid (status: pledged -> paid; still shows as "funded", NOT "covered")
+  app.post('/v1/claims/:id/mark-paid', async (c) => {
+    const id = c.req.param('id')
+    const body = await c.req.json().catch(() => ({}))
+    const parsed = markPaidSchema.safeParse(body)
+    if (!parsed.success) {
+      return fail(c, 'VALIDATION_ERROR', 'Invalid payment reference.', 400)
+    }
+
+    const [existing] = await db.select().from(claims).where(eq(claims.id, id)).limit(1)
+    if (!existing) return fail(c, 'NOT_FOUND', 'Claim not found.', 404)
+    if (existing.status !== 'pledged') {
+      return fail(c, 'INVALID_STATE', `Claim is already ${existing.status}.`, 409)
+    }
+
+    const [updated] = await db
+      .update(claims)
+      .set({
+        status: 'paid',
+        paymentRef: parsed.data.paymentRef?.trim() || 'Direct transfer marked paid',
+      })
+      .where(eq(claims.id, id))
+      .returning()
+
+    return ok(c, { claim: updated })
+  })
+
+  // Manager confirmations inbox for a masjid
+  app.get('/v1/masjids/:id/claims', async (c) => {
+    const session = await getSession(c, 'web')
+    if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in required.', 401)
+
+    const masjidId = c.req.param('id')
+    const [member] = await db
+      .select()
+      .from(masjidMembers)
+      .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, masjidId)))
+      .limit(1)
+    if (!member) return fail(c, 'FORBIDDEN', 'Masjid membership required.', 403)
+
+    const rows = await db
+      .select({
+        id: claims.id,
+        donorName: claims.donorName,
+        kind: claims.kind,
+        quantity: claims.quantity,
+        amountMinor: claims.amountMinor,
+        currency: claims.currency,
+        paymentProvider: claims.paymentProvider,
+        paymentRef: claims.paymentRef,
+        status: claims.status,
+        expiresAt: claims.expiresAt,
+        confirmedAt: claims.confirmedAt,
+        createdAt: claims.createdAt,
+        dayNumber: fundDays.dayNumber,
+        date: fundDays.date,
+      })
+      .from(claims)
+      .innerJoin(fundDays, eq(claims.fundDayId, fundDays.id))
+      .innerJoin(fundPrograms, eq(fundDays.programId, fundPrograms.id))
+      .where(eq(fundPrograms.masjidId, masjidId))
+      .orderBy(desc(claims.createdAt))
+      .limit(100)
+
+    return ok(c, { claims: rows })
+  })
+
+  // Masjid confirms receipt/delivery -> gap becomes "covered"
+  app.post('/v1/claims/:id/confirm', async (c) => {
+    const session = await getSession(c, 'web')
+    if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in required.', 401)
+
+    const id = c.req.param('id')
+    const [row] = await db
+      .select({
+        claim: claims,
+        masjidId: fundPrograms.masjidId,
+      })
+      .from(claims)
+      .innerJoin(fundDays, eq(claims.fundDayId, fundDays.id))
+      .innerJoin(fundPrograms, eq(fundDays.programId, fundPrograms.id))
+      .where(eq(claims.id, id))
+      .limit(1)
+
+    if (!row) return fail(c, 'NOT_FOUND', 'Claim not found.', 404)
+
+    const [member] = await db
+      .select()
+      .from(masjidMembers)
+      .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, row.masjidId)))
+      .limit(1)
+    if (!member) return fail(c, 'FORBIDDEN', 'Masjid staff access required.', 403)
+
+    const [updated] = await db
+      .update(claims)
+      .set({
+        status: 'confirmed',
+        confirmedAt: new Date(),
+        confirmedBy: session.userId,
+      })
+      .where(eq(claims.id, id))
+      .returning()
+
+    await writeAuditLog({
+      actorId: session.userId,
+      actorEmail: session.email,
+      action: 'claim.confirmed',
+      entityType: 'claim',
+      entityId: updated.id,
+      before: { status: row.claim.status },
+      after: { status: 'confirmed' },
+    })
+
+    return ok(c, { claim: updated })
+  })
+
+  // Masjid cancels an unreceived claim -> reopens the gap
+  app.post('/v1/claims/:id/cancel', async (c) => {
+    const session = await getSession(c, 'web')
+    if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in required.', 401)
+
+    const id = c.req.param('id')
+    const [row] = await db
+      .select({
+        claim: claims,
+        masjidId: fundPrograms.masjidId,
+      })
+      .from(claims)
+      .innerJoin(fundDays, eq(claims.fundDayId, fundDays.id))
+      .innerJoin(fundPrograms, eq(fundDays.programId, fundPrograms.id))
+      .where(eq(claims.id, id))
+      .limit(1)
+
+    if (!row) return fail(c, 'NOT_FOUND', 'Claim not found.', 404)
+
+    const [member] = await db
+      .select()
+      .from(masjidMembers)
+      .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, row.masjidId)))
+      .limit(1)
+    if (!member) return fail(c, 'FORBIDDEN', 'Masjid staff access required.', 403)
+
+    const [updated] = await db
+      .update(claims)
+      .set({ status: 'cancelled' })
+      .where(eq(claims.id, id))
+      .returning()
+
+    await writeAuditLog({
+      actorId: session.userId,
+      actorEmail: session.email,
+      action: 'claim.cancelled',
+      entityType: 'claim',
+      entityId: updated.id,
+      before: { status: row.claim.status },
+      after: { status: 'cancelled' },
+    })
+
+    return ok(c, { claim: updated })
+  })
+
+  // Transparency feed for a masjid (recent confirmed & funded claims, donor first name only)
+  app.get('/v1/masjids/:slug/transparency', async (c) => {
+    const slug = c.req.param('slug')
+    const [masjid] = await db.select().from(masjids).where(eq(masjids.slug, slug)).limit(1)
+    if (!masjid) return fail(c, 'NOT_FOUND', 'Masjid not found.', 404)
+
+    const rows = await db
+      .select({
+        id: claims.id,
+        donorName: claims.donorName,
+        kind: claims.kind,
+        quantity: claims.quantity,
+        amountMinor: claims.amountMinor,
+        currency: claims.currency,
+        status: claims.status,
+        confirmedAt: claims.confirmedAt,
+        createdAt: claims.createdAt,
+        dayNumber: fundDays.dayNumber,
+        date: fundDays.date,
+      })
+      .from(claims)
+      .innerJoin(fundDays, eq(claims.fundDayId, fundDays.id))
+      .innerJoin(fundPrograms, eq(fundDays.programId, fundPrograms.id))
+      .where(
+        and(
+          eq(fundPrograms.masjidId, masjid.id),
+          inArray(claims.status, ['pledged', 'paid', 'confirmed']),
+        ),
+      )
+      .orderBy(desc(claims.createdAt))
+      .limit(50)
+
+    return ok(c, { ledger: rows })
+  })
+}

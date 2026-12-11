@@ -1,0 +1,312 @@
+/* Open Masjid Network — Design Tokens (DESIGN.md)
+ * Three colours only: paper, ink, pine.
+ * No rounded corners. No shadows, gradients, or blur.
+ * Separation comes from 1px lines and whitespace.
+ */
+
+:root {
+  --paper: #f7f6f2;
+  --ink: #14201b;
+  --pine: #0f4c3a;
+
+  --ink-muted: rgba(20, 32, 27, 0.65);
+  --ink-subtle: rgba(20, 32, 27, 0.45);
+  --line: rgba(20, 32, 27, 0.2);
+  --line-strong: rgba(20, 32, 27, 0.85);
+  --pine-soft: rgba(15, 76, 58, 0.1);
+  --ink-wash: rgba(20, 32, 27, 0.05);
+
+  --font-serif: 'Source Serif 4', Georgia, serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --text-xs: 14px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 20px;
+  --text-xl: 28px;
+  --text-2xl: 40px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+}
+
+[data-theme='dark'] {
+  --paper: #101512;
+  --ink: #ecebe4;
+  --pine: #6fb89e;
+
+  --ink-muted: rgba(236, 235, 228, 0.68);
+  --ink-subtle: rgba(236, 235, 228, 0.45);
+  --line: rgba(236, 235, 228, 0.22);
+  --line-strong: rgba(236, 235, 228, 0.85);
+  --pine-soft: rgba(111, 184, 158, 0.14);
+  --ink-wash: rgba(236, 235, 228, 0.06);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  line-height: 1.2;
+  margin: 0;
+  color: var(--ink);
+}
+
+h1 {
+  font-size: var(--text-2xl);
+}
+h2 {
+  font-size: var(--text-xl);
+}
+h3 {
+  font-size: var(--text-lg);
+}
+
+p {
+  margin: 0;
+  max-width: 72ch;
+}
+
+a {
+  color: var(--pine);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 2px;
+}
+
+/* Layout container */
+.container {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 var(--space-6);
+}
+
+.container-dense {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 var(--space-5);
+}
+
+/* Buttons: rectangular, 1px ink outline; primary is solid pine with paper text */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 8px 16px;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.2;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--ink-wash);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--pine);
+  border-color: var(--pine);
+  color: var(--paper);
+}
+
+.btn-primary:hover:not(:disabled) {
+  opacity: 0.92;
+  background: var(--pine);
+}
+
+.btn-sm {
+  padding: 6px 12px;
+  font-size: var(--text-sm);
+}
+
+/* Inputs: square, 1px border */
+.input,
+.select,
+.textarea {
+  width: 100%;
+  padding: 8px 12px;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+}
+
+.textarea {
+  min-height: 84px;
+  resize: vertical;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.label {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.subtle {
+  color: var(--ink-subtle);
+}
+
+/* Badges: square, 1px border */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  font-size: 14px;
+  line-height: 1.3;
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  background: var(--paper);
+  white-space: nowrap;
+}
+
+.badge-verified {
+  border-color: var(--pine);
+  color: var(--pine);
+  background: var(--pine-soft);
+  font-weight: 500;
+}
+
+/* Tables: 1px divider, no zebra */
+.omn-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.omn-table th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--ink-muted);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.omn-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.omn-table tbody tr:hover {
+  background: var(--ink-wash);
+}
+
+/* Notice / Error box — ink with icon and plain words, never red */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--ink);
+  background: var(--ink-wash);
+  font-size: var(--text-sm);
+}
+
+.notice-pine {
+  border-color: var(--pine);
+  background: var(--pine-soft);
+}
+
+/* Borders & sections */
+.section {
+  padding: var(--space-8) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.panel {
+  border: 1px solid var(--line-strong);
+  padding: var(--space-5);
+  background: var(--paper);
+}
+
+/* Map frame: square, 1px border */
+.map-frame {
+  border: 1px solid var(--line-strong);
+  width: 100%;
+  background: var(--paper);
+}
+
+.leaflet-container {
+  font-family: var(--font-sans) !important;
+  background: var(--paper) !important;
+}
+
+/* Mono figures */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  h1 {
+    font-size: 32px;
+  }
+  .container {
+    padding: 0 var(--space-4);
+  }
+}

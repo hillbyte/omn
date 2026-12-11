@@ -1,0 +1,1 @@
+- [Hono response helper typing](hono-response-typing.md) — annotate Hono JSON response helpers with explicit `: Response` return types so `tsc` does not OOM expanding recursive `TypedResponse` unions.

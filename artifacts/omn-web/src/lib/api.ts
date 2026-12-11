@@ -1,0 +1,64 @@
+export interface ApiEnvelope<T> {
+  ok: true
+  data: T
+  meta?: { total: number; limit: number; offset: number }
+}
+
+export interface ApiErrorEnvelope {
+  ok: false
+  error: {
+    code: string
+    message: string
+    details?: unknown
+  }
+}
+
+export async function apiFetch<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<{ data: T; meta?: { total: number; limit: number; offset: number } }> {
+  const res = await fetch(`/api${path}`, {
+    credentials: 'include',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.headers ?? {}),
+    },
+  })
+
+  const json = (await res.json().catch(() => null)) as ApiEnvelope<T> | ApiErrorEnvelope | null
+
+  if (!res.ok || !json || !json.ok) {
+    const message =
+      json && !json.ok ? json.error.message : `Request failed (${res.status})`
+    throw new Error(message)
+  }
+
+  return { data: json.data, meta: json.meta }
+}
+
+export function formatMoney(minor: number, currency = 'INR'): string {
+  const major = Math.round(minor / 100)
+  try {
+    return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 0,
+    }).format(major)
+  } catch {
+    return `${currency} ${major.toLocaleString()}`
+  }
+}
+
+export function buildUpiUri(upiId: string, payeeName: string, amountMinor: number, note: string): string {
+  const params = new URLSearchParams({
+    pa: upiId,
+    pn: payeeName,
+    cu: 'INR',
+    tn: note,
+  })
+  if (amountMinor > 0) {
+    params.set('am', (amountMinor / 100).toFixed(2))
+  }
+  return `upi://pay?${params.toString()}`
+}
