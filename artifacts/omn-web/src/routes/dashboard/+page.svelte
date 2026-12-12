@@ -1937,20 +1937,20 @@
     border:1px solid #cad8ce; border-radius:13px; background:#dfe9e1; scrollbar-width:thin;
   }
   .manager-workspace :global(.tab-bar .btn) { flex:0 0 auto; border-color:transparent; background:transparent; box-shadow:none; }
-  .manager-workspace :global(.tab-bar .btn-primary) { background:#235c48; border-color:#235c48; color:#f8fcf8; box-shadow:0 2px 6px #173b3020; }
+  .manager-workspace :global(.tab-bar .btn-primary) { background:var(--color-forest); border-color:var(--color-forest); color:var(--color-lime); box-shadow:0 4px 12px rgba(8,51,41,0.18); }
   .manager-workspace :global(.panel), .manager-workspace :global(.manager-profile),
   .manager-workspace :global(.registration), .manager-workspace :global(.table-card) {
-    border-color:#cfdbd1; border-radius:14px; box-shadow:0 4px 16px #173b3008;
+    border-color:var(--color-rule); border-radius:16px; box-shadow:var(--shadow-sm);
   }
   .manager-workspace :global(.managed-masjids), .manager-workspace :global(.invitation-inbox) { margin-top:14px; }
-  .manager-workspace :global(.managed-masjids li), .manager-workspace :global(.invitation-inbox li) { border-color:#dce5de; }
+  .manager-workspace :global(.managed-masjids li), .manager-workspace :global(.invitation-inbox li) { border-color:var(--color-rule); }
   .manager-workspace :global(.input:focus), .manager-workspace :global(.select:focus), .manager-workspace :global(.textarea:focus) {
-    outline:3px solid #73a88e55; border-color:#39775e;
+    outline:none; box-shadow:0 0 0 3px rgba(196,246,98,0.35); border-color:var(--color-forest);
   }
-  .manager-workspace :global(.badge-verified) { background:#e4f1e8; color:#205a42; border-color:#b9d2c0; }
-  .manager-workspace :global(.notice-pine) { background:#e8f2e9; border-color:#c1d9c6; }
-  .manager-workspace :global(.btn-primary) { background:#245d49; border-color:#245d49; }
-  .manager-workspace :global(.btn-primary:hover:not(:disabled)) { background:#194b3b; border-color:#194b3b; }
+  .manager-workspace :global(.badge-verified) { background:var(--color-lime-soft); color:var(--color-forest); border-color:var(--color-lime-line); }
+  .manager-workspace :global(.notice-pine) { background:var(--color-lime-soft); border-color:var(--color-lime-line); }
+  .manager-workspace :global(.btn-primary) { background:var(--color-forest); border-color:var(--color-forest); color:var(--color-forest-ink); }
+  .manager-workspace :global(.btn-primary:hover:not(:disabled)) { background:var(--color-forest-2); border-color:var(--color-forest-2); color:var(--color-lime); }
   .manager-workspace :global(.eyebrow) { color:#4f8067; }
   .manager-workspace :global(.table-card) { overflow-x:auto; }
   .manager-workspace :global(.omn-table th) { background:#edf3ee; color:#557366; }

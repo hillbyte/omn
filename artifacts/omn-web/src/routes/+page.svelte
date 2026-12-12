@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { apiFetch, formatMoney } from '$lib/api'
+  import { reveal } from '$lib/actions/reveal'
   import Mascot from '$lib/components/Mascot.svelte'
   import NightStrip, { type NightStripDay } from '$lib/components/NightStrip.svelte'
 
@@ -99,6 +100,34 @@
     community: 'Community event',
     volunteer_drive: 'Volunteer drive',
   }
+
+  const heroArches = [
+    {
+      src: '/images/hero-arch-1.jpg',
+      alt: 'Ramadan iftar dates and brass trays prepared in warm dusk light',
+      tier: 'outer',
+    },
+    {
+      src: '/images/hero-arch-2.jpg',
+      alt: 'Sunlit historic masjid limestone arches and courtyard colonnade',
+      tier: 'mid',
+    },
+    {
+      src: '/images/home-banner.jpg',
+      alt: 'Masjid courtyard illuminated at dusk during community iftar gathering',
+      tier: 'center',
+    },
+    {
+      src: '/images/hero-arch-4.jpg',
+      alt: 'Community volunteers preparing and sharing evening iftar meals',
+      tier: 'mid',
+    },
+    {
+      src: '/images/hero-arch-5.jpg',
+      alt: 'Serene lantern-lit masjid prayer hall with geometric carpet details',
+      tier: 'outer',
+    },
+  ]
 
   async function loadMasjids(params: { q?: string; city?: string; lat?: number; lng?: number } = {}) {
     loading = true
@@ -225,66 +254,136 @@
   const totalVisibleCampaigns = $derived(feed.length + launchGoodCampaigns.length)
 </script>
 
-<!-- Full-bleed Photographic Hero Banner -->
-<section class="hero-banner">
-  <img
-    src="/images/home-banner.jpg"
-    alt="Masjid courtyard illuminated at dusk during community iftar gathering"
-    class="hero-banner-img"
-    fetchpriority="high"
-    width="1440"
-    height="640"
-  />
-  <div class="hero-banner-scrim" aria-hidden="true"></div>
+<!-- Kindred-Inspired Deep Forest Sanctuary Hero with 5 Stepped Arches & Luminous Lime Accents -->
+<section class="hero-sanctuary">
+  <div class="hero-ambient" aria-hidden="true"></div>
+  <div class="hero-chevron-bg" aria-hidden="true"></div>
 
-  <div class="container hero-banner-content">
-    <div class="hero-copy">
-      <h1>Support local and global masjids and trusted campaigns.</h1>
+  <div class="container hero-stage">
+    <div class="hero-copy-center">
+      <div class="hero-live-pill">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span>Live masjid &amp; Ramadan giving · Direct to verified trusts</span>
+      </div>
+
+      <h1>
+        Support local and global masjids and
+        <em class="hero-serif-lime">trusted campaigns.</em>
+      </h1>
+
       <p class="hero-lead">
         Cover tonight’s Ramadan iftar gaps and local masjid needs directly, alongside staff-curated LaunchGood campaigns.
       </p>
 
       <div class="hero-actions">
-        <button type="button" class="btn btn-primary btn-pill nearby-hero-button" onclick={useMyLocation} disabled={locationBusy}>
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
-            <circle cx="12" cy="10" r="2.5" />
-          </svg>
-          {locationBusy ? 'Finding nearby masjids…' : 'Find a masjid near me'}
+        <button
+          type="button"
+          class="btn btn-lime btn-pill hero-cta-primary"
+          onclick={useMyLocation}
+          disabled={locationBusy}
+        >
+          <span>{locationBusy ? 'Finding nearby masjids…' : 'Find a masjid near me'}</span>
+          <span class="btn-arrow-circle" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
+              <circle cx="12" cy="10" r="2.5" />
+            </svg>
+          </span>
         </button>
-        <a href="#shortages" class="btn btn-banner-ghost btn-pill">Cover tonight’s gap</a>
+
+        <a href="#shortages" class="hero-ghost-link">
+          <span>Cover tonight’s gap</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M5 12h14M13 5l7 7-7 7" />
+          </svg>
+        </a>
+      </div>
+    </div>
+
+    <!-- 5-Column Arched Photographic Arcade with Floating Stat Pills -->
+    <div class="hero-arcade-wrap">
+      <div class="float-pill float-pill-lime" aria-label="Tonight's open masjid gap">
+        <span class="float-pill-icon" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+          </svg>
+        </span>
+        <div>
+          <strong class="num">{formatMoney(totalTonightShortage, 'INR')}</strong>
+          <span>Tonight’s open gap</span>
+        </div>
+      </div>
+
+      <div class="float-pill float-pill-white" aria-label="Verified masjids listed">
+        <div class="float-dots" aria-hidden="true">
+          <span class="fdot fdot-1"></span>
+          <span class="fdot fdot-2"></span>
+          <span class="fdot fdot-3"></span>
+        </div>
+        <div>
+          <strong class="num">{verifiedMasjidCount} verified</strong>
+          <span>Direct to masjid trusts</span>
+        </div>
+      </div>
+
+      <div class="hero-arcade">
+        {#each heroArches as arch, idx}
+          <figure class="arch-card arch-{arch.tier}" style="--arch-idx: {idx}">
+            <img
+              src={arch.src}
+              alt={arch.alt}
+              fetchpriority={arch.tier === 'center' ? 'high' : 'auto'}
+              loading={arch.tier === 'center' ? 'eager' : 'lazy'}
+            />
+          </figure>
+        {/each}
       </div>
     </div>
   </div>
 </section>
 
-<!-- Live Impact & Direct Giving Bar -->
-<section class="impact-strip" aria-label="Network summary">
-  <div class="container impact-grid">
-    <div class="impact-item">
-      <span class="impact-value num">{formatMoney(totalTonightShortage, 'INR')}</span>
-      <span class="impact-label">Tonight’s open masjid gap</span>
-    </div>
-    <div class="impact-item">
-      <span class="impact-value num">{verifiedMasjidCount}</span>
-      <span class="impact-label">Verified masjids listed</span>
-    </div>
-    <div class="impact-item">
-      <span class="impact-value">Direct to verified trusts</span>
-      <span class="impact-label">OMN never holds donor funds</span>
-    </div>
-    <div class="impact-cta">
-      <span class="impact-label">Masjid committee member?</span>
-      <a href="/dashboard" class="impact-link">Register or post a need</a>
+<!-- Donatly-Inspired 60/30/10 Bento Impact Strip -->
+<section class="bento-strip" aria-label="Network summary">
+  <div class="container">
+    <div class="bento-grid">
+      <div class="bento-card bento-forest" use:reveal={{ delay: 0 }}>
+        <span class="bento-kicker">LIVE COVERAGE</span>
+        <span class="bento-value num">{formatMoney(totalTonightShortage, 'INR')}</span>
+        <span class="bento-label">Tonight’s open masjid gap across active funds</span>
+      </div>
+
+      <div class="bento-card bento-white" use:reveal={{ delay: 70 }}>
+        <span class="bento-kicker bento-kicker-muted">VERIFIED DIRECTORY</span>
+        <span class="bento-value bento-value-dark num">{verifiedMasjidCount}</span>
+        <span class="bento-label bento-label-muted">Human-verified masjids listed on OMN</span>
+      </div>
+
+      <div class="bento-card bento-lime" use:reveal={{ delay: 140 }}>
+        <span class="bento-kicker bento-kicker-dark">ZERO MIDDLEMAN</span>
+        <span class="bento-value bento-value-dark">Direct to verified trusts</span>
+        <span class="bento-label bento-label-dark">OMN never holds donor funds — every rupee goes straight to the masjid.</span>
+      </div>
+
+      <div class="bento-card bento-action" use:reveal={{ delay: 210 }}>
+        <span class="bento-kicker bento-kicker-muted">MASJID COMMITTEES</span>
+        <span class="bento-action-title">Manage your masjid profile &amp; needs</span>
+        <a href="/dashboard" class="btn btn-primary btn-sm btn-pill bento-cta">
+          <span>Register or post a need</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M5 12h14M13 5l7 7-7 7" />
+          </svg>
+        </a>
+      </div>
     </div>
   </div>
 </section>
 
 <!-- Combined Campaign & Community Discovery (OMN Direct + Admin-Curated LaunchGood) -->
-<section id="campaigns" class="section">
+<section id="campaigns" class="section campaigns-section">
   <div class="container">
-    <div class="section-top">
+    <div class="section-top" use:reveal>
       <div>
+        <span class="section-eyebrow">Direct &amp; curated giving</span>
         <h2>Fundraising &amp; community needs</h2>
         <p class="muted section-sub">
           OMN direct masjid needs and staff-curated LaunchGood campaigns in one place. Each card shows where your donation is completed.
@@ -292,11 +391,11 @@
       </div>
       <div class="section-actions">
         <a href="/discover" class="btn btn-sm btn-pill">Discover all</a>
-        <a href="/dashboard" class="btn btn-sm btn-pill">Post a masjid need</a>
+        <a href="/dashboard" class="btn btn-primary btn-sm btn-pill">Post a masjid need</a>
       </div>
     </div>
 
-    <div class="chip-row" role="tablist" aria-label="Filter campaigns and needs">
+    <div class="chip-row" role="tablist" aria-label="Filter campaigns and needs" use:reveal={{ delay: 60 }}>
       {#each [
         { id: 'all', label: 'All' },
         { id: 'omn', label: 'OMN Direct' },
@@ -310,8 +409,8 @@
           type="button"
           role="tab"
           aria-selected={feedFilter === tab.id}
-          class="btn btn-sm btn-pill"
-          class:btn-primary={feedFilter === tab.id}
+          class="filter-chip"
+          class:active={feedFilter === tab.id}
           onclick={() => loadDiscovery(tab.id)}
         >
           {tab.label}
@@ -342,7 +441,7 @@
       </div>
     {:else if totalVisibleCampaigns === 0}
       <div class="panel empty-state">
-        <Mascot variant="badge" size={40} />
+        <Mascot variant="badge" size={44} />
         <h3>No active campaigns in this view</h3>
         <p class="muted">
           {#if feedFilter === 'launchgood'}
@@ -352,31 +451,32 @@
           {/if}
         </p>
         {#if feedFilter !== 'all'}
-          <button type="button" class="btn btn-sm btn-pill" onclick={() => loadDiscovery('all')}>Show all</button>
+          <button type="button" class="btn btn-primary btn-sm btn-pill" onclick={() => loadDiscovery('all')}>Show all</button>
         {/if}
       </div>
     {:else}
       <div class="feed-grid">
-        {#each feed as item (item.id)}
-          <article class="feed-card" data-testid="community-post-{item.id}">
+        {#each feed as item, i (item.id)}
+          <article class="feed-card" data-testid="community-post-{item.id}" use:reveal={{ delay: (i % 3) * 65 }}>
             <a href="/events/{item.id}" class="card-image-link" aria-label="View {item.title}">
               {#if item.imageUrl}
                 <img class="card-image" src={item.imageUrl} alt="" loading="lazy" />
               {:else}
                 <div class="image-fallback" aria-label="No image provided">
-                  <Mascot variant="badge" size={46} />
+                  <Mascot variant="badge" size={46} tone="lime" />
                   <span>{eventTypeLabel[item.type] ?? 'Community post'}</span>
                 </div>
               {/if}
-            </a>
-            <div class="card-content">
-              <div class="card-badges">
-                <span class="badge badge-omn">OMN Direct</span>
-                <span class="badge">{eventTypeLabel[item.type] ?? item.type}</span>
+              <div class="card-floating-badges">
+                <span class="badge badge-forest">OMN Direct</span>
+                <span class="badge badge-glass">{eventTypeLabel[item.type] ?? item.type}</span>
               </div>
+            </a>
 
+            <div class="card-content">
               <div class="card-org">
                 <a href="/masjid/{item.masjidSlug}" class="org-link">{item.masjidName}</a>
+                <span class="org-sep" aria-hidden="true">·</span>
                 <span class="muted">{item.masjidCity}</span>
               </div>
 
@@ -384,49 +484,57 @@
 
               {#if item.description}
                 <p class="muted card-description">
-                  {item.description.slice(0, 125)}{item.description.length > 125 ? '…' : ''}
+                  {item.description.slice(0, 120)}{item.description.length > 120 ? '…' : ''}
                 </p>
               {/if}
 
-              {#if item.funding && item.funding.goalMinor > 0}
-                <div class="event-funding">
-                  <div
-                    class="progress-track"
-                    role="progressbar"
-                    aria-label="{item.funding.fundedPercentage}% of target confirmed"
-                    aria-valuenow={item.funding.fundedPercentage}
-                    aria-valuemin="0"
-                    aria-valuemax="100"
-                  >
-                    <div class="progress-fill" style="width: {Math.min(100, Math.max(0, item.funding.fundedPercentage))}%;"></div>
-                  </div>
-                  <div class="card-metric-row">
-                    <span class="num card-amount">{formatMoney(item.funding.confirmedMinor, item.funding.currency)} raised</span>
-                    <span class="muted card-flow-hint">of {formatMoney(item.funding.goalMinor, item.funding.currency)}</span>
-                  </div>
-                  {#if item.funding.pendingMinor > 0}
-                    <p class="muted pending-funding">{formatMoney(item.funding.pendingMinor, item.funding.currency)} awaiting masjid confirmation</p>
-                  {/if}
-                </div>
-              {/if}
-
               <div class="card-bottom">
-                <div class="card-metric-row">
-                  <span class="num card-amount">
-                    {item.goalMinor > 0 ? `Target ${formatMoney(item.goalMinor, item.currency)}` : 'Open target'}
-                  </span>
-                  <span class="muted card-flow-hint">Direct to masjid</span>
-                </div>
+                {#if item.funding && item.funding.goalMinor > 0}
+                  <div class="event-funding">
+                    <div class="funding-top-row">
+                      <span class="num card-amount">{formatMoney(item.funding.confirmedMinor, item.funding.currency)} raised</span>
+                      <span class="funding-pct num">{Math.min(100, Math.max(0, item.funding.fundedPercentage))}%</span>
+                    </div>
+                    <div
+                      class="progress-track"
+                      role="progressbar"
+                      aria-label="{item.funding.fundedPercentage}% of target confirmed"
+                      aria-valuenow={item.funding.fundedPercentage}
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                    >
+                      <div class="progress-fill" style="width: {Math.min(100, Math.max(0, item.funding.fundedPercentage))}%;"></div>
+                    </div>
+                    <div class="card-metric-row">
+                      <span class="muted card-flow-hint">Goal {formatMoney(item.funding.goalMinor, item.funding.currency)}</span>
+                      <span class="muted card-flow-hint">Direct to masjid</span>
+                    </div>
+                    {#if item.funding.pendingMinor > 0}
+                      <p class="pending-funding">{formatMoney(item.funding.pendingMinor, item.funding.currency)} awaiting masjid confirmation</p>
+                    {/if}
+                  </div>
+                {:else}
+                  <div class="card-metric-row">
+                    <span class="num card-amount">
+                      {item.goalMinor > 0 ? `Target ${formatMoney(item.goalMinor, item.currency)}` : 'Open target'}
+                    </span>
+                    <span class="muted card-flow-hint">Direct to masjid</span>
+                  </div>
+                {/if}
+
                 <a class="btn btn-primary btn-sm btn-pill card-cta" href="/events/{item.id}">
-                  Open &amp; give directly
+                  <span>Open &amp; give directly</span>
+                  <svg class="cta-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                    <path d="M5 12h14M13 5l7 7-7 7" />
+                  </svg>
                 </a>
               </div>
             </div>
           </article>
         {/each}
 
-        {#each launchGoodCampaigns as camp (camp.id)}
-          <article class="feed-card" data-testid="launchgood-campaign-{camp.externalId}">
+        {#each launchGoodCampaigns as camp, i (camp.id)}
+          <article class="feed-card" data-testid="launchgood-campaign-{camp.externalId}" use:reveal={{ delay: ((feed.length + i) % 3) * 65 }}>
             <a
               href={camp.url}
               target="_blank"
@@ -442,20 +550,21 @@
                   <span>Featured on LaunchGood</span>
                 </div>
               {/if}
-            </a>
-            <div class="card-content">
-              <div class="card-badges">
+              <div class="card-floating-badges">
                 <span class="badge badge-launchgood">{camp.sourceLabel}</span>
                 {#if camp.zakatVerified}
                   <span class="badge badge-zakat">Zakat verified</span>
                 {:else if camp.categories[0]}
-                  <span class="badge">{camp.categories[0].replaceAll('-', ' ')}</span>
+                  <span class="badge badge-glass">{camp.categories[0].replaceAll('-', ' ')}</span>
                 {/if}
               </div>
+            </a>
 
+            <div class="card-content">
               <div class="card-org">
                 <span class="org-name">{camp.organization?.name || camp.creatorName || 'LaunchGood Organizer'}</span>
                 {#if camp.location}
+                  <span class="org-sep" aria-hidden="true">·</span>
                   <span class="muted">{camp.location}</span>
                 {/if}
               </div>
@@ -466,35 +575,39 @@
 
               {#if camp.tagline}
                 <p class="muted card-description">
-                  {camp.tagline.slice(0, 125)}{camp.tagline.length > 125 ? '…' : ''}
+                  {camp.tagline.slice(0, 120)}{camp.tagline.length > 120 ? '…' : ''}
                 </p>
               {/if}
 
               <div class="card-bottom">
-                <div class="progress-track" aria-label="{camp.fundedPercentage}% funded">
-                  <div class="progress-fill" style="width: {Math.min(100, Math.max(0, camp.fundedPercentage))}%;"></div>
-                </div>
-                <div class="card-metric-row">
-                  <span class="num card-amount">
-                    {formatMoney(camp.raised.amountMinor, camp.raised.currency)}
+                <div class="event-funding">
+                  <div class="funding-top-row">
+                    <span class="num card-amount">{formatMoney(camp.raised.amountMinor, camp.raised.currency)}</span>
+                    <span class="funding-pct num">{Math.min(100, Math.max(0, camp.fundedPercentage))}%</span>
+                  </div>
+                  <div class="progress-track" aria-label="{camp.fundedPercentage}% funded">
+                    <div class="progress-fill" style="width: {Math.min(100, Math.max(0, camp.fundedPercentage))}%;"></div>
+                  </div>
+                  <div class="card-metric-row">
                     {#if camp.goal}
-                      <span class="muted card-goal">
-                        of {formatMoney(camp.goal.amountMinor, camp.goal.currency)}
-                      </span>
+                      <span class="muted card-flow-hint">of {formatMoney(camp.goal.amountMinor, camp.goal.currency)}</span>
+                    {:else}
+                      <span class="muted card-flow-hint">Active campaign</span>
                     {/if}
-                  </span>
-                  <span class="muted num card-flow-hint">
-                    {camp.donationCount.toLocaleString()} donors{#if camp.daysLeft !== null}, {camp.daysLeft}d left{/if}
-                  </span>
+                    <span class="muted num card-flow-hint">
+                      {camp.donationCount.toLocaleString()} donors{#if camp.daysLeft !== null}, {camp.daysLeft}d left{/if}
+                    </span>
+                  </div>
                 </div>
+
                 <a
-                  class="btn btn-sm btn-pill card-cta"
+                  class="btn btn-sm btn-pill card-cta card-cta-outline"
                   href={camp.url}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
                   <span>Donate on LaunchGood</span>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <svg class="cta-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path d="M7 17 17 7M7 7h10v10" />
                   </svg>
                 </a>
@@ -513,41 +626,57 @@
   </div>
 </section>
 
+<!-- Deep Forest Trust Showcase (30% Secondary Sanctuary Panel + 10% Lime Accents) -->
 <section class="section trust-section" aria-labelledby="trust-title">
   <div class="container">
-    <div class="trust-heading">
-      <Mascot variant="badge" size={42} />
-      <div>
-        <h2 id="trust-title">Clear verification. Direct giving.</h2>
-        <p class="muted section-sub">Know what OMN checks, where money goes, and when progress changes.</p>
+    <div class="trust-sanctuary" use:reveal>
+      <div class="trust-sanctuary-header">
+        <div class="trust-heading">
+          <Mascot variant="badge" size={44} tone="lime" />
+          <div>
+            <span class="trust-eyebrow">Built for transparency</span>
+            <h2 id="trust-title">Clear verification. <em class="serif-accent trust-lime-word">Direct giving.</em></h2>
+            <p class="trust-sub">Know what OMN checks, where money goes, and when progress changes.</p>
+          </div>
+        </div>
+        <a class="btn btn-lime btn-pill btn-sm trust-cta-btn" href="/legal">
+          <span>Read trust &amp; privacy</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+            <path d="M5 12h14M13 5l7 7-7 7" />
+          </svg>
+        </a>
+      </div>
+
+      <div class="trust-grid">
+        <article class="trust-card" use:reveal={{ delay: 70 }}>
+          <span class="trust-num serif-accent">01</span>
+          <h3>What “verified” means</h3>
+          <p>OMN staff review the masjid details and submitted evidence, including approved payment information, before marking a profile verified.</p>
+          <p class="trust-card-note">Verification is a review of submitted information, not a guarantee of fundraising outcomes.</p>
+        </article>
+        <article class="trust-card" use:reveal={{ delay: 140 }}>
+          <span class="trust-num serif-accent">02</span>
+          <h3>Money goes to the masjid</h3>
+          <p>Donors send funds using the masjid’s approved payment method. OMN does not process or hold donor funds.</p>
+          <p class="trust-card-note">Giving pauses while changed payment details are reviewed.</p>
+        </article>
+        <article class="trust-card" use:reveal={{ delay: 210 }}>
+          <span class="trust-num serif-accent">03</span>
+          <h3>Masjid confirms receipt</h3>
+          <p>Donors can report a transfer with its payment reference. An authorized masjid member checks it and confirms receipt.</p>
+          <p class="trust-card-note">Pending reports stay separate; only confirmed transfers count as raised.</p>
+        </article>
       </div>
     </div>
-    <div class="trust-grid">
-      <article class="trust-card">
-        <h3>What “verified” means</h3>
-        <p>OMN staff review the masjid details and submitted evidence, including approved payment information, before marking a profile verified.</p>
-        <p class="muted">Verification is a review of submitted information, not a guarantee of fundraising outcomes.</p>
-      </article>
-      <article class="trust-card">
-        <h3>Money goes to the masjid</h3>
-        <p>Donors send funds using the masjid’s approved payment method. OMN does not process or hold donor funds.</p>
-        <p class="muted">Giving pauses while changed payment details are reviewed.</p>
-      </article>
-      <article class="trust-card">
-        <h3>Masjid confirms receipt</h3>
-        <p>Donors can report a transfer with its payment reference. An authorized masjid member checks it and confirms receipt.</p>
-        <p class="muted">Pending reports stay separate; only confirmed transfers count as raised.</p>
-      </article>
-    </div>
-    <a class="trust-link" href="/legal">Read OMN’s trust and privacy details</a>
   </div>
 </section>
 
 <!-- Masjids Ranked by Tonight's Shortage -->
 <section id="shortages" class="section shortages-section">
   <div class="container">
-    <div class="section-top">
+    <div class="section-top" use:reveal>
       <div>
+        <span class="section-eyebrow">Verified masjid directory</span>
         <h2>{nearbyMode === 'device' ? 'Masjids near you' : 'Find a masjid'}</h2>
         <p class="muted section-sub">
           {nearbyMode === 'device'
@@ -565,18 +694,18 @@
           aria-label="Search masjids"
         />
         <button type="submit" class="btn btn-primary btn-sm btn-pill">Search</button>
-        <button type="button" class="btn btn-sm btn-pill" onclick={useMyLocation} disabled={locationBusy}>
+        <button type="button" class="btn btn-lime btn-sm btn-pill" onclick={useMyLocation} disabled={locationBusy}>
           {locationBusy ? 'Finding…' : 'Near me'}
         </button>
       </form>
     </div>
 
-    <div class="chip-row">
+    <div class="chip-row" use:reveal={{ delay: 60 }}>
       {#each cityPresets as preset}
         <button
           type="button"
-          class="btn btn-sm btn-pill"
-          class:btn-primary={selectedCity === preset.city}
+          class="filter-chip"
+          class:active={selectedCity === preset.city}
           onclick={() => pickCity(preset)}
         >
           {preset.name}
@@ -599,11 +728,11 @@
       <p class="muted">Loading masjids…</p>
     {:else if masjids.length === 0}
       <div class="panel empty-masjids">
-        <Mascot variant="badge" size={38} />
+        <Mascot variant="badge" size={40} />
         <p class="muted">No masjids found for that filter. Try another city or search term.</p>
       </div>
     {:else}
-      <div class="table-card">
+      <div class="table-card" use:reveal={{ delay: 80 }}>
         <table class="omn-table">
           <thead>
             <tr>
@@ -662,7 +791,7 @@
                   <a
                     href="/masjid/{m.slug}"
                     class="btn btn-sm btn-pill"
-                    class:btn-primary={m.tonightShortageMinor > 0}
+                    class:btn-lime={m.tonightShortageMinor > 0}
                   >
                     {m.tonightShortageMinor > 0 ? 'Cover gap' : 'Open'}
                   </a>
@@ -677,135 +806,396 @@
 </section>
 
 <style>
-  .hero-banner {
+  /* =========================================================================
+   * HERO SANCTUARY — Kindred-inspired Deep Forest + Lime Serif + 5 Arches
+   * ========================================================================= */
+  .hero-sanctuary {
     position: relative;
-    min-height: 460px;
-    display: flex;
-    align-items: center;
-    background: var(--color-banner-surface);
+    background: var(--color-forest);
+    color: var(--color-forest-ink);
+    padding-top: clamp(32px, 4.5vw, 56px);
+    padding-bottom: 0;
     overflow: hidden;
   }
 
-  .hero-banner-img {
+  .hero-ambient {
     position: absolute;
     inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: center 44%;
-    z-index: 1;
+    pointer-events: none;
+    background:
+      radial-gradient(56% 42% at 50% 0%, rgba(196, 246, 98, 0.14) 0%, rgba(196, 246, 98, 0) 70%),
+      radial-gradient(40% 50% at 10% 85%, rgba(25, 122, 94, 0.35) 0%, rgba(8, 51, 41, 0) 70%),
+      radial-gradient(40% 50% at 90% 85%, rgba(196, 246, 98, 0.12) 0%, rgba(8, 51, 41, 0) 70%);
   }
 
-  .hero-banner-scrim {
+  .hero-chevron-bg {
     position: absolute;
     inset: 0;
-    z-index: 2;
-    background: linear-gradient(
-      95deg,
-      var(--color-banner-scrim-start) 0%,
-      var(--color-banner-scrim-mid) 52%,
-      var(--color-banner-scrim-end) 100%
-    );
+    pointer-events: none;
+    opacity: 0.055;
+    background-image:
+      linear-gradient(135deg, var(--color-lime) 1px, transparent 1px),
+      linear-gradient(225deg, var(--color-lime) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(75% 75% at 50% 40%, #000 0%, transparent 100%);
   }
 
-  .hero-banner-content {
+  .hero-stage {
     position: relative;
-    z-index: 3;
-    padding-top: var(--space-2xl);
-    padding-bottom: var(--space-2xl);
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
   }
 
-  .hero-copy {
-    max-width: 600px;
+  .hero-copy-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    max-width: 780px;
+    animation: heroFadeUp 680ms var(--ease-out) both;
   }
 
-  .hero-copy h1 {
-    color: var(--color-banner-ink);
+  .hero-live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 16px;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(196, 246, 98, 0.25);
+    color: var(--color-forest-muted);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    backdrop-filter: blur(8px);
+    margin-bottom: var(--space-lg);
+  }
+
+  .live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-lime);
+    box-shadow: 0 0 0 4px rgba(196, 246, 98, 0.25);
+    flex-shrink: 0;
+  }
+
+  .hero-copy-center h1 {
+    color: var(--color-forest-ink);
     font-size: var(--text-display);
-    line-height: 1.06;
-    max-width: 16ch;
-    text-wrap: balance;
+    font-weight: 800;
+    line-height: 1.05;
+    max-width: 19ch;
+    letter-spacing: -0.035em;
+  }
+
+  .hero-serif-lime {
+    font-family: var(--font-serif-accent);
+    font-style: italic;
+    font-weight: 400;
+    color: var(--color-lime);
+    letter-spacing: -0.01em;
+    font-size: 1.08em;
   }
 
   .hero-lead {
     margin-top: var(--space-md);
     font-size: var(--text-lead);
-    line-height: 1.5;
-    color: var(--color-banner-muted);
-    max-width: 48ch;
+    line-height: 1.55;
+    color: var(--color-forest-muted);
+    max-width: 54ch;
   }
 
   .hero-actions {
     display: flex;
     align-items: center;
-    gap: var(--space-sm);
+    justify-content: center;
+    gap: var(--space-md);
     margin-top: var(--space-lg);
     flex-wrap: wrap;
   }
 
-  .nearby-hero-button {
-    min-height: 50px;
-    padding-inline: var(--space-lg);
+  .hero-cta-primary {
+    min-height: 52px;
+    padding: 8px 10px 8px 24px;
     font-size: var(--text-sm);
-    font-weight: 700;
+    gap: 12px;
   }
 
-  .btn-banner-ghost {
-    background: transparent;
-    border-color: var(--color-banner-muted);
-    color: var(--color-banner-ink);
-    box-shadow: none;
-  }
-
-  .btn-banner-ghost:hover:not(:disabled) {
-    background: var(--color-surface);
-    border-color: var(--color-surface);
-    color: var(--color-ink);
-  }
-
-  /* Live Impact Strip */
-  .impact-strip {
-    background: var(--color-paper-2);
-    border-bottom: var(--rule-hair) solid var(--color-rule);
-    padding: var(--space-lg) 0;
-  }
-
-  .impact-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-lg);
+  .hero-ghost-link {
+    display: inline-flex;
     align-items: center;
-  }
-
-  .impact-item,
-  .impact-cta {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2xs);
-  }
-
-  .impact-value {
-    font-family: var(--font-display);
-    font-size: var(--text-lg);
-    font-weight: 700;
-    color: var(--color-ink);
-    line-height: 1.2;
-  }
-
-  .impact-label {
-    font-size: var(--text-xs);
-    color: var(--color-muted);
-  }
-
-  .impact-link {
+    gap: 8px;
+    padding: 12px 18px;
+    border-radius: var(--radius-pill);
+    color: var(--color-forest-ink);
     font-size: var(--text-sm);
     font-weight: 600;
-    color: var(--color-accent);
+    text-decoration: none;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    transition:
+      background-color var(--dur-short) var(--ease-out),
+      border-color var(--dur-short) var(--ease-out),
+      color var(--dur-short) var(--ease-out);
+  }
+
+  .hero-ghost-link:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: var(--color-lime);
+    color: var(--color-lime);
     text-decoration: none;
   }
 
-  .impact-link:hover {
-    text-decoration: underline;
+  /* 5-Column Stepped Arched Photo Arcade */
+  .hero-arcade-wrap {
+    position: relative;
+    width: 100%;
+    margin-top: clamp(32px, 4.5vw, 56px);
+    padding-top: 26px;
+  }
+
+  .hero-arcade {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: end;
+    gap: clamp(10px, 1.6vw, 20px);
+    width: 100%;
+  }
+
+  .arch-card {
+    margin: 0;
+    overflow: hidden;
+    border-radius: 999px 999px 0 0;
+    border: 1px solid rgba(196, 246, 98, 0.22);
+    border-bottom: none;
+    background: var(--color-forest-2);
+    box-shadow: 0 -10px 32px rgba(5, 35, 28, 0.35);
+    animation: archRise 760ms var(--ease-out) calc(var(--arch-idx) * 75ms) both;
+    transition: transform var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+  }
+
+  .arch-card:hover {
+    transform: translateY(-6px);
+    border-color: rgba(196, 246, 98, 0.65);
+  }
+
+  .arch-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 620ms var(--ease-out);
+  }
+
+  .arch-card:hover img {
+    transform: scale(1.05);
+  }
+
+  .arch-outer { height: 215px; }
+  .arch-mid { height: 275px; }
+  .arch-center { height: 335px; }
+
+  /* Floating Hero Stat Pills (Kindred signature) */
+  .float-pill {
+    position: absolute;
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-lg);
+    animation: pillFloat 5.5s ease-in-out infinite;
+  }
+
+  .float-pill strong {
+    display: block;
+    font-family: var(--font-display);
+    font-size: var(--text-sm);
+    font-weight: 800;
+    line-height: 1.15;
+  }
+
+  .float-pill > div > span {
+    display: block;
+    font-size: 11px;
+    line-height: 1.2;
+    opacity: 0.85;
+  }
+
+  .float-pill-lime {
+    top: 48px;
+    left: 2%;
+    background: var(--color-lime);
+    color: var(--color-lime-ink);
+  }
+
+  .float-pill-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--color-forest);
+    color: var(--color-lime);
+    flex-shrink: 0;
+  }
+
+  .float-pill-white {
+    top: 48px;
+    right: 2%;
+    background: var(--color-surface);
+    color: var(--color-forest);
+    animation-delay: -2.4s;
+  }
+
+  .float-dots {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .fdot {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid var(--color-surface);
+    margin-left: -6px;
+  }
+
+  .fdot:first-child { margin-left: 0; }
+  .fdot-1 { background: var(--color-forest); }
+  .fdot-2 { background: var(--color-accent-bright); }
+  .fdot-3 { background: var(--color-lime); }
+
+  @keyframes heroFadeUp {
+    from { opacity: 0; transform: translate3d(0, 18px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+
+  @keyframes archRise {
+    from { opacity: 0; transform: translate3d(0, 32px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+
+  @keyframes pillFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+
+  /* =========================================================================
+   * BENTO IMPACT STRIP — Donatly-inspired 60/30/10 High-Contrast Cards
+   * ========================================================================= */
+  .bento-strip {
+    padding: var(--space-xl) 0 var(--space-md);
+  }
+
+  .bento-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-md);
+  }
+
+  .bento-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 22px 24px;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    transition: transform var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
+  }
+
+  .bento-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-md);
+  }
+
+  .bento-forest {
+    background: var(--color-forest);
+    color: var(--color-forest-ink);
+    border: 1px solid var(--color-forest-2);
+  }
+
+  .bento-white {
+    background: var(--color-surface);
+    color: var(--color-ink);
+    border: 1px solid var(--color-rule);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .bento-lime {
+    background: var(--color-lime);
+    color: var(--color-lime-ink);
+    border: 1px solid var(--color-lime-line);
+    box-shadow: var(--shadow-lime);
+  }
+
+  .bento-action {
+    background: var(--color-paper-2);
+    color: var(--color-ink);
+    border: 1px solid var(--color-rule);
+  }
+
+  .bento-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--color-lime);
+  }
+
+  .bento-kicker-muted { color: var(--color-muted); }
+  .bento-kicker-dark { color: var(--color-forest); opacity: 0.78; }
+
+  .bento-value {
+    font-family: var(--font-display);
+    font-size: clamp(1.35rem, 1.5vw, 1.75rem);
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: -0.025em;
+  }
+
+  .bento-value-dark { color: var(--color-forest); }
+
+  .bento-label {
+    font-size: var(--text-xs);
+    color: var(--color-forest-muted);
+    line-height: 1.45;
+  }
+
+  .bento-label-muted { color: var(--color-muted); }
+  .bento-label-dark { color: var(--color-forest); opacity: 0.85; }
+
+  .bento-action-title {
+    font-family: var(--font-display);
+    font-size: var(--text-md);
+    font-weight: 700;
+    color: var(--color-forest);
+    line-height: 1.25;
+  }
+
+  .bento-cta {
+    align-self: flex-start;
+    margin-top: 6px;
+  }
+
+  /* =========================================================================
+   * SECTION HEADERS & FILTER CHIPS
+   * ========================================================================= */
+  .section-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: var(--radius-pill);
+    background: var(--color-lime-soft);
+    border: 1px solid var(--color-lime-line);
+    color: var(--color-forest);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    margin-bottom: 10px;
   }
 
   .section-top {
@@ -814,70 +1204,13 @@
     justify-content: space-between;
     gap: var(--space-md);
     flex-wrap: wrap;
-  }
-
-  .section-sub {
-    font-size: var(--text-sm);
-    margin-top: var(--space-xs);
-  }
-
-  .trust-section {
-    background: var(--color-paper-2);
-  }
-
-  .trust-heading {
-    display: flex;
-    align-items: center;
-    gap: var(--space-md);
     margin-bottom: var(--space-lg);
   }
 
-  .trust-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-md);
-  }
-
-  .trust-card {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-sm);
-    padding: var(--space-lg);
-    border: var(--rule-hair) solid var(--color-rule);
-    border-radius: var(--radius-md);
-    background: var(--color-surface);
-  }
-
-  .trust-card h3 {
-    font-size: var(--text-title);
-  }
-
-  .trust-card p {
+  .section-sub {
+    margin-top: var(--space-xs);
     font-size: var(--text-sm);
-    line-height: 1.55;
-  }
-
-  .trust-link {
-    display: inline-block;
-    margin-top: var(--space-md);
-    font-size: var(--text-sm);
-    font-weight: 600;
-  }
-
-  .nearby-status {
-    margin-bottom: var(--space-md);
-    padding: var(--space-sm) var(--space-md);
-    border: var(--rule-hair) solid var(--color-accent-line);
-    border-radius: var(--radius-sm);
-    background: var(--color-accent-soft);
-    color: var(--color-ink);
-    font-size: var(--text-sm);
-  }
-
-  .empty-masjids {
-    display: flex;
-    align-items: center;
-    gap: var(--space-md);
+    max-width: 60ch;
   }
 
   .section-actions {
@@ -886,28 +1219,47 @@
     flex-wrap: wrap;
   }
 
-  .search-inline {
-    display: flex;
-    gap: var(--space-xs);
-    flex-wrap: wrap;
-    align-items: center;
-  }
-
-  .search-input {
-    width: 240px;
-  }
-
   .chip-row {
     display: flex;
-    gap: var(--space-xs);
+    gap: 8px;
     flex-wrap: wrap;
-    margin: var(--space-lg) 0;
+    margin-bottom: var(--space-lg);
   }
 
-  .notice-spaced {
-    margin-bottom: var(--space-md);
+  .filter-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 38px;
+    padding: 6px 16px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--color-rule-2);
+    background: var(--color-surface);
+    color: var(--color-ink-2);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background-color var(--dur-micro) var(--ease-out),
+      border-color var(--dur-micro) var(--ease-out),
+      color var(--dur-micro) var(--ease-out),
+      transform var(--dur-micro) var(--ease-out);
   }
 
+  .filter-chip:hover {
+    border-color: var(--color-forest);
+    color: var(--color-forest);
+    transform: translateY(-1px);
+  }
+
+  .filter-chip.active {
+    background: var(--color-forest);
+    border-color: var(--color-forest);
+    color: var(--color-lime);
+  }
+
+  /* =========================================================================
+   * REDESIGNED EDITORIAL CAMPAIGN CARDS
+   * ========================================================================= */
   .feed-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -917,110 +1269,141 @@
   .feed-card {
     display: flex;
     flex-direction: column;
-    border: var(--rule-hair) solid var(--color-rule);
-    border-radius: var(--radius-lg);
-    min-width: 0;
     background: var(--color-surface);
+    border: var(--rule-hair) solid var(--color-rule);
+    border-radius: 22px;
     overflow: hidden;
     box-shadow: var(--shadow-sm);
-    transition: border-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    transition:
+      transform var(--dur-short) var(--ease-out),
+      box-shadow var(--dur-short) var(--ease-out),
+      border-color var(--dur-short) var(--ease-out);
   }
 
   .feed-card:hover {
+    transform: translateY(-5px);
     box-shadow: var(--shadow-md);
-    border-color: var(--color-rule-2);
+    border-color: var(--color-lime-line);
   }
 
   .card-image-link {
+    position: relative;
     display: block;
-    color: var(--color-ink);
-    text-decoration: none;
+    aspect-ratio: 16 / 10;
     overflow: hidden;
+    background: var(--color-paper-2);
+    text-decoration: none;
   }
 
-  .card-image,
-  .image-fallback {
-    display: block;
+  .card-image {
     width: 100%;
-    aspect-ratio: 16 / 9;
+    height: 100%;
     object-fit: cover;
-    border-bottom: var(--rule-hair) solid var(--color-rule);
+    transition: transform 520ms var(--ease-out);
+  }
+
+  .feed-card:hover .card-image {
+    transform: scale(1.05);
   }
 
   .image-fallback {
+    width: 100%;
+    height: 100%;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    flex-direction: column;
     gap: var(--space-xs);
-    background: var(--color-accent-soft);
-    color: var(--color-accent);
+    background: linear-gradient(145deg, var(--color-forest) 0%, var(--color-forest-2) 100%);
+    color: var(--color-forest-muted);
     font-size: var(--text-xs);
-    font-weight: 500;
+    font-weight: 600;
   }
 
   .image-fallback-lg {
-    background: var(--color-external-soft);
-    color: var(--color-external);
+    background: linear-gradient(145deg, #103c5a 0%, #165985 100%);
+    color: #e9f4fb;
   }
 
   .fallback-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.14);
     font-family: var(--font-display);
-    font-size: var(--text-xl);
-    font-weight: 700;
+    font-weight: 800;
+    font-size: var(--text-md);
+    color: #ffffff;
+  }
+
+  .card-floating-badges {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    z-index: 2;
+  }
+
+  .badge-glass {
+    background: rgba(255, 255, 255, 0.9);
+    border-color: rgba(255, 255, 255, 0.65);
+    color: var(--color-forest);
+    backdrop-filter: blur(8px);
   }
 
   .card-content {
-    padding: var(--space-lg);
+    flex: 1;
     display: flex;
     flex-direction: column;
-    flex: 1;
-    gap: var(--space-sm);
-  }
-
-  .card-badges {
-    display: flex;
-    align-items: center;
-    gap: var(--space-xs);
-    flex-wrap: wrap;
+    gap: 10px;
+    padding: 20px;
   }
 
   .card-org {
-    font-size: var(--text-xs);
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-xs);
+    gap: 6px;
     flex-wrap: wrap;
+    font-size: var(--text-xs);
   }
 
   .org-link {
-    font-weight: 600;
-    color: var(--color-ink);
+    font-weight: 700;
+    color: var(--color-forest);
     text-decoration: none;
   }
 
   .org-link:hover {
-    color: var(--color-accent);
     text-decoration: underline;
   }
 
   .org-name {
-    font-weight: 600;
-    color: var(--color-ink);
+    font-weight: 700;
+    color: var(--color-ink-2);
   }
 
-  .feed-card h3 {
-    font-size: var(--text-title);
+  .org-sep {
+    color: var(--color-rule-2);
+  }
+
+  .card-content h3 {
+    font-size: 1.15rem;
+    font-weight: 700;
     line-height: 1.25;
   }
 
-  .feed-card h3 a {
+  .card-content h3 a {
     color: var(--color-ink);
     text-decoration: none;
   }
 
-  .feed-card h3 a:hover {
+  .card-content h3 a:hover {
     color: var(--color-accent);
   }
 
@@ -1031,16 +1414,39 @@
 
   .card-bottom {
     margin-top: auto;
-    padding-top: var(--space-sm);
-    border-top: var(--rule-hair) solid var(--color-rule);
+    padding-top: 12px;
+    border-top: 1px solid var(--color-paper-2);
     display: flex;
     flex-direction: column;
-    gap: var(--space-sm);
+    gap: 12px;
+  }
+
+  .event-funding {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .funding-top-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .funding-pct {
+    display: inline-flex;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    background: var(--color-lime-soft);
+    color: var(--color-forest);
+    font-size: 11px;
+    font-weight: 700;
   }
 
   .card-metric-row {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-xs);
     flex-wrap: wrap;
@@ -1048,115 +1454,308 @@
 
   .card-amount {
     font-size: var(--text-sm);
-    font-weight: 600;
-    color: var(--color-ink);
+    font-weight: 700;
+    color: var(--color-forest);
   }
-
-  .card-goal {
-    font-weight: 400;
-  }
-  .event-funding { display: flex; flex-direction: column; gap: var(--space-xs); margin-top: auto; padding-top: var(--space-sm); }
-  .pending-funding { font-size: var(--text-2xs); }
 
   .card-flow-hint {
     font-size: var(--text-xs);
   }
 
+  .pending-funding {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--color-amber);
+    font-weight: 500;
+  }
+
   .card-cta {
     width: 100%;
+    min-height: 42px;
+    justify-content: center;
   }
 
-  .source-footnote {
-    margin-top: var(--space-md);
-    font-size: var(--text-xs);
+  .card-cta-outline {
+    background: var(--color-paper);
+    border-color: var(--color-rule-2);
+    color: var(--color-forest);
   }
 
-  .empty-state {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-sm);
-    padding: var(--space-lg);
+  .cta-arrow {
+    transition: transform var(--dur-short) var(--ease-out);
+  }
+
+  .card-cta:hover .cta-arrow {
+    transform: translateX(3px);
   }
 
   .feed-skeleton {
-    min-height: 320px;
-    border: var(--rule-hair) solid var(--color-rule);
-    border-radius: var(--radius-lg);
-    background: var(--color-paper-2);
+    min-height: 380px;
+    border-radius: 22px;
+    background: linear-gradient(90deg, var(--color-paper-2) 25%, var(--color-paper-3) 50%, var(--color-paper-2) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s infinite linear;
   }
 
+  @keyframes shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+  }
+
+  .source-footnote {
+    margin-top: var(--space-lg);
+    font-size: var(--text-xs);
+    text-align: center;
+  }
+
+  .empty-state,
+  .empty-masjids {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: var(--space-sm);
+    padding: var(--space-2xl) var(--space-lg);
+  }
+
+  /* =========================================================================
+   * DEEP FOREST TRUST SANCTUARY (30% Secondary Showcase)
+   * ========================================================================= */
+  .trust-section {
+    border-bottom: none;
+    padding-top: var(--space-lg);
+    padding-bottom: var(--space-lg);
+  }
+
+  .trust-sanctuary {
+    position: relative;
+    background: var(--color-forest);
+    color: var(--color-forest-ink);
+    border-radius: var(--radius-xl);
+    padding: clamp(28px, 4.5vw, 56px);
+    overflow: hidden;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .trust-sanctuary::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(50% 60% at 95% 5%, rgba(196, 246, 98, 0.14) 0%, transparent 70%);
+  }
+
+  .trust-sanctuary-header {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-lg);
+    flex-wrap: wrap;
+    margin-bottom: var(--space-xl);
+  }
+
+  .trust-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-md);
+  }
+
+  .trust-eyebrow {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-lime);
+    margin-bottom: 6px;
+  }
+
+  .trust-heading h2 {
+    color: var(--color-forest-ink);
+  }
+
+  .trust-lime-word {
+    color: var(--color-lime);
+    font-size: 1.08em;
+  }
+
+  .trust-sub {
+    margin-top: 8px;
+    color: var(--color-forest-muted);
+    font-size: var(--text-sm);
+  }
+
+  .trust-grid {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-md);
+  }
+
+  .trust-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 24px;
+    border-radius: var(--radius-lg);
+    background: var(--color-forest-2);
+    border: 1px solid rgba(196, 246, 98, 0.16);
+    transition: transform var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+  }
+
+  .trust-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(196, 246, 98, 0.45);
+  }
+
+  .trust-num {
+    font-size: 2rem;
+    line-height: 1;
+    color: var(--color-lime);
+  }
+
+  .trust-card h3 {
+    color: var(--color-forest-ink);
+    font-size: var(--text-title);
+  }
+
+  .trust-card p {
+    font-size: var(--text-sm);
+    color: var(--color-forest-muted);
+    line-height: 1.55;
+  }
+
+  .trust-card-note {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: var(--text-xs) !important;
+    color: rgba(232, 245, 238, 0.62) !important;
+  }
+
+  /* =========================================================================
+   * FIND A MASJID / SHORTAGES TABLE SECTION
+   * ========================================================================= */
   .shortages-section {
     border-bottom: none;
   }
 
-  .table-card {
-    border: var(--rule-hair) solid var(--color-rule);
-    border-radius: var(--radius-md);
-    overflow-x: auto;
-    background: var(--color-surface);
-    box-shadow: var(--shadow-xs);
+  .search-inline {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    flex-wrap: wrap;
+  }
+
+  .search-input {
+    width: 240px;
+    border-radius: var(--radius-pill);
+    padding-inline: 16px;
+  }
+
+  .nearby-status {
+    margin: 0 0 var(--space-md);
+    font-size: var(--text-sm);
+    color: var(--color-forest);
+    font-weight: 500;
+  }
+
+  .notice-spaced {
+    margin-bottom: var(--space-md);
+  }
+
+  .masjid-name-link {
+    font-weight: 700;
+    color: var(--color-forest);
+    text-decoration: none;
+  }
+
+  .masjid-name-link:hover {
+    text-decoration: underline;
+  }
+
+  .masjid-city-meta {
+    font-size: var(--text-xs);
+    margin-top: 2px;
   }
 
   .col-right {
     text-align: right;
   }
 
-  .masjid-name-link {
-    font-weight: 600;
-    font-size: var(--text-sm);
-    color: var(--color-ink);
-    text-decoration: none;
-  }
-
-  .masjid-name-link:hover {
-    color: var(--color-accent);
-    text-decoration: underline;
-  }
-
-  .masjid-city-meta {
-    font-size: var(--text-xs);
-    margin-top: var(--space-3xs);
-    display: flex;
-    gap: var(--space-2xs);
-  }
-
   .tonight-amount {
-    font-weight: 600;
+    font-weight: 700;
+    color: var(--color-forest);
   }
 
   .tonight-pct {
     font-size: var(--text-xs);
   }
 
-  @media (max-width: 980px) {
-    .impact-grid {
+  /* =========================================================================
+   * RESPONSIVE BREAKPOINTS
+   * ========================================================================= */
+  @media (max-width: 1080px) {
+    .bento-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .feed-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+    .feed-grid,
     .trust-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    .float-pill-lime { left: 0; top: 10px; }
+    .float-pill-white { right: 0; top: 10px; }
   }
 
-  @media (max-width: 680px) {
-    .hero-banner {
-      min-height: 380px;
+  @media (max-width: 760px) {
+    .hero-arcade {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
     }
-    .impact-grid {
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--space-md);
+    .arch-outer {
+      display: none;
     }
-    .feed-grid {
-      grid-template-columns: minmax(0, 1fr);
+    .arch-mid { height: 210px; }
+    .arch-center { height: 260px; }
+    .float-pill {
+      position: static;
+      animation: none;
+      margin-bottom: 10px;
     }
+    .hero-arcade-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 0;
+    }
+    .float-pill-lime,
+    .float-pill-white {
+      width: 100%;
+      max-width: 340px;
+      justify-content: flex-start;
+    }
+    .hero-arcade {
+      margin-top: 12px;
+    }
+    .bento-grid,
+    .feed-grid,
     .trust-grid {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .search-inline {
+      width: 100%;
     }
     .search-input {
       width: 100%;
+      flex: 1;
+      min-width: 160px;
+    }
+    .trust-sanctuary {
+      border-radius: var(--radius-lg);
+      padding: 24px 18px;
     }
   }
 </style>
