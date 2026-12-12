@@ -3,6 +3,7 @@
   import { page } from '$app/stores'
   import { apiFetch, formatMoney } from '$lib/api'
   import Mascot from '$lib/components/Mascot.svelte'
+  import LaunchGoodLogo from '$lib/components/LaunchGoodLogo.svelte'
   import OsmMap, { type MapPin } from '$lib/components/OsmMap.svelte'
 
   interface MasjidRow {
@@ -182,7 +183,9 @@
           <h1>Discover masjids &amp; campaigns</h1>
         </div>
         <p class="muted discover-sub">
-          Find nearby verified masjids, search by city, explore the map, or browse staff-curated LaunchGood campaigns.
+          Find nearby verified masjids, search by city, explore the map, or browse staff-curated
+          <span class="discover-logo-inline"><LaunchGoodLogo width={88} compact /></span>
+          campaigns.
         </p>
       </div>
       <div class="view-tabs" role="tablist" aria-label="Discovery view">
@@ -214,7 +217,7 @@
           class:btn-primary={activeView === 'launchgood'}
           onclick={() => (activeView = 'launchgood')}
         >
-          LaunchGood ({launchGoodCampaigns.length})
+          <LaunchGoodLogo width={82} compact /> ({launchGoodCampaigns.length})
         </button>
       </div>
     </div>
@@ -378,7 +381,7 @@
       <div class="lg-section">
         <div class="lg-head">
           <div>
-            <h2>Featured LaunchGood campaigns</h2>
+            <h2 class="lg-title">Featured <LaunchGoodLogo width={142} /> campaigns</h2>
             <p class="muted lg-sub">
               Selected by OMN staff. Donations are completed directly on LaunchGood.com.
             </p>
@@ -411,13 +414,13 @@
                   {:else}
                     <div class="lg-img-fallback">
                       <span class="lg-mark">LG</span>
-                      <span>LaunchGood</span>
+                      <LaunchGoodLogo width={112} />
                     </div>
                   {/if}
                 </a>
                 <div class="lg-body">
                   <div class="lg-badges">
-                    <span class="badge badge-launchgood">{camp.sourceLabel}</span>
+                    <span class="badge badge-launchgood"><LaunchGoodLogo width={76} compact /></span>
                     {#if camp.zakatVerified}
                       <span class="badge badge-zakat">Zakat verified</span>
                     {/if}
@@ -450,7 +453,8 @@
                       rel="noopener noreferrer"
                       class="btn btn-sm btn-pill lg-cta"
                     >
-                      <span>Donate on LaunchGood</span>
+                      <span>Donate on</span>
+                      <LaunchGoodLogo width={78} compact />
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <path d="M7 17 17 7M7 7h10v10" />
                       </svg>
@@ -581,6 +585,21 @@
 
   .lg-head {
     margin-bottom: var(--space-md);
+  }
+
+  .lg-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    color: var(--color-forest);
+  }
+
+  .discover-logo-inline {
+    display: inline-flex;
+    align-items: center;
+    margin-inline: 3px;
+    vertical-align: middle;
   }
 
   .lg-sub {

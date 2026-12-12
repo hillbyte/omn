@@ -3,6 +3,7 @@
   import { apiFetch, formatMoney } from '$lib/api'
   import { reveal } from '$lib/actions/reveal'
   import Mascot from '$lib/components/Mascot.svelte'
+  import LaunchGoodLogo from '$lib/components/LaunchGoodLogo.svelte'
   import NightStrip, { type NightStripDay } from '$lib/components/NightStrip.svelte'
 
   interface MasjidRow {
@@ -267,7 +268,9 @@
       </h1>
 
       <p class="hero-lead">
-        Cover tonight’s Ramadan iftar gaps and local masjid needs directly, alongside staff-curated LaunchGood campaigns.
+        Cover tonight’s Ramadan iftar gaps and local masjid needs directly, alongside staff-curated
+        <span class="launchgood-inline"><LaunchGoodLogo width={92} compact /></span>
+        campaigns.
       </p>
 
       <div class="hero-actions">
@@ -381,7 +384,9 @@
         <span class="section-eyebrow">Direct &amp; curated giving</span>
         <h2>Fundraising &amp; community needs</h2>
         <p class="muted section-sub">
-          OMN direct masjid needs and staff-curated LaunchGood campaigns in one place. Each card shows where your donation is completed.
+          OMN direct masjid needs and staff-curated
+          <span class="launchgood-inline"><LaunchGoodLogo width={94} /></span>
+          campaigns in one place. Each card shows where your donation is completed.
         </p>
       </div>
       <div class="section-actions">
@@ -408,7 +413,11 @@
           class:active={feedFilter === tab.id}
           onclick={() => loadDiscovery(tab.id)}
         >
-          {tab.label}
+          {#if tab.id === 'launchgood'}
+            <LaunchGoodLogo width={82} compact />
+          {:else}
+            {tab.label}
+          {/if}
         </button>
       {/each}
     </div>
@@ -440,7 +449,9 @@
         <h3>No active campaigns in this view</h3>
         <p class="muted">
           {#if feedFilter === 'launchgood'}
-            OMN staff haven’t featured any LaunchGood campaigns yet. Browse OMN direct masjid needs or check back soon.
+            OMN staff haven’t featured any
+            <span class="launchgood-inline"><LaunchGoodLogo width={90} compact /></span>
+            campaigns yet. Browse OMN direct masjid needs or check back soon.
           {:else}
             No active posts in this category yet. Try viewing all campaigns.
           {/if}
@@ -542,11 +553,11 @@
               {:else}
                 <div class="image-fallback image-fallback-lg" aria-label="LaunchGood campaign">
                   <span class="fallback-mark">LG</span>
-                  <span>Featured on LaunchGood</span>
+                  <span>Featured on <LaunchGoodLogo width={92} compact /></span>
                 </div>
               {/if}
               <div class="card-floating-badges">
-                <span class="badge badge-launchgood">{camp.sourceLabel}</span>
+                  <span class="badge badge-launchgood"><LaunchGoodLogo width={76} compact /></span>
                 {#if camp.zakatVerified}
                   <span class="badge badge-zakat">Zakat verified</span>
                 {:else if camp.categories[0]}
@@ -601,7 +612,8 @@
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <span>Donate on LaunchGood</span>
+                  <span>Donate on</span>
+                  <LaunchGoodLogo width={78} compact />
                   <svg class="cta-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path d="M7 17 17 7M7 7h10v10" />
                   </svg>
@@ -614,7 +626,8 @@
 
       {#if launchGoodCampaigns.length > 0}
         <p class="muted source-footnote">
-          Donations to LaunchGood-labeled campaigns are completed on LaunchGood.com and are tracked separately from OMN direct masjid claims.
+          Donations to campaigns carrying the <span class="launchgood-inline"><LaunchGoodLogo width={84} compact /></span>
+          mark are completed on LaunchGood.com and tracked separately from OMN direct masjid claims.
         </p>
       {/if}
     {/if}
@@ -1189,6 +1202,13 @@
     max-width: 60ch;
   }
 
+  .launchgood-inline {
+    display: inline-flex;
+    align-items: center;
+    margin-inline: 3px;
+    vertical-align: middle;
+  }
+
   .section-actions {
     display: flex;
     gap: var(--space-xs);
@@ -1495,7 +1515,7 @@
   }
 
   /* =========================================================================
-   * DEEP FOREST TRUST SANCTUARY (30% Secondary Showcase)
+   * SOFT MOSS TRUST SHOWCASE
    * ========================================================================= */
   .trust-section {
     border-bottom: none;
@@ -1505,12 +1525,13 @@
 
   .trust-sanctuary {
     position: relative;
-    background: var(--color-forest);
-    color: var(--color-forest-ink);
+    background: linear-gradient(135deg, var(--color-lime-soft) 0%, #e7f0d8 56%, #f4f7ed 100%);
+    color: var(--color-ink);
     border-radius: var(--radius-xl);
     padding: clamp(28px, 4.5vw, 56px);
     overflow: hidden;
-    box-shadow: var(--shadow-lg);
+    border: 1px solid var(--color-lime-line);
+    box-shadow: var(--shadow-md);
   }
 
   .trust-sanctuary::before {
@@ -1518,7 +1539,9 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: radial-gradient(50% 60% at 95% 5%, rgba(212, 232, 169, 0.18) 0%, transparent 70%);
+     background:
+       radial-gradient(40% 80% at 92% 0%, rgba(212, 232, 169, 0.48) 0%, transparent 72%),
+       repeating-linear-gradient(135deg, transparent 0 54px, rgba(8, 51, 41, 0.025) 55px 56px);
   }
 
   .trust-sanctuary-header {
@@ -1549,17 +1572,21 @@
   }
 
   .trust-heading h2 {
-    color: var(--color-forest-ink);
+    color: var(--color-forest);
   }
 
   .trust-lime-word {
-    color: var(--color-lime);
+    color: var(--color-forest);
     font-size: 1.08em;
+    text-decoration: underline;
+    text-decoration-color: var(--color-lime-line);
+    text-decoration-thickness: 0.14em;
+    text-underline-offset: 0.12em;
   }
 
   .trust-sub {
     margin-top: 8px;
-    color: var(--color-forest-muted);
+    color: var(--color-muted);
     font-size: var(--text-sm);
   }
 
@@ -1577,39 +1604,41 @@
     gap: 10px;
     padding: 24px;
     border-radius: var(--radius-lg);
-    background: var(--color-forest-2);
-    border: 1px solid rgba(212, 232, 169, 0.18);
-    transition: transform var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+    background: rgba(255, 255, 255, 0.82);
+    border: 1px solid rgba(185, 206, 140, 0.68);
+    box-shadow: var(--shadow-xs);
+    transition: transform var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
   }
 
   .trust-card:hover {
     transform: translateY(-4px);
-    border-color: rgba(212, 232, 169, 0.55);
+    border-color: var(--color-lime-line);
+    box-shadow: var(--shadow-sm);
   }
 
   .trust-num {
     font-size: 2rem;
     line-height: 1;
-    color: var(--color-lime);
+    color: var(--color-accent);
   }
 
   .trust-card h3 {
-    color: var(--color-forest-ink);
+    color: var(--color-forest);
     font-size: var(--text-title);
   }
 
   .trust-card p {
     font-size: var(--text-sm);
-    color: var(--color-forest-muted);
+    color: var(--color-muted);
     line-height: 1.55;
   }
 
   .trust-card-note {
     margin-top: auto;
     padding-top: 10px;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-top: 1px solid var(--color-rule);
     font-size: var(--text-xs) !important;
-    color: rgba(232, 245, 238, 0.62) !important;
+    color: var(--color-subtle) !important;
   }
 
   /* =========================================================================

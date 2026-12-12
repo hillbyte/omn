@@ -3,6 +3,7 @@
   import { page } from '$app/stores'
   import { goto } from '$app/navigation'
   import Mascot from '$lib/components/Mascot.svelte'
+  import LaunchGoodLogo from '$lib/components/LaunchGoodLogo.svelte'
   import '$lib/styles/app.css'
 
   let { children } = $props()
@@ -153,7 +154,9 @@
             <strong>Open Masjid Network</strong>
           </div>
           <p class="footer-note">
-            Direct community giving to verified masjids. OMN never holds donor funds. Admin-curated LaunchGood campaigns are clearly labeled and link out to LaunchGood for giving.
+            Direct community giving to verified masjids. OMN never holds donor funds. Admin-curated
+            <span class="footer-logo"><LaunchGoodLogo width={96} /></span>
+            campaigns are clearly labeled and link out for giving.
           </p>
           <div class="footer-pill-row">
             <span class="footer-badge">0% platform fee</span>
@@ -189,7 +192,7 @@
     flex-direction: column;
   }
 
-  .workspace-shell { background: #edf3ee; }
+  .workspace-shell { background: var(--color-paper-2); }
   .workspace-shell .main-content { min-height: 100dvh; }
 
   .site-header {
@@ -406,14 +409,16 @@
     flex: 1;
   }
 
-  /* Deep Forest Sanctuary Footer (30% secondary anchor) */
+  /* Soft moss footer keeps the public site light, with forest as the anchor. */
   .site-footer {
     position: relative;
-    background: var(--color-forest);
-    color: var(--color-forest-ink);
+    background:
+      radial-gradient(40% 100% at 88% 0%, rgba(212, 232, 169, 0.48) 0%, transparent 76%),
+      linear-gradient(125deg, var(--color-lime-soft), var(--color-paper-2) 62%, #e5eddd);
+    color: var(--color-ink);
     padding: var(--space-2xl) 0 var(--space-xl);
     margin-top: var(--space-2xl);
-    border-top: 3px solid var(--color-lime);
+    border-top: 1px solid var(--color-lime-line);
   }
 
   .footer-inner {
@@ -435,14 +440,14 @@
     font-family: var(--font-display);
     font-size: var(--text-lg);
     font-weight: 800;
-    color: var(--color-forest-ink);
+    color: var(--color-forest);
     letter-spacing: var(--tracking-display);
   }
 
   .footer-note {
     margin-top: var(--space-sm);
     font-size: var(--text-sm);
-    color: var(--color-forest-muted);
+    color: var(--color-muted);
     max-width: 46ch;
     line-height: 1.6;
   }
@@ -461,9 +466,9 @@
     border-radius: var(--radius-pill);
     font-size: var(--text-xs);
     font-weight: 600;
-    background: rgba(212, 232, 169, 0.17);
-    border: 1px solid rgba(212, 232, 169, 0.34);
-    color: var(--color-lime);
+    background: rgba(255, 255, 255, 0.66);
+    border: 1px solid var(--color-lime-line);
+    color: var(--color-forest);
   }
 
   .footer-col {
@@ -478,18 +483,18 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--color-lime);
+    color: var(--color-forest);
     margin-bottom: var(--space-2xs);
   }
 
   .footer-col a {
-    color: var(--color-forest-muted);
+    color: var(--color-muted);
     text-decoration: none;
     transition: color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
   }
 
   .footer-col a:hover {
-    color: var(--color-lime);
+    color: var(--color-accent);
     text-decoration: none;
   }
 
@@ -500,15 +505,17 @@
     gap: var(--space-md);
     flex-wrap: wrap;
     padding-top: var(--space-lg);
-    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    border-top: 1px solid var(--color-lime-line);
     font-size: var(--text-xs);
-    color: rgba(232, 245, 238, 0.62);
+    color: var(--color-muted);
   }
 
   .footer-bottom-accent {
-    color: var(--color-lime);
+    color: var(--color-forest);
     font-weight: 600;
   }
+
+  .footer-logo { display: inline-flex; vertical-align: middle; margin: 0 3px; }
 
   @media (max-width: 960px) {
     .header-search {
