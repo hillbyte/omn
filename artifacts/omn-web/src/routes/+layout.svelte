@@ -24,9 +24,9 @@
     const term = headerSearch.trim()
     mobileMenuOpen = false
     if (term) {
-      goto(`/discover?q=${encodeURIComponent(term)}`)
+      goto(`/masjids?q=${encodeURIComponent(term)}`)
     } else {
-      goto('/discover')
+      goto('/masjids')
     }
   }
 
@@ -53,7 +53,7 @@
         <span class="brand-name">Open Masjid Network</span>
       </a>
 
-      <form class="header-search" onsubmit={submitHeaderSearch} role="search" aria-label="Search masjids and campaigns">
+      <form class="header-search" onsubmit={submitHeaderSearch} role="search" aria-label="Search masjids and cities">
         <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <circle cx="11" cy="11" r="8" />
           <path d="m21 21-4.3-4.3" />
@@ -61,8 +61,8 @@
         <input
           type="search"
           bind:value={headerSearch}
-          placeholder="Search masjids, cities, or campaigns…"
-          aria-label="Search masjids, cities, or campaigns"
+          placeholder="Search masjids or cities…"
+          aria-label="Search masjids or cities"
         />
       </form>
 
@@ -70,6 +70,9 @@
         <a href="/" class="nav-link" class:active={currentPath === '/'}>Home</a>
         <a href="/discover" class="nav-link" class:active={currentPath.startsWith('/discover')}>
           Discover
+        </a>
+        <a href="/masjids" class="nav-link" class:active={currentPath === '/masjids' || currentPath.startsWith('/masjids/')}>
+          Masjid Directory
         </a>
       </nav>
 
@@ -132,14 +135,15 @@
               class="input"
               type="search"
               bind:value={headerSearch}
-              placeholder="Search masjids, cities, or campaigns…"
-              aria-label="Search masjids, cities, or campaigns"
+              placeholder="Search masjids or cities…"
+              aria-label="Search masjids or cities"
             />
             <button type="submit" class="btn btn-primary btn-sm btn-pill">Search</button>
           </form>
           <div class="mobile-links">
             <a href="/" class="mobile-link" class:active={currentPath === '/'} onclick={closeMenu}>Home</a>
             <a href="/discover" class="mobile-link" class:active={currentPath.startsWith('/discover')} onclick={closeMenu}>Discover map &amp; campaigns</a>
+            <a href="/masjids" class="mobile-link" class:active={currentPath === '/masjids' || currentPath.startsWith('/masjids/')} onclick={closeMenu}>Masjid Directory</a>
             <a href="/legal" class="mobile-link" class:active={currentPath.startsWith('/legal')} onclick={closeMenu}>Trust &amp; privacy</a>
           </div>
           <div class="mobile-workspaces" aria-label="Workspaces">
@@ -183,6 +187,7 @@
           <div class="footer-heading">Explore</div>
           <a href="/">Home</a>
           <a href="/discover">Masjid map &amp; campaigns</a>
+          <a href="/masjids">Masjid Directory</a>
           <a href="/legal">Trust &amp; privacy</a>
         </div>
         <div class="footer-col">
@@ -621,7 +626,7 @@
     }
   }
 
-  @media (max-width: 720px) {
+  @media (max-width: 860px) {
     .nav {
       display: none;
     }

@@ -71,9 +71,9 @@ Demo sign-in shortcuts appear only when `VITE_DEMO_MODE=true`:
 
 | Demo role | Email | Password | Additional step |
 | --- | --- | --- | --- |
-| Admin | `judge-admin@openmasjid.org` | `OmnJudgeAdmin2026!` | MFA code `482910` |
-| Masjid owner | `judge-owner@openmasjid.org` | `OmnJudgeOwner2026!` | None |
-| Volunteer | `judge-volunteer@openmasjid.org` | `OmnJudgeVolunteer2026!` | None |
+| Admin | `judge-admin@openmasjidnetwork.org` | `OmnJudgeAdmin2026!` | MFA code `482910` |
+| Masjid owner | `judge-owner@openmasjidnetwork.org` | `OmnJudgeOwner2026!` | None |
+| Volunteer | `judge-volunteer@openmasjidnetwork.org` | `OmnJudgeVolunteer2026!` | None |
 
 The demo credentials are public by design. The judge admin account has global admin permissions, so it is blocked unless `DEMO_ADMIN_LOGIN_ENABLED=true`; only set that on an isolated judge/demo deployment. Keep it false on a normal production site. The sample UPI details are intentionally invalid and marked not payable; do not use them to receive real funds.
 

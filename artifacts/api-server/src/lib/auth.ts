@@ -7,7 +7,7 @@ import { config } from '../config'
 
 const WEB_COOKIE = 'omn_web_session'
 const ADMIN_COOKIE = 'omn_admin_session'
-export const JUDGE_DEMO_ADMIN_EMAIL = 'judge-admin@openmasjid.org'
+export const JUDGE_DEMO_ADMIN_EMAIL = 'judge-admin@openmasjidnetwork.org'
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex')
