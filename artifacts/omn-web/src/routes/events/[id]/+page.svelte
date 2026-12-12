@@ -6,6 +6,7 @@
   import Mascot from '$lib/components/Mascot.svelte'
   import NightStrip from '$lib/components/NightStrip.svelte'
   import EventContributionSheet from '$lib/components/EventContributionSheet.svelte'
+  import { paymentMethodTypeLabel } from '$lib/payment-methods'
   import type { ClaimDay } from '$lib/components/ClaimSheet.svelte'
 
   interface EventDetail {
@@ -69,6 +70,7 @@
   let qrDataUrl = $state('')
   let liveUrl = $state('')
   let showContributionSheet = $state(false)
+  let selectedPaymentMethodId = $state('')
 
   const id = $derived($page.params.id ?? '')
 
@@ -93,6 +95,11 @@
   }
 
   onMount(loadEvent)
+
+  function openContributionSheet(paymentMethodId = '') {
+    selectedPaymentMethodId = paymentMethodId
+    showContributionSheet = true
+  }
 
   function downloadPosterPng() {
     if (!data || !qrDataUrl) return
@@ -190,9 +197,16 @@
                 <button
                   type="button"
                   class="btn btn-primary btn-pill"
-                  onclick={() => (showContributionSheet = true)}
+                  disabled={data.paymentsPausedForReview || data.paymentMethods.length === 0}
+                  onclick={() => openContributionSheet()}
                 >
-                  Contribute directly
+                  {#if data.paymentsPausedForReview}
+                    Giving paused
+                  {:else if data.paymentMethods.length === 0}
+                    No approved methods
+                  {:else}
+                    Contribute directly
+                  {/if}
                 </button>
               </div>
               <div
@@ -213,9 +227,41 @@
                 <p class="muted pending-metric">{formatMoney(data.funding.pendingMinor, data.funding.currency)} reported, awaiting masjid confirmation</p>
               {/if}
               {#if data.paymentsPausedForReview}
-                <p class="muted pending-metric">Payment details are under OMN staff review. Giving is paused until re-approved.</p>
+                <p class="muted pending-metric">
+                  Payment details are under OMN staff review. Methods are hidden and giving is paused until re-approved.
+                </p>
               {:else if data.paymentMethods.length === 0}
-                <p class="muted pending-metric">Direct giving is unavailable until this masjid has an approved payment method.</p>
+                <p class="muted pending-metric">
+                  Direct giving is unavailable until this verified masjid has an approved payment method.
+                </p>
+              {:else}
+                <div class="accepted-payment-methods" aria-labelledby="accepted-payment-methods-title">
+                  <div class="accepted-payment-heading">
+                    <div>
+                      <h3 id="accepted-payment-methods-title">Accepted payment methods</h3>
+                      <p class="muted">Choose an approved option to view its instructions.</p>
+                    </div>
+                    <span class="badge badge-verified">Approved</span>
+                  </div>
+                  <div class="accepted-payment-list">
+                    {#each data.paymentMethods as method (method.id)}
+                      <button
+                        class="accepted-payment-option"
+                        type="button"
+                        aria-label="View {paymentMethodTypeLabel(method.type)} instructions for {method.label}"
+                        onclick={() => openContributionSheet(method.id)}
+                      >
+                        <span class="accepted-payment-copy">
+                          <span class="payment-type-label">{paymentMethodTypeLabel(method.type)}</span>
+                          <strong class="payment-method-name">{method.label}</strong>
+                        </span>
+                        <span class="accepted-payment-action">
+                          View instructions <span aria-hidden="true">→</span>
+                        </span>
+                      </button>
+                    {/each}
+                  </div>
+                </div>
               {/if}
             </section>
           {/if}
@@ -288,6 +334,7 @@
         currency={data.event.currency}
         paymentMethods={data.paymentMethods}
         paymentsPaused={data.paymentsPausedForReview}
+        initialPaymentMethodId={selectedPaymentMethodId}
         onClose={() => (showContributionSheet = false)}
         onContributionSubmitted={loadEvent}
       />
@@ -303,6 +350,57 @@
   .funding-heading p, .pending-metric { font-size: var(--text-xs); }
   .funding-metrics { display: flex; justify-content: space-between; gap: var(--space-sm); font-size: var(--text-sm); }
   .pending-metric { margin-top: calc(var(--space-sm) * -1); }
+  .accepted-payment-methods {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    padding-top: var(--space-sm);
+    border-top: var(--rule-hair) solid var(--color-rule);
+  }
+  .accepted-payment-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-sm);
+  }
+  .accepted-payment-heading h3 { font-size: var(--text-sm); }
+  .accepted-payment-heading p { margin-top: 3px; font-size: var(--text-xs); }
+  .accepted-payment-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--space-xs);
+  }
+  .accepted-payment-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    min-width: 0;
+    min-height: 64px;
+    padding: var(--space-sm) var(--space-md);
+    border: var(--rule-hair) solid var(--color-rule);
+    border-radius: var(--radius-md);
+    background: var(--color-paper-2);
+    color: var(--color-ink);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+  }
+  .accepted-payment-option:hover,
+  .accepted-payment-option:focus-visible {
+    border-color: var(--color-accent);
+    background: var(--color-surface);
+  }
+  .accepted-payment-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .payment-type-label { color: var(--color-forest); font-size: var(--text-xs); font-weight: 700; }
+  .payment-method-name { overflow-wrap: anywhere; font-size: var(--text-xs); }
+  .accepted-payment-action {
+    flex-shrink: 0;
+    color: var(--color-accent);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    white-space: nowrap;
+  }
   .two-col {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 380px;

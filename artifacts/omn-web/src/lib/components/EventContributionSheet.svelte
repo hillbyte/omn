@@ -1,6 +1,7 @@
 <script lang="ts">
   import QRCode from 'qrcode'
   import { apiFetch, buildUpiUri, formatMoney } from '$lib/api'
+  import { paymentMethodTypeLabel } from '$lib/payment-methods'
 
   interface PaymentMethod {
     id: string
@@ -24,6 +25,7 @@
     currency,
     paymentMethods,
     paymentsPaused,
+    initialPaymentMethodId = '',
     onClose,
     onContributionSubmitted,
   }: {
@@ -33,6 +35,7 @@
     currency: string
     paymentMethods: PaymentMethod[]
     paymentsPaused: boolean
+    initialPaymentMethodId?: string
     onClose: () => void
     onContributionSubmitted: () => void
   } = $props()
@@ -51,8 +54,16 @@
   )
 
   $effect(() => {
-    if (!selectedPaymentMethodId && paymentMethods[0]) {
-      selectedPaymentMethodId = paymentMethods[0].id
+    const currentMethodIsAvailable = paymentMethods.some(
+      (method) => method.id === selectedPaymentMethodId,
+    )
+    if (!currentMethodIsAvailable) {
+      const requestedMethodIsAvailable = paymentMethods.some(
+        (method) => method.id === initialPaymentMethodId,
+      )
+      selectedPaymentMethodId = requestedMethodIsAvailable
+        ? initialPaymentMethodId
+        : paymentMethods[0]?.id ?? ''
     }
   })
 
@@ -167,13 +178,14 @@
             <label class="label" for="giving-method">Approved payment method</label>
             <select id="giving-method" class="input" bind:value={selectedPaymentMethodId}>
               {#each paymentMethods as method (method.id)}
-                <option value={method.id}>{method.label}</option>
+                <option value={method.id}>{paymentMethodTypeLabel(method.type)} · {method.label}</option>
               {/each}
             </select>
           </div>
 
           {#if selectedPaymentMethod}
             <div class="payment-card">
+              <span class="badge badge-verified">{paymentMethodTypeLabel(selectedPaymentMethod.type)}</span>
               <strong>{selectedPaymentMethod.label}</strong>
               {#if selectedPaymentMethod.details.upiId}
                 <p class="num">UPI ID: <strong>{selectedPaymentMethod.details.upiId}</strong></p>
