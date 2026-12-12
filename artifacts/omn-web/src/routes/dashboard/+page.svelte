@@ -19,6 +19,22 @@
     role: string
   }
 
+  interface ManagerInvitation {
+    id: string
+    masjidId: string
+    name: string
+    slug: string
+    city: string
+    invitedAt: string
+  }
+
+  interface TeamInvitation {
+    id: string
+    email: string
+    name: string
+    createdAt: string
+  }
+
   interface InboxClaim {
     id: string
     donorName: string
@@ -34,11 +50,13 @@
 
   let user = $state<UserInfo | null>(null)
   let managed = $state<ManagedMasjid[]>([])
+  let incomingInvitations = $state<ManagerInvitation[]>([])
+  let teamInvitations = $state<TeamInvitation[]>([])
   let selectedMasjid = $state<ManagedMasjid | null>(null)
   let masjidDetail = $state<any>(null)
   let inbox = $state<InboxClaim[]>([])
 
-  let tab = $state<'inbox' | 'fund' | 'documents' | 'prayers' | 'payments' | 'register'>('inbox')
+  let tab = $state<'inbox' | 'fund' | 'documents' | 'prayers' | 'payments' | 'team' | 'register'>('inbox')
   let authMode = $state<'login' | 'register'>('login')
   let email = $state('')
   let password = $state('')
@@ -104,6 +122,9 @@
   let registerIssue = $state('')
   let registering = $state(false)
   let authSubmitting = $state(false)
+  let invitationEmail = $state('')
+  let invitationSubmitting = $state(false)
+  let acceptingInvitationId = $state('')
   let registrationSummary = $state<{ name: string; status: string; submittedAt: string } | null>(null)
 
   const registerSteps = ['Masjid details', 'Location', 'Contact & payment', 'Review']
@@ -189,13 +210,20 @@
   async function loadSession() {
     loading = true
     try {
-      const res = await apiFetch<{ user: UserInfo | null; masjids: ManagedMasjid[] }>(
+      const res = await apiFetch<{
+        user: UserInfo | null
+        masjids: ManagedMasjid[]
+        invitations: ManagerInvitation[]
+      }>(
         '/v1/auth/me?audience=web',
       )
       user = res.data.user
       managed = res.data.masjids
+      incomingInvitations = res.data.invitations
       if (!user) {
         managed = []
+        incomingInvitations = []
+        teamInvitations = []
         selectedMasjid = null
         masjidDetail = null
         inbox = []
@@ -205,6 +233,7 @@
       }
       if (managed.length === 0) {
         selectedMasjid = null
+        teamInvitations = []
         masjidDetail = null
         inbox = []
         docs = []
@@ -224,17 +253,88 @@
   }
 
   async function loadMasjidWorkspace(m: ManagedMasjid) {
-    const [detailRes, claimsRes, docsRes] = await Promise.all([
+    const [detailRes, claimsRes, docsRes, invitationsRes] = await Promise.all([
       apiFetch<any>(`/v1/masjids/${m.slug}`),
       apiFetch<{ claims: InboxClaim[] }>(`/v1/masjids/${m.masjidId}/claims`),
       apiFetch<{ verificationCase: { status: string } | null; documents: typeof docs }>(
         `/v1/masjids/${m.masjidId}/documents`,
       ),
+      m.role === 'owner'
+        ? apiFetch<{ invitations: TeamInvitation[] }>(`/v1/masjids/${m.masjidId}/invitations`)
+        : Promise.resolve({ data: { invitations: [] as TeamInvitation[] } }),
     ])
     masjidDetail = detailRes.data
     inbox = claimsRes.data.claims
     docs = docsRes.data.documents
     vCaseStatus = docsRes.data.verificationCase?.status ?? m.status
+    teamInvitations = invitationsRes.data.invitations
+  }
+
+  async function selectManagedMasjid(masjidId: string) {
+    const nextMasjid = managed.find((m) => m.masjidId === masjidId)
+    if (!nextMasjid || nextMasjid.masjidId === selectedMasjid?.masjidId) return
+
+    closeDocumentPreview()
+    selectedMasjid = nextMasjid
+    if (tab === 'team' && nextMasjid.role !== 'owner') tab = 'inbox'
+    errorMsg = ''
+    statusMsg = ''
+    try {
+      await loadMasjidWorkspace(nextMasjid)
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : 'Could not load this masjid workspace.'
+    }
+  }
+
+  async function acceptManagerInvitation(invitation: ManagerInvitation) {
+    acceptingInvitationId = invitation.id
+    errorMsg = ''
+    statusMsg = ''
+    try {
+      const res = await apiFetch<{ masjidId: string }>(
+        `/v1/masjid-invitations/${invitation.id}/accept`,
+        { method: 'POST' },
+      )
+      statusMsg = `You now manage ${invitation.name}.`
+      tab = 'inbox'
+      await loadSession()
+      const acceptedMasjid = managed.find((masjid) => masjid.masjidId === res.data.masjidId)
+      if (acceptedMasjid) {
+        selectedMasjid = acceptedMasjid
+        await loadMasjidWorkspace(acceptedMasjid)
+      }
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : 'Could not accept this invitation.'
+    } finally {
+      acceptingInvitationId = ''
+    }
+  }
+
+  async function inviteManager(e: SubmitEvent) {
+    e.preventDefault()
+    if (!selectedMasjid || selectedMasjid.role !== 'owner') return
+
+    invitationSubmitting = true
+    errorMsg = ''
+    statusMsg = ''
+    try {
+      const res = await apiFetch<{
+        invitation: { id: string; email: string; status: string }
+        emailSent: boolean
+      }>(`/v1/masjids/${selectedMasjid.masjidId}/invitations`, {
+        method: 'POST',
+        body: JSON.stringify({ email: invitationEmail.trim() }),
+      })
+      invitationEmail = ''
+      statusMsg = res.data.emailSent
+        ? `Invitation sent to ${res.data.invitation.email}. They must sign in to their own account to accept.`
+        : `Invitation saved for ${res.data.invitation.email}. Email delivery is unavailable, so share the dashboard link with them.`
+      await loadMasjidWorkspace(selectedMasjid)
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : 'Could not invite this account.'
+    } finally {
+      invitationSubmitting = false
+    }
   }
 
   function handleDocFilePick(e: Event) {
@@ -332,6 +432,8 @@
     await apiFetch('/v1/auth/logout?audience=web', { method: 'POST' })
     user = null
     managed = []
+    incomingInvitations = []
+    teamInvitations = []
     selectedMasjid = null
     masjidDetail = null
     inbox = []
@@ -713,10 +815,70 @@
       <button type="button" class="btn btn-sm" class:btn-primary={tab === 'payments'} onclick={() => (tab = 'payments')}>
         Payment methods
       </button>
+      {#if selectedMasjid?.role === 'owner'}
+        <button type="button" class="btn btn-sm" class:btn-primary={tab === 'team'} onclick={() => (tab = 'team')}>
+          Managers
+        </button>
+      {/if}
       <button type="button" class="btn btn-sm" class:btn-primary={tab === 'register'} onclick={startMasjidRegistration}>
         + Register masjid
       </button>
     </div>
+
+    {#if managed.length > 0}
+      <section class="panel managed-masjids" aria-labelledby="managed-masjids-title">
+        <div class="managed-masjids-heading">
+          <div>
+            <h2 id="managed-masjids-title">Masjids you manage</h2>
+            <p class="muted">{managed.length} {managed.length === 1 ? 'masjid' : 'masjids'} linked to your account</p>
+          </div>
+        </div>
+        <ul>
+          {#each managed as masjid (masjid.masjidId)}
+            <li class:active={selectedMasjid?.masjidId === masjid.masjidId}>
+              <div>
+                <strong>{masjid.name}</strong>
+                <span class="muted">{masjid.city} · {masjid.role}</span>
+              </div>
+              <button
+                type="button"
+                class="btn btn-sm"
+                class:btn-primary={selectedMasjid?.masjidId === masjid.masjidId}
+                aria-current={selectedMasjid?.masjidId === masjid.masjidId ? 'page' : undefined}
+                onclick={() => selectManagedMasjid(masjid.masjidId)}
+              >
+                {selectedMasjid?.masjidId === masjid.masjidId ? 'Selected' : 'Open workspace'}
+              </button>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+
+    {#if incomingInvitations.length > 0}
+      <section class="panel invitation-inbox" aria-labelledby="manager-invitations-title">
+        <h2 id="manager-invitations-title">Masjid manager invitations</h2>
+        <p class="muted">Accept with your personal account. Access applies only to the masjid shown.</p>
+        <ul>
+          {#each incomingInvitations as invitation (invitation.id)}
+            <li>
+              <div>
+                <strong>{invitation.name}</strong>
+                <span class="muted">{invitation.city} · Invited {new Date(invitation.invitedAt).toLocaleDateString()}</span>
+              </div>
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                disabled={acceptingInvitationId === invitation.id}
+                onclick={() => acceptManagerInvitation(invitation)}
+              >
+                {acceptingInvitationId === invitation.id ? 'Accepting…' : 'Accept invitation'}
+              </button>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
 
     {#if selectedMasjid && tab !== 'register'}
       <div style="display: flex; align-items: center; justify-content: space-between; margin: 16px 0; flex-wrap: wrap; gap: 12px;">
@@ -783,6 +945,49 @@
             {/each}
           </tbody>
         </table>
+      {/if}
+    {:else if tab === 'team'}
+      {#if selectedMasjid?.role === 'owner'}
+        <div class="two-col team-panel">
+          <form class="panel team-invite-form" onsubmit={inviteManager}>
+            <h2>Invite a manager</h2>
+            <p class="muted">Invite someone with an existing OMN account. They accept while signed in; no password is shared or created.</p>
+            <div class="field">
+              <label class="label" for="manager-invite-email">Account email</label>
+              <input
+                id="manager-invite-email"
+                class="input"
+                type="email"
+                bind:value={invitationEmail}
+                autocomplete="email"
+                required
+                maxlength="255"
+                placeholder="manager@example.com"
+              />
+            </div>
+            <button type="submit" class="btn btn-primary" disabled={invitationSubmitting || !invitationEmail.trim()}>
+              {invitationSubmitting ? 'Sending invitation…' : 'Invite manager'}
+            </button>
+          </form>
+          <section class="panel team-invitations" aria-labelledby="pending-team-invitations-title">
+            <h2 id="pending-team-invitations-title">Pending invitations</h2>
+            {#if teamInvitations.length === 0}
+              <p class="muted">No pending manager invitations for {selectedMasjid.name}.</p>
+            {:else}
+              <ul>
+                {#each teamInvitations as invitation (invitation.id)}
+                  <li>
+                    <div>
+                      <strong>{invitation.name}</strong>
+                      <span class="muted">{invitation.email} · Invited {new Date(invitation.createdAt).toLocaleDateString()}</span>
+                    </div>
+                    <span class="badge">Pending</span>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          </section>
+        </div>
       {/if}
     {:else if tab === 'fund'}
       <div class="two-col">
@@ -1252,6 +1457,17 @@
     border-bottom: 1px solid var(--line-strong);
   }
 
+  .managed-masjids, .invitation-inbox { margin-top: 18px; }
+  .managed-masjids-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .managed-masjids h2, .invitation-inbox h2, .team-panel h2 { font-size: 19px; }
+  .managed-masjids-heading p, .invitation-inbox > p, .team-invite-form > p { margin-top: 4px; font-size: 13px; }
+  .managed-masjids ul, .invitation-inbox ul, .team-invitations ul { list-style: none; margin: 12px 0 0; padding: 0; }
+  .managed-masjids li, .invitation-inbox li, .team-invitations li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .managed-masjids li > div, .invitation-inbox li > div, .team-invitations li > div { display: flex; flex-direction: column; gap: 3px; }
+  .managed-masjids li > div span, .invitation-inbox li > div span, .team-invitations li > div span { font-size: 12px; }
+  .managed-masjids li.active { border-left: 3px solid var(--pine); padding-left: 10px; }
+  .team-invite-form, .team-invitations { display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
+
   .two-col {
     display: grid;
     grid-template-columns: 1.2fr 1fr;
@@ -1291,5 +1507,6 @@
     .wizard-hint { text-align: center; }
     .review-list > div { grid-template-columns: 1fr; gap: 4px; }
     .recommended-docs { grid-template-columns: 1fr; }
+    .managed-masjids li, .invitation-inbox li, .team-invitations li { align-items: flex-start; flex-direction: column; }
   }
 </style>

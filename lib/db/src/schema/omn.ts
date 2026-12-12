@@ -109,6 +109,29 @@ export const masjidMembers = pgTable(
   (table) => [uniqueIndex('masjid_members_user_masjid_idx').on(table.userId, table.masjidId)],
 )
 
+export const masjidInvitations = pgTable(
+  'masjid_invitations',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    masjidId: uuid('masjid_id')
+      .notNull()
+      .references(() => masjids.id, { onDelete: 'cascade' }),
+    invitedBy: uuid('invited_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: varchar('status', { length: 24 }).notNull().default('pending'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('masjid_invitations_user_masjid_idx').on(table.userId, table.masjidId),
+    index('masjid_invitations_user_status_idx').on(table.userId, table.status),
+  ],
+)
+
 export const verificationCases = pgTable(
   'verification_cases',
   {

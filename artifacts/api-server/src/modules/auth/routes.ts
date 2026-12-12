@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { eq } from 'drizzle-orm'
-import { db, users, sessions, masjidMembers, masjids } from '@workspace/db'
+import { and, eq } from 'drizzle-orm'
+import { db, users, sessions, masjidMembers, masjidInvitations, masjids } from '@workspace/db'
 import { ok, fail } from '../../lib/response'
 import {
   hashPassword,
@@ -140,7 +140,7 @@ export function registerAuthRoutes(app: Hono) {
     const audience = c.req.query('audience') === 'admin' ? 'admin' : 'web'
     const session = await getSession(c, audience)
     if (!session) {
-      return ok(c, { user: null, masjids: [] })
+      return ok(c, { user: null, masjids: [], invitations: [] })
     }
 
     const memberships = await db
@@ -156,6 +156,24 @@ export function registerAuthRoutes(app: Hono) {
       .innerJoin(masjids, eq(masjidMembers.masjidId, masjids.id))
       .where(eq(masjidMembers.userId, session.userId))
 
+    const invitations = await db
+      .select({
+        id: masjidInvitations.id,
+        masjidId: masjids.id,
+        name: masjids.name,
+        slug: masjids.slug,
+        city: masjids.city,
+        invitedAt: masjidInvitations.createdAt,
+      })
+      .from(masjidInvitations)
+      .innerJoin(masjids, eq(masjidInvitations.masjidId, masjids.id))
+      .where(
+        and(
+          eq(masjidInvitations.userId, session.userId),
+          eq(masjidInvitations.status, 'pending'),
+        ),
+      )
+
     return ok(c, {
       user: {
         id: session.userId,
@@ -166,6 +184,7 @@ export function registerAuthRoutes(app: Hono) {
         mfaVerified: session.mfaVerified,
       },
       masjids: memberships,
+      invitations,
     })
   })
 }

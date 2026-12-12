@@ -23,6 +23,13 @@ export const openApiSpec = {
     '/v1/auth/me': {
       get: { summary: 'Current session user', tags: ['auth'], responses: { '200': { description: 'Session info' } } },
     },
+    '/v1/masjids/{id}/invitations': {
+      get: { summary: 'List pending manager invitations for an owned masjid', tags: ['masjids'], responses: { '200': { description: 'Pending invitations' } } },
+      post: { summary: 'Invite a registered account to manage a masjid', tags: ['masjids'], responses: { '201': { description: 'Invitation created' } } },
+    },
+    '/v1/masjid-invitations/{id}/accept': {
+      post: { summary: 'Accept a manager invitation using the invited account', tags: ['masjids'], responses: { '200': { description: 'Masjid membership accepted' } } },
+    },
     '/v1/masjids': {
       get: {
         summary: 'Discover masjids ranked by tonight shortage',

@@ -2,11 +2,13 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { randomUUID } from 'node:crypto'
-import { and, desc, eq, ne } from 'drizzle-orm'
+import { and, desc, eq, ne, sql } from 'drizzle-orm'
 import {
   db,
+  users,
   masjids,
   masjidMembers,
+  masjidInvitations,
   paymentMethods,
   events,
   verificationCases,
@@ -66,6 +68,10 @@ const paymentMethodSchema = z.object({
     paymentUrl: z.string().url().optional(),
     gatewayAccountId: z.string().optional(),
   }),
+})
+
+const masjidInvitationSchema = z.object({
+  email: z.string().email().max(255),
 })
 
 function toSlug(name: string, city: string): string {
@@ -364,6 +370,177 @@ export function registerMasjidRoutes(app: Hono) {
     })
 
     return ok(c, { masjid: created, verificationCase: vCase }, 201)
+  })
+
+  // Invite a registered account to manage this masjid. Only the masjid owner can invite.
+  app.post('/v1/masjids/:id/invitations', async (c) => {
+    const session = await getSession(c, 'web')
+    if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in required.', 401)
+
+    const masjidId = c.req.param('id')
+    const [ownerMembership] = await db
+      .select()
+      .from(masjidMembers)
+      .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, masjidId)))
+      .limit(1)
+    if (!ownerMembership || ownerMembership.role !== 'owner') {
+      return fail(c, 'FORBIDDEN', 'Only the masjid owner can invite managers.', 403)
+    }
+
+    const body = await c.req.json().catch(() => null)
+    const parsed = masjidInvitationSchema.safeParse(body)
+    if (!parsed.success) {
+      return fail(c, 'VALIDATION_ERROR', 'Enter the email address of a registered account.', 400)
+    }
+
+    const email = parsed.data.email.toLowerCase().trim()
+    const [invitee] = await db
+      .select({ id: users.id, email: users.email })
+      .from(users)
+      .where(sql`lower(${users.email}) = ${email}`)
+      .limit(1)
+    if (!invitee) {
+      return fail(c, 'ACCOUNT_NOT_FOUND', 'No registered account uses that email address.', 404)
+    }
+    if (invitee.id === session.userId) {
+      return fail(c, 'ALREADY_A_MEMBER', 'You already manage this masjid.', 409)
+    }
+
+    const [existingMembership] = await db
+      .select({ id: masjidMembers.id })
+      .from(masjidMembers)
+      .where(and(eq(masjidMembers.userId, invitee.id), eq(masjidMembers.masjidId, masjidId)))
+      .limit(1)
+    if (existingMembership) {
+      return fail(c, 'ALREADY_A_MEMBER', 'This account already manages the masjid.', 409)
+    }
+
+    const [invitation] = await db
+      .insert(masjidInvitations)
+      .values({ userId: invitee.id, masjidId, invitedBy: session.userId })
+      .onConflictDoNothing()
+      .returning()
+    if (!invitation) {
+      return fail(c, 'INVITATION_EXISTS', 'This account already has a pending invitation.', 409)
+    }
+
+    const [masjid] = await db
+      .select({ name: masjids.name })
+      .from(masjids)
+      .where(eq(masjids.id, masjidId))
+      .limit(1)
+
+    let emailSent = false
+    try {
+      await sendTransactionalEmail({
+        to: invitee.email,
+        subject: `You have been invited to manage ${masjid?.name ?? 'a masjid'}`,
+        text: `${session.name} invited you to manage ${masjid?.name ?? 'a masjid'} on Open Masjid Network. Sign in with your own account and accept the invitation from your dashboard.`,
+      })
+      emailSent = true
+    } catch (error) {
+      logger.warn(
+        { errorName: errorName(error), masjidId, invitationId: invitation.id },
+        'Masjid manager invitation email was not sent',
+      )
+    }
+
+    return ok(
+      c,
+      { invitation: { id: invitation.id, email: invitee.email, status: invitation.status }, emailSent },
+      201,
+    )
+  })
+
+  // Owners can review pending invitations for only their own masjid.
+  app.get('/v1/masjids/:id/invitations', async (c) => {
+    const session = await getSession(c, 'web')
+    if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in required.', 401)
+
+    const masjidId = c.req.param('id')
+    const [membership] = await db
+      .select({ role: masjidMembers.role })
+      .from(masjidMembers)
+      .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, masjidId)))
+      .limit(1)
+    if (!membership || membership.role !== 'owner') {
+      return fail(c, 'FORBIDDEN', 'Only the masjid owner can view invitations.', 403)
+    }
+
+    const invitations = await db
+      .select({
+        id: masjidInvitations.id,
+        email: users.email,
+        name: users.name,
+        createdAt: masjidInvitations.createdAt,
+      })
+      .from(masjidInvitations)
+      .innerJoin(users, eq(masjidInvitations.userId, users.id))
+      .where(
+        and(
+          eq(masjidInvitations.masjidId, masjidId),
+          eq(masjidInvitations.status, 'pending'),
+        ),
+      )
+      .orderBy(desc(masjidInvitations.createdAt))
+
+    return ok(c, { invitations })
+  })
+
+  // Acceptance is bound to both the invitation's target account and masjid.
+  app.post('/v1/masjid-invitations/:id/accept', async (c) => {
+    const session = await getSession(c, 'web')
+    if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in to accept this invitation.', 401)
+
+    const invitationId = z.string().uuid().safeParse(c.req.param('id'))
+    if (!invitationId.success) {
+      return fail(c, 'VALIDATION_ERROR', 'Invitation not found.', 400)
+    }
+
+    const accepted = await db.transaction(async (tx) => {
+      const [invitation] = await tx
+        .update(masjidInvitations)
+        .set({ status: 'accepted', acceptedAt: new Date() })
+        .where(
+          and(
+            eq(masjidInvitations.id, invitationId.data),
+            eq(masjidInvitations.userId, session.userId),
+            eq(masjidInvitations.status, 'pending'),
+          ),
+        )
+        .returning({ id: masjidInvitations.id, masjidId: masjidInvitations.masjidId })
+      if (!invitation) return null
+
+      await tx
+        .insert(masjidMembers)
+        .values({ userId: session.userId, masjidId: invitation.masjidId, role: 'manager' })
+        .onConflictDoNothing()
+
+      return invitation
+    })
+
+    if (!accepted) {
+      const [existing] = await db
+        .select({
+          masjidId: masjidInvitations.masjidId,
+          status: masjidInvitations.status,
+        })
+        .from(masjidInvitations)
+        .where(
+          and(
+            eq(masjidInvitations.id, invitationId.data),
+            eq(masjidInvitations.userId, session.userId),
+          ),
+        )
+        .limit(1)
+      if (!existing) return fail(c, 'NOT_FOUND', 'Invitation not found for this account.', 404)
+      if (existing.status === 'accepted') {
+        return ok(c, { masjidId: existing.masjidId, status: 'accepted' })
+      }
+      return fail(c, 'INVITATION_UNAVAILABLE', 'This invitation is no longer available.', 409)
+    }
+
+    return ok(c, { masjidId: accepted.masjidId, status: 'accepted' })
   })
 
   // Update prayer times
