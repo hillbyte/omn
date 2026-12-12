@@ -82,10 +82,10 @@
             </svg>
           </summary>
           <div class="workspace-menu-panel">
-            <span class="workspace-menu-label">TEAM ACCESS</span>
+            <span class="workspace-menu-label">MASJID ACCESS</span>
             <a href="/dashboard" class="workspace-menu-link" class:active={currentPath.startsWith('/dashboard')}>
-              <span>Masjid manager</span>
-              <small>Manage your masjid</small>
+              <span>Volunteer workspace</span>
+              <small>Accept invitations to help masjids</small>
             </a>
             <a href="/admin" class="workspace-menu-link" class:active={currentPath.startsWith('/admin')}>
               <span>Staff admin</span>
@@ -97,7 +97,7 @@
           href="/dashboard"
           class="btn btn-primary btn-sm btn-pill header-register-btn"
         >
-          <span>Register masjid</span>
+          <span>Register a masjid</span>
           <span class="header-cta-dot" aria-hidden="true">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <path d="M5 12h14M13 5l7 7-7 7" />
@@ -144,11 +144,11 @@
           </div>
           <div class="mobile-workspaces" aria-label="Workspaces">
             <span class="mobile-workspaces-label">Workspaces</span>
-            <a href="/dashboard" class="mobile-link" class:active={currentPath.startsWith('/dashboard')} onclick={closeMenu}>Masjid manager</a>
+            <a href="/dashboard" class="mobile-link" class:active={currentPath.startsWith('/dashboard')} onclick={closeMenu}>Volunteer workspace</a>
             <a href="/admin" class="mobile-link" class:active={currentPath.startsWith('/admin')} onclick={closeMenu}>Staff admin</a>
           </div>
           <a href="/dashboard" class="btn btn-lime btn-pill mobile-register-cta" onclick={closeMenu}>
-            Register masjid
+            Register a masjid
           </a>
         </div>
       </div>
@@ -187,7 +187,7 @@
         </div>
         <div class="footer-col">
           <div class="footer-heading">Manage</div>
-          <a href="/dashboard">Masjid manager workspace</a>
+          <a href="/dashboard">Volunteer workspace</a>
           <a href="/admin">Staff admin console</a>
           <a href="/api/docs" target="_blank" rel="noreferrer">API reference</a>
         </div>

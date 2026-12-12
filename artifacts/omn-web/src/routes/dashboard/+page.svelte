@@ -81,8 +81,9 @@
   let eventContributions = $state<EventContributionRow[]>([])
   let reviewingContributionId = $state('')
 
-  let tab = $state<'inbox' | 'fund' | 'profile' | 'documents' | 'prayers' | 'payments' | 'team' | 'register'>('inbox')
+  let tab = $state<'welcome' | 'inbox' | 'fund' | 'profile' | 'documents' | 'prayers' | 'payments' | 'team' | 'register'>('inbox')
   let authMode = $state<'login' | 'register'>('login')
+  let accessPath = $state<'owner' | 'volunteer'>('owner')
   let email = $state('')
   let password = $state('')
   let fullName = $state('')
@@ -180,6 +181,7 @@
       { key: 'rejected', label: 'Rejected', matches: (row) => row.status === 'rejected' },
     ]),
   )
+  const hasOwnedMasjid = $derived(managed.some((masjid) => masjid.role === 'owner'))
   const claimGroups = $derived(
     groupRecords(inbox, [
       {
@@ -219,6 +221,12 @@
 
   function canManageMasjid(role: string | undefined): boolean {
     return role === 'owner' || role === 'manager'
+  }
+
+  function membershipRoleLabel(role: string): string {
+    if (role === 'owner') return 'Owner'
+    if (role === 'manager') return 'Volunteer'
+    return role
   }
 
   function syncProfileDraft() {
@@ -328,6 +336,12 @@
   }
 
   function startMasjidRegistration() {
+    if (hasOwnedMasjid) {
+      errorMsg =
+        'Your account already owns a masjid. You can still volunteer with other masjids when their owners invite you.'
+      statusMsg = ''
+      return
+    }
     statusMsg = ''
     errorMsg = ''
     registerIssue = ''
@@ -372,8 +386,11 @@
         eventContributions = []
         docs = []
         vCaseStatus = 'submitted'
-        tab = 'register'
+        tab = 'welcome'
         return
+      }
+      if (managed.some((masjid) => masjid.role === 'owner') && tab === 'register') {
+        tab = 'inbox'
       }
       selectedMasjid =
         managed.find((m) => m.masjidId === selectedMasjid?.masjidId) ?? managed[0] ?? null
@@ -442,7 +459,7 @@
         `/v1/masjid-invitations/${invitation.id}/accept`,
         { method: 'POST' },
       )
-      statusMsg = `You now manage ${invitation.name}.`
+      statusMsg = `You are now a volunteer with ${invitation.name}.`
       tab = 'inbox'
       await loadSession()
       const acceptedMasjid = managed.find((masjid) => masjid.masjidId === res.data.masjidId)
@@ -474,8 +491,8 @@
       })
       invitationEmail = ''
       statusMsg = res.data.emailSent
-        ? `Invitation sent to ${res.data.invitation.email}. They must sign in to their own account to accept.`
-        : `Invitation saved for ${res.data.invitation.email}. Email delivery is unavailable, so share the dashboard link with them.`
+        ? `Volunteer invitation sent to ${res.data.invitation.email}. They must sign in to their own account to accept.`
+        : `Volunteer invitation saved for ${res.data.invitation.email}. Email delivery is unavailable, so share the dashboard link with them.`
       await loadMasjidWorkspace(selectedMasjid)
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : 'Could not invite this account.'
@@ -983,7 +1000,7 @@
       await loadSession()
       const refreshedMasjid = managed.find((m) => m.masjidId === res.data.masjid.id)
       if (!refreshedMasjid) {
-        throw new Error('The masjid was created, but your manager access did not refresh. Reload the dashboard and check your masjid list.')
+        throw new Error('The masjid was created, but your owner access did not refresh. Reload the dashboard and check your masjid list.')
       }
       selectedMasjid = refreshedMasjid
       await loadMasjidWorkspace(refreshedMasjid)
@@ -1000,7 +1017,9 @@
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Could not register masjid.'
       errorMsg = message
-      if (err instanceof ApiRequestError && err.code === 'DUPLICATE_MASJID') {
+      if (err instanceof ApiRequestError && err.code === 'MASJID_OWNER_LIMIT') {
+        tab = 'welcome'
+      } else if (err instanceof ApiRequestError && err.code === 'DUPLICATE_MASJID') {
         registerStep = 1
         registerIssue = 'This location may already be registered. Check the map pin and address, then try again.'
       } else if (err instanceof ApiRequestError && err.code === 'VALIDATION_ERROR') {
@@ -1028,10 +1047,10 @@
 <div class="container manager-workspace">
   <div class="manager-head">
     <div>
-      <a href="/" class="workspace-identity" aria-label="Open the public Open Masjid Network site"><OmnLogo size={34} /><span><small>OPEN MASJID NETWORK</small><strong>MANAGER WORKSPACE</strong></span></a>
-      <h1>Masjid manager</h1>
+      <a href="/" class="workspace-identity" aria-label="Open the public Open Masjid Network site"><OmnLogo size={34} /><span><small>OPEN MASJID NETWORK</small><strong>MASJID WORKSPACE</strong></span></a>
+      <h1>Masjid workspace</h1>
       <p class="muted" style="margin-top: 4px;">
-        Confirm donations, edit daily iftar targets, update prayer times, and submit verification.
+        Owners register one masjid. Volunteers can help manage multiple masjids by invitation.
       </p>
     </div>
     {#if user}
@@ -1046,10 +1065,38 @@
     <p class="muted" style="margin-top: 24px;">Loading workspace...</p>
   {:else if !user}
     <div class="panel" style="max-width: 480px; margin-top: 24px;">
+      <div class="journey-switcher" role="group" aria-label="Choose how you want to help">
+        <button
+          type="button"
+          class="journey-option"
+          class:journey-option-active={accessPath === 'owner'}
+          aria-pressed={accessPath === 'owner'}
+          onclick={() => (accessPath = 'owner')}
+        >
+          <strong>Register a masjid</strong>
+          <span>For the person responsible for one masjid.</span>
+        </button>
+        <button
+          type="button"
+          class="journey-option"
+          class:journey-option-active={accessPath === 'volunteer'}
+          aria-pressed={accessPath === 'volunteer'}
+          onclick={() => (accessPath = 'volunteer')}
+        >
+          <strong>Volunteer with a masjid</strong>
+          <span>Join with an invitation from a masjid owner.</span>
+        </button>
+      </div>
       <p class="auth-intro">
-        {authMode === 'register'
-          ? 'Create your own manager account first. Every person signs in with their own email and password; masjids do not share a login.'
-          : 'Sign in with your personal manager account to open the masjids you manage.'}
+        {#if accessPath === 'owner'}
+          {authMode === 'register'
+            ? 'Create a personal OMN account to register one masjid. You can still volunteer with other masjids if their owners invite you.'
+            : 'Sign in to register a masjid if your account does not already own one, or open your current masjid workspace.'}
+        {:else}
+          {authMode === 'register'
+            ? 'Create a personal OMN account, then ask each masjid owner to invite this email. One account can volunteer with multiple masjids.'
+            : 'Sign in with your personal OMN account to accept invitations and help manage one or more masjids.'}
+        {/if}
       </p>
       <div class="auth-mode-switcher">
         <button
@@ -1069,7 +1116,7 @@
           Create account
         </button>
         <button type="button" class="btn btn-sm auth-demo-button" onclick={fillDemoManager}>
-          Fill demo manager
+          Fill demo account
         </button>
       </div>
 
@@ -1111,7 +1158,7 @@
     <div class="manager-layout" data-testid="manager-workspace-layout">
     <aside class="manager-rail" aria-label="Masjid operations navigation">
       <div class="rail-section-label">WORKSPACE</div>
-      <nav class="tab-bar manager-nav" aria-label="Manager workspace sections">
+      <nav class="tab-bar manager-nav" aria-label="Masjid workspace sections">
       <button type="button" class="btn btn-sm" data-testid="manager-nav-inbox" aria-current={tab === 'inbox' ? 'page' : undefined} class:btn-primary={tab === 'inbox'} onclick={() => (tab = 'inbox')}>
         Confirmations inbox ({inbox.filter((c) => c.status === 'paid' || c.status === 'pledged').length + eventContributions.filter((c) => c.status === 'pending').length})
       </button>
@@ -1134,12 +1181,14 @@
       {/if}
       {#if selectedMasjid?.role === 'owner'}
         <button type="button" class="btn btn-sm" data-testid="manager-nav-team" aria-current={tab === 'team' ? 'page' : undefined} class:btn-primary={tab === 'team'} onclick={() => (tab = 'team')}>
-          Managers
+          Volunteers
         </button>
       {/if}
-      <button type="button" class="btn btn-sm" data-testid="manager-nav-register" aria-current={tab === 'register' ? 'page' : undefined} class:btn-primary={tab === 'register'} onclick={startMasjidRegistration}>
-        + Register masjid
-      </button>
+      {#if !hasOwnedMasjid}
+        <button type="button" class="btn btn-sm" data-testid="manager-nav-register" aria-current={tab === 'register' ? 'page' : undefined} class:btn-primary={tab === 'register'} onclick={startMasjidRegistration}>
+          + Register a masjid
+        </button>
+      {/if}
       </nav>
 
       {#if selectedMasjid}
@@ -1149,7 +1198,7 @@
           <span>{selectedMasjid.city}</span>
           <div class="context-badges">
             <span class="badge" class:badge-verified={selectedMasjid.status === 'verified'}>{selectedMasjid.status}</span>
-            <span class="badge">{selectedMasjid.role}</span>
+            <span class="badge">{membershipRoleLabel(selectedMasjid.role)}</span>
           </div>
           {#if masjidDetail?.paymentsPausedForReview}
             <p class="context-alert">Payments paused for review</p>
@@ -1169,7 +1218,7 @@
             <li class:active={selectedMasjid?.masjidId === masjid.masjidId}>
               <div>
                 <strong>{masjid.name}</strong>
-                <span class="muted">{masjid.city} · {masjid.role}</span>
+                <span class="muted">{masjid.city} · {membershipRoleLabel(masjid.role)}</span>
               </div>
               <button
                 type="button"
@@ -1186,12 +1235,12 @@
       </section>
     {/if}
     </aside>
-    <section class="manager-main" aria-label="Manager workspace">
+    <section class="manager-main" aria-label="Masjid owner and volunteer workspace">
 
     {#if incomingInvitations.length > 0}
       <section class="panel invitation-inbox" aria-labelledby="manager-invitations-title">
-        <h2 id="manager-invitations-title">Masjid manager invitations</h2>
-        <p class="muted">Accept with your personal account. Access applies only to the masjid shown.</p>
+        <h2 id="manager-invitations-title">Volunteer invitations</h2>
+        <p class="muted">Accept with your personal account. Each invitation applies only to the masjid shown, and you can join multiple masjids.</p>
         <ul>
           {#each incomingInvitations as invitation (invitation.id)}
             <li>
@@ -1213,6 +1262,36 @@
       </section>
     {/if}
 
+    {#if tab === 'welcome'}
+      <section class="panel participation-panel" aria-labelledby="participation-title">
+        <p class="eyebrow">Choose how to help</p>
+        <h2 id="participation-title">Register one masjid or volunteer with several</h2>
+        <p class="muted">Every person uses their own OMN account. Owners register one masjid; volunteers join when each masjid owner sends an invitation.</p>
+        <div class="participation-options">
+          <article class="participation-option">
+            <span class="badge">Owner</span>
+            <h3>Register a masjid</h3>
+            <p class="muted">Use this path if you are responsible for a masjid. An account can register one masjid.</p>
+            {#if !hasOwnedMasjid}
+              <button type="button" class="btn btn-primary" onclick={startMasjidRegistration}>
+                Start masjid registration
+              </button>
+            {:else}
+              <p class="muted">This account already owns a masjid. You can still volunteer with other masjids.</p>
+            {/if}
+          </article>
+          <article class="participation-option">
+            <span class="badge">Volunteer</span>
+            <h3>Help manage a masjid</h3>
+            <p class="muted">Ask each masjid owner to invite the email on this account. Accept invitations here; one account can join multiple masjids.</p>
+            {#if incomingInvitations.length === 0}
+              <span class="invitation-waiting">No invitations yet</span>
+            {/if}
+          </article>
+        </div>
+      </section>
+    {/if}
+
     {#if selectedMasjid && tab !== 'register'}
       <div class="selected-masjid-bar" data-testid="manager-masjid-context">
         <div>
@@ -1220,7 +1299,7 @@
           <span class="badge" class:badge-verified={selectedMasjid.status === 'verified'} style="margin-left: 8px;">
             {selectedMasjid.status}
           </span>
-          <span class="badge">{selectedMasjid.role}</span>
+            <span class="badge">{membershipRoleLabel(selectedMasjid.role)}</span>
         </div>
         <a href="/masjid/{selectedMasjid.slug}" class="btn btn-sm">View public profile</a>
       </div>
@@ -1492,8 +1571,8 @@
       {#if selectedMasjid?.role === 'owner'}
         <div class="two-col team-panel">
           <form class="panel team-invite-form" onsubmit={inviteManager}>
-            <h2>Invite a manager</h2>
-            <p class="muted">Invite someone with an existing OMN account. They accept while signed in; no password is shared or created.</p>
+            <h2>Invite a volunteer</h2>
+            <p class="muted">Invite someone with an existing OMN account. They accept while signed in; no password is shared or created. Volunteers can help more than one masjid.</p>
             <div class="field">
               <label class="label" for="manager-invite-email">Account email</label>
               <input
@@ -1504,17 +1583,17 @@
                 autocomplete="email"
                 required
                 maxlength="255"
-                placeholder="manager@example.com"
+                placeholder="volunteer@example.com"
               />
             </div>
             <button type="submit" class="btn btn-primary" disabled={invitationSubmitting || !invitationEmail.trim()}>
-              {invitationSubmitting ? 'Sending invitation…' : 'Invite manager'}
+              {invitationSubmitting ? 'Sending invitation…' : 'Invite volunteer'}
             </button>
           </form>
           <section class="panel team-invitations" aria-labelledby="pending-team-invitations-title">
             <h2 id="pending-team-invitations-title">Pending invitations</h2>
             {#if teamInvitations.length === 0}
-              <p class="muted">No pending manager invitations for {selectedMasjid.name}.</p>
+              <p class="muted">No pending volunteer invitations for {selectedMasjid.name}.</p>
             {:else}
               <ul>
                 {#each teamInvitations as invitation (invitation.id)}
@@ -1699,7 +1778,7 @@
             {/if}
           </div>
           <p class="muted" style="font-size: 14px; margin-bottom: 14px;">
-            Private and visible to this masjid's owners and managers and OMN staff reviewers. Upload updated certificates or utility bills anytime.
+            Private and visible to this masjid's owners and volunteers and OMN staff reviewers. Upload updated certificates or utility bills anytime.
           </p>
           {#if docs.length === 0}
             <div class="panel"><p class="muted">No documents uploaded yet.</p></div>
@@ -1940,7 +2019,7 @@
             <h2 id="register-title">Register a masjid</h2>
             <p class="muted register-lede">Tell us where the masjid is and how a reviewer can reach you. You can add supporting files once the case is created.</p>
           </div>
-          <div class="owner-note"><strong>Personal account</strong><span>This registration belongs to {user.email}. Never share a masjid password; each manager uses their own account.</span></div>
+          <div class="owner-note"><strong>Personal account</strong><span>This registration belongs to {user.email}. Never share a masjid password; each owner and volunteer uses their own account.</span></div>
         </header>
 
         <nav class="stepper" aria-label="Registration steps">
@@ -1958,7 +2037,7 @@
         {#if registrationSummary}
           <div class="case-summary">
             <div class="case-summary-top"><div><p class="eyebrow">Registration submitted · {registrationSummary.submittedAt}</p><h3>{registrationSummary.name}</h3></div><span class="badge">{registrationSummary.status}</span></div>
-            <p>Submitted: masjid name, address and map pin, manager contact details{newUpi ? ', and a UPI ID' : ''}.</p>
+            <p>Submitted: masjid name, address and map pin, masjid contact details{newUpi ? ', and a UPI ID' : ''}.</p>
             <div class="recommended-docs">
               <strong>Useful documents to add for review</strong>
               <span>Trust or registration certificate</span><span>Recent utility bill for the address</span><span>Committee identification or bank proof, where applicable</span>
@@ -1986,7 +2065,7 @@
             </div>
           {:else if registerStep === 2}
             <div class="registration-stage">
-              <div class="stage-title"><span class="eyebrow">03 / Reachability</span><h3>How can a reviewer contact you?</h3><p class="muted">Add any masjid contact details you have. Your manager account remains separate from the masjid’s contact information.</p></div>
+              <div class="stage-title"><span class="eyebrow">03 / Reachability</span><h3>How can a reviewer contact you?</h3><p class="muted">Add any masjid contact details you have. Your OMN account remains separate from the masjid’s contact information.</p></div>
               <div class="contact-grid">
                 <PhoneNumberField
                   id="m-phone"
@@ -2005,11 +2084,11 @@
               </div>
               <div class="field"><label class="label" for="m-email">Masjid email <span class="muted">(optional)</span></label><input id="m-email" class="input" type="email" bind:value={newMasjidEmail} placeholder="office@masjid.org"></div>
               <div class="field"><label class="label" for="m-upi">Trust UPI ID <span class="muted">(optional)</span></label><input id="m-upi" class="input" bind:value={newUpi} placeholder="trust@bank"></div>
-              <div class="notice"><strong>Keep contact details private</strong><span>Your manager account stays separate from masjid contact details. Phone and WhatsApp remain private until staff verify the masjid, and numbers are saved with the selected country calling code.</span></div>
+              <div class="notice"><strong>Keep contact details private</strong><span>Your OMN account stays separate from masjid contact details. Phone and WhatsApp remain private until staff verify the masjid, and numbers are saved with the selected country calling code.</span></div>
             </div>
           {:else}
             <div class="registration-stage">
-              <div class="stage-title"><span class="eyebrow">04 / Final check</span><h3>Review before submitting</h3><p class="muted">You can go back to change any detail. The case is created under your personal manager account.</p></div>
+              <div class="stage-title"><span class="eyebrow">04 / Final check</span><h3>Review before submitting</h3><p class="muted">You can go back to change any detail. The case is created under your personal OMN account.</p></div>
               <dl class="review-list">
                 <div><dt>Masjid</dt><dd>{newName || 'Not provided'}{#if newDescription}<small>{newDescription}</small>{/if}</dd></div>
                 <div><dt>Address</dt><dd>{newAddress || 'Not provided'}, {newCity || 'City not provided'}<small>Map pin: {newLat}, {newLng}</small></dd></div>
@@ -2022,7 +2101,7 @@
                         ? normalizePhoneNumber(newWhatsapp, newWhatsappCountryCode) ?? newWhatsapp
                         : 'No phone number provided'}
                     {#if newWhatsapp}<small>WhatsApp: {normalizePhoneNumber(newWhatsapp, newWhatsappCountryCode) ?? newWhatsapp}</small>{/if}
-                    {#if newMasjidEmail}<small>Masjid email: {newMasjidEmail}</small>{:else}<small>Manager email for follow-up: {user.email}</small>{/if}
+                    {#if newMasjidEmail}<small>Masjid email: {newMasjidEmail}</small>{:else}<small>Owner email for follow-up: {user.email}</small>{/if}
                   </dd>
                 </div>
                 <div><dt>Payment detail</dt><dd>{newUpi || 'Not added'}</dd></div>
@@ -2048,6 +2127,64 @@
 </div>
 
 <style>
+  .journey-switcher {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .journey-option {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    min-width: 0;
+    min-height: 82px;
+    padding: 12px;
+    border: 1px solid var(--color-rule);
+    border-radius: 12px;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .journey-option strong { color: var(--color-forest); font-size: 14px; }
+  .journey-option span { color: var(--color-muted); font-size: 12px; line-height: 1.4; }
+  .journey-option:hover, .journey-option-active {
+    border-color: var(--color-lime-line);
+    background: var(--color-lime-soft);
+  }
+  .journey-option:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+  .participation-panel { display: flex; flex-direction: column; gap: 12px; }
+  .participation-panel h2 { color: var(--color-forest); }
+  .participation-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 4px;
+  }
+  .participation-option {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+    padding: 18px;
+    border: 1px solid var(--color-rule);
+    border-radius: 14px;
+    background: var(--color-paper);
+  }
+  .participation-option h3 { margin: 0; color: var(--color-forest); }
+  .participation-option p { margin: 0; }
+  .participation-option .btn { margin-top: auto; }
+  .invitation-waiting {
+    padding: 6px 10px;
+    border: 1px solid var(--color-rule);
+    border-radius: 999px;
+    color: var(--color-muted);
+    font-size: 12px;
+  }
   .manager-workspace {
     max-width: 1440px;
     padding-top: 34px;
@@ -2149,6 +2286,9 @@
     .manager-workspace :global(.table-card .omn-table .table-group-heading th) { position:static; z-index:auto; }
   }
   @media (max-width:720px) {
+    .journey-switcher, .participation-options { grid-template-columns:minmax(0,1fr); }
+    .journey-option { min-height:0; }
+    .participation-option { padding:15px; }
     .manager-workspace { padding-top:16px; padding-inline:16px; }
     .manager-head { padding:18px; }
     .manager-layout { grid-template-columns:minmax(0,1fr); gap:14px; }

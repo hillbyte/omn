@@ -155,7 +155,7 @@
           <span class="badge badge-verified">Awaiting masjid confirmation</span>
           <h3>{formatMoney(submitted.amountMinor, submitted.currency)} reported</h3>
           <p>
-            Your transfer reference has been sent to the masjid. This amount will appear as raised only after an authorized masjid manager confirms receipt.
+            Your transfer reference has been sent to the masjid. This amount will appear as raised only after an authorized masjid volunteer confirms receipt.
           </p>
           <button type="button" class="btn btn-primary" onclick={onClose}>Done</button>
         </div>

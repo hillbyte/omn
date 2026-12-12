@@ -83,6 +83,9 @@ const masjidInvitationSchema = z.object({
   email: z.string().email().max(255),
 })
 
+const ownerRegistrationLimitMessage =
+  'Your account can register one masjid. You can still volunteer with other masjids after their owners invite you.'
+
 const masjidProfileUpdateSchema = z
   .object({
     name: z.string().trim().min(3).max(200).optional(),
@@ -691,6 +694,15 @@ export function registerMasjidRoutes(app: Hono) {
       return fail(c, 'UNAUTHORIZED', 'Sign in to register a masjid.', 401)
     }
 
+    const [ownedMasjid] = await db
+      .select({ id: masjidMembers.id })
+      .from(masjidMembers)
+      .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.role, 'owner')))
+      .limit(1)
+    if (ownedMasjid) {
+      return fail(c, 'MASJID_OWNER_LIMIT', ownerRegistrationLimitMessage, 409)
+    }
+
     const body = await c.req.json().catch(() => null)
     const parsed = createMasjidSchema.safeParse(body)
     if (!parsed.success) {
@@ -724,7 +736,24 @@ export function registerMasjidRoutes(app: Hono) {
       method: 'Calculated defaults — update jamaat times anytime',
     }
 
-    const { created, vCase } = await db.transaction(async (tx) => {
+    const registration = await db.transaction(async (tx) => {
+      // Serialize registrations for this account so simultaneous requests cannot
+      // both pass the one-owner check. Existing memberships are never rewritten.
+      const [account] = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.id, session.userId))
+        .for('update')
+        .limit(1)
+      if (!account) return { kind: 'account_missing' as const }
+
+      const [existingOwner] = await tx
+        .select({ id: masjidMembers.id })
+        .from(masjidMembers)
+        .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.role, 'owner')))
+        .limit(1)
+      if (existingOwner) return { kind: 'owner_limit' as const }
+
       const [created] = await tx
         .insert(masjids)
         .values({
@@ -772,9 +801,17 @@ export function registerMasjidRoutes(app: Hono) {
         })
       }
 
-      return { created, vCase }
+      return { kind: 'created' as const, created, vCase }
     })
 
+    if (registration.kind === 'owner_limit') {
+      return fail(c, 'MASJID_OWNER_LIMIT', ownerRegistrationLimitMessage, 409)
+    }
+    if (registration.kind === 'account_missing') {
+      return fail(c, 'UNAUTHORIZED', 'Your account is no longer available. Sign in again.', 401)
+    }
+
+    const { created, vCase } = registration
     return ok(c, { masjid: created, verificationCase: vCase }, 201)
   })
 
@@ -790,7 +827,7 @@ export function registerMasjidRoutes(app: Hono) {
       .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, masjidId)))
       .limit(1)
     if (!ownerMembership || ownerMembership.role !== 'owner') {
-      return fail(c, 'FORBIDDEN', 'Only the masjid owner can invite managers.', 403)
+      return fail(c, 'FORBIDDEN', 'Only the masjid owner can invite volunteers.', 403)
     }
 
     const body = await c.req.json().catch(() => null)
@@ -809,7 +846,7 @@ export function registerMasjidRoutes(app: Hono) {
       return fail(c, 'ACCOUNT_NOT_FOUND', 'No registered account uses that email address.', 404)
     }
     if (invitee.id === session.userId) {
-      return fail(c, 'ALREADY_A_MEMBER', 'You already manage this masjid.', 409)
+      return fail(c, 'ALREADY_A_MEMBER', 'You already belong to this masjid.', 409)
     }
 
     const [existingMembership] = await db
@@ -818,7 +855,7 @@ export function registerMasjidRoutes(app: Hono) {
       .where(and(eq(masjidMembers.userId, invitee.id), eq(masjidMembers.masjidId, masjidId)))
       .limit(1)
     if (existingMembership) {
-      return fail(c, 'ALREADY_A_MEMBER', 'This account already manages the masjid.', 409)
+      return fail(c, 'ALREADY_A_MEMBER', 'This account already belongs to the masjid.', 409)
     }
 
     const [invitation] = await db
@@ -840,8 +877,8 @@ export function registerMasjidRoutes(app: Hono) {
     try {
       await sendTransactionalEmail({
         to: invitee.email,
-        subject: `You have been invited to manage ${masjid?.name ?? 'a masjid'}`,
-        text: `${session.name} invited you to manage ${masjid?.name ?? 'a masjid'} on Open Masjid Network. Sign in with your own account and accept the invitation from your dashboard.`,
+        subject: `You have been invited to volunteer with ${masjid?.name ?? 'a masjid'}`,
+        text: `${session.name} invited you to volunteer with ${masjid?.name ?? 'a masjid'} on Open Masjid Network. Sign in with your own account and accept the invitation from your dashboard. Your account can be invited to help with multiple masjids.`,
       })
       emailSent = true
     } catch (error) {
@@ -1008,7 +1045,7 @@ export function registerMasjidRoutes(app: Hono) {
       .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, masjidId)))
       .limit(1)
     if (!canManageMasjid(member?.role)) {
-      return fail(c, 'FORBIDDEN', 'Masjid owner or manager role required.', 403)
+      return fail(c, 'FORBIDDEN', 'Masjid owner or volunteer role required.', 403)
     }
 
     const body = await c.req.json().catch(() => null)
@@ -1052,7 +1089,7 @@ export function registerMasjidRoutes(app: Hono) {
       .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, masjidId)))
       .limit(1)
     if (!canManageMasjid(member?.role)) {
-      return fail(c, 'FORBIDDEN', 'Manager or owner role required.', 403)
+      return fail(c, 'FORBIDDEN', 'Volunteer or owner role required.', 403)
     }
 
     const [vCase] = await db
