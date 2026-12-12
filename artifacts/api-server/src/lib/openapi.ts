@@ -105,6 +105,53 @@ export const openApiSpec = {
     '/v1/admin/reports/{id}/resolve': {
       post: { summary: 'Resolve or dismiss a report', tags: ['admin'], responses: { '200': { description: 'Resolved' } } },
     },
+    '/v1/launchgood/campaigns': {
+      get: {
+        summary: 'List admin-curated LaunchGood campaigns for public discovery',
+        tags: ['launchgood'],
+        responses: { '200': { description: 'Featured LaunchGood campaigns with outbound links' } },
+      },
+    },
+    '/v1/admin/launchgood/status': {
+      get: {
+        summary: 'Admin-only LaunchGood connection, read-scope, and rate-limit status',
+        tags: ['admin', 'launchgood'],
+        responses: { '200': { description: 'Connection status' } },
+      },
+    },
+    '/v1/admin/launchgood/search': {
+      get: {
+        summary: 'Admin-only paginated search of public LaunchGood campaigns',
+        tags: ['admin', 'launchgood'],
+        responses: { '200': { description: 'LaunchGood campaign page' } },
+      },
+    },
+    '/v1/admin/launchgood/featured': {
+      get: {
+        summary: 'Admin-only list of featured LaunchGood campaigns',
+        tags: ['admin', 'launchgood'],
+        responses: { '200': { description: 'Featured campaigns' } },
+      },
+      post: {
+        summary: 'Admin-only feature a public LaunchGood campaign on OMN',
+        tags: ['admin', 'launchgood'],
+        responses: { '201': { description: 'Campaign featured' } },
+      },
+    },
+    '/v1/admin/launchgood/featured/{id}/sync': {
+      post: {
+        summary: 'Admin-only refresh live LaunchGood stats for a featured campaign',
+        tags: ['admin', 'launchgood'],
+        responses: { '200': { description: 'Campaign synced' } },
+      },
+    },
+    '/v1/admin/launchgood/featured/{id}': {
+      delete: {
+        summary: 'Admin-only remove a featured LaunchGood campaign from OMN',
+        tags: ['admin', 'launchgood'],
+        responses: { '200': { description: 'Campaign removed' } },
+      },
+    },
   },
 }
 

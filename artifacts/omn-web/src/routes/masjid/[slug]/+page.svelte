@@ -381,18 +381,18 @@
     gap: 32px;
   }
   .profile-feed { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-  .profile-post { display: grid; grid-template-columns: minmax(140px, .8fr) 1fr; border: 1px solid var(--line-strong); min-width: 0; }
+  .profile-post { display: grid; grid-template-columns: minmax(140px, .8fr) 1fr; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); box-shadow: var(--shadow-sm); min-width: 0; }
   .profile-post-image { display: block; min-height: 170px; color: var(--pine); }
   .profile-post-image img, .profile-post-image .image-fallback { display: flex; width: 100%; height: 100%; min-height: 170px; object-fit: cover; }
   .image-fallback { align-items: center; justify-content: center; flex-direction: column; gap: 6px; background: var(--pine-soft); font-size: 12px; }
   .fallback-mark { font-family: var(--font-serif); font-size: 24px; letter-spacing: .12em; }
-  .profile-post-copy { padding: 15px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+  .profile-post-copy { padding: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
   .profile-post-copy h3 { font-size: 20px; }
   .profile-post-copy h3 a { color: var(--ink); text-decoration: none; }
   .profile-post-copy p { font-size: 13px; }
   .profile-post-meta { display: flex; gap: 8px; align-items: center; justify-content: space-between; width: 100%; }
   .target { color: var(--pine); font-size: 13px; font-weight: 600; }
-  .profile-empty { border: 1px solid var(--line); padding: 22px; }
+  .profile-empty { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); padding: 22px; }
 
   @media (max-width: 820px) {
     .two-col {

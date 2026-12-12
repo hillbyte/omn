@@ -8,6 +8,7 @@ import { registerMasjidRoutes } from './modules/masjids/routes'
 import { registerEventRoutes } from './modules/events/routes'
 import { registerClaimRoutes } from './modules/claims/routes'
 import { registerAdminAndReportRoutes } from './modules/admin/routes'
+import { registerLaunchGoodRoutes } from './modules/launchgood/routes'
 
 const root = new Hono()
 
@@ -37,6 +38,7 @@ registerMasjidRoutes(api)
 registerEventRoutes(api)
 registerClaimRoutes(api)
 registerAdminAndReportRoutes(api)
+registerLaunchGoodRoutes(api)
 
 root.route('/api', api)
 

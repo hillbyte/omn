@@ -13,6 +13,10 @@ const envSchema = z.object({
   S3_PUBLIC_URL: z.string().url().optional(),
   RESEND_API_KEY: z.string().min(1).optional(),
   EMAIL_FROM: z.string().min(1).optional(),
+  LAUNCHGOOD_CLIENT_ID: z.string().min(1).optional(),
+  LAUNCHGOOD_CLIENT_SECRET: z.string().min(1).optional(),
+  LAUNCHGOOD_API_BASE_URL: z.string().url().default('https://api2.launchgood.com'),
+  LAUNCHGOOD_SCOPES: z.string().min(1).optional(),
 })
 
 export const config = envSchema.parse({
@@ -28,6 +32,10 @@ export const config = envSchema.parse({
   S3_PUBLIC_URL: process.env['S3_PUBLIC_URL'],
   RESEND_API_KEY: process.env['RESEND_API_KEY'],
   EMAIL_FROM: process.env['EMAIL_FROM'],
+  LAUNCHGOOD_CLIENT_ID: process.env['LAUNCHGOOD_CLIENT_ID'],
+  LAUNCHGOOD_CLIENT_SECRET: process.env['LAUNCHGOOD_CLIENT_SECRET'],
+  LAUNCHGOOD_API_BASE_URL: process.env['LAUNCHGOOD_API_BASE_URL'],
+  LAUNCHGOOD_SCOPES: process.env['LAUNCHGOOD_SCOPES'],
 })
 
 if (

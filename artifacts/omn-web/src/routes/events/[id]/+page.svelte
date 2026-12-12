@@ -219,13 +219,14 @@
   }
 
   .poster-preview {
-    border: 1px solid var(--line-strong);
-    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    padding: 18px;
     background: var(--paper);
   }
-  .event-image { margin: 22px 0 0; border: 1px solid var(--line-strong); }
+  .event-image { margin: 22px 0 0; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-sm); }
   .event-image img { display: block; width: 100%; max-height: 460px; object-fit: cover; }
-  .event-fallback { margin-top: 22px; min-height: 220px; border: 1px solid var(--line); background: var(--pine-soft); display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; color: var(--pine); font-size: 13px; }
+  .event-fallback { margin-top: 22px; min-height: 220px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--pine-soft); display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; color: var(--pine); font-size: 13px; }
   .fallback-mark { font-family: var(--font-serif); font-size: 32px; letter-spacing: .14em; }
 
   @media (max-width: 860px) {

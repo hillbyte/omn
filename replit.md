@@ -22,10 +22,20 @@ Verified masjid profiles, prayer times, community events, and Ramadan iftar fund
 - `lib/db/src/schema/omn.ts` — Drizzle schema (UUID PKs, minor-unit integer money + currency, UTC timestamps)
 - `artifacts/api-server/src/app.ts` & `modules/*` — Hono API (`/api/v1/*`, `/api/docs`, `/api/openapi.json`)
 - `artifacts/api-server/src/lib/seed.ts` — Idempotent India-first seed data & demo accounts
-- `artifacts/omn-web/src/lib/styles/tokens.css` — Three-color minimal design system (`paper`, `ink`, `pine`, zero border-radius, Source Serif 4 + Inter)
+- `artifacts/omn-web/src/lib/styles/tokens.css` — Editorial OMN design system (`paper`, `surface`, `ink`, `pine`, Source Serif 4 + Inter)
+- `artifacts/api-server/src/lib/launchgood.ts` & `artifacts/api-server/src/modules/launchgood/routes.ts` — Portable read-only LaunchGood OAuth client and admin-curated campaign routes
 - `artifacts/omn-web/src/lib/components/NightStrip.svelte` — 30-night Ramadan coverage strip
 - `artifacts/omn-web/src/lib/components/OsmMap.svelte` — OpenStreetMap (Leaflet) map & pin picker
 - `artifacts/omn-web/src/routes/*` — Home, Discover, Masjid Profile, Event QR Poster, Manager Dashboard, Admin Console, Legal
+
+## LaunchGood Integration (Portable Environment Variables)
+
+Set these on the API server via Replit Secrets (in development) or your own secrets manager (on self-hosted infrastructure). Never commit credentials or expose them to browser code:
+
+- `LAUNCHGOOD_CLIENT_ID` — LaunchGood developer app client ID (`lgc_...`)
+- `LAUNCHGOOD_CLIENT_SECRET` — LaunchGood developer app client secret (rotate if ever exposed)
+- `LAUNCHGOOD_API_BASE_URL` — Optional; defaults to `https://api2.launchgood.com`
+- `LAUNCHGOOD_SCOPES` — Optional; restricted to read-only scopes (`campaigns:read`, `organizations:read`), defaults to `campaigns:read`
 
 ## Architecture decisions
 
@@ -34,3 +44,4 @@ Verified masjid profiles, prayer times, community events, and Ramadan iftar fund
 - A gap is marked covered only after the masjid confirms receipt; pledged/paid claims display as funded (hatched).
 - Masjid phone/WhatsApp remain hidden publicly until verified; changing payment methods pauses public payments until admin re-approval.
 - Admin console uses a separate `admin` session audience + MFA verification and writes immutable `audit_logs` rows for every action.
+- LaunchGood integration is strictly server-side, read-only (`campaigns:read`), and managed only by MFA-authenticated OMN staff admins; masjid managers never see LaunchGood controls, and public LaunchGood cards link out to LaunchGood.com for donations.

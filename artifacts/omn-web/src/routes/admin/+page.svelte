@@ -1,6 +1,52 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte'
-  import { apiBlob, apiFetch } from '$lib/api'
+  import { apiBlob, apiFetch, formatMoney } from '$lib/api'
+
+  interface LaunchGoodStatus {
+    configured: boolean
+    apiBaseUrl: string
+    scopes: string[]
+    tokenCached: boolean
+    tokenExpiresAt: string | null
+    rateLimit: {
+      limit: number | null
+      remaining: number | null
+      resetSeconds: number | null
+      observedAt: string
+    } | null
+    lastError: string | null
+    featuredCount: number
+    lastFeaturedSyncAt: string | null
+  }
+
+  interface LaunchGoodSearchCampaign {
+    id: string
+    slug: string
+    url: string
+    name: string
+    tagline: string | null
+    status: string
+    categories: string[]
+    goal: { amountMinor: number; currency: string } | null
+    raised: { amountMinor: number; currency: string }
+    donationCount: number
+    fundedPercentage: number
+    daysLeft: number | null
+    zakatEligible: boolean
+    zakatVerified: boolean
+    country: string | null
+    location: string | null
+    imageUrl: string | null
+    creatorName: string | null
+    organization: { id: string; name: string } | null
+    isFeatured?: boolean
+  }
+
+  interface LaunchGoodFeaturedCampaign extends Omit<LaunchGoodSearchCampaign, 'isFeatured'> {
+    externalId: string
+    sourceLabel: string
+    lastSyncedAt: string
+  }
 
   let adminUser = $state<{ email: string; name: string; mfaVerified: boolean } | null>(null)
   let email = $state('')
@@ -10,7 +56,7 @@
   let statusMsg = $state('')
   let loading = $state(true)
 
-  let tab = $state<'cases' | 'payments' | 'reports' | 'masjids' | 'audit'>('cases')
+  let tab = $state<'cases' | 'payments' | 'reports' | 'masjids' | 'launchgood' | 'audit'>('cases')
   let overview = $state<any>(null)
   let callNotesByCase = $state<Record<string, string>>({})
   let previewUrl = $state('')
@@ -20,6 +66,33 @@
   let previewError = $state('')
   let previewRequest = 0
 
+  // LaunchGood admin state (MFA-gated, read-only upstream)
+  let lgStatus = $state<LaunchGoodStatus | null>(null)
+  let lgFeatured = $state<LaunchGoodFeaturedCampaign[]>([])
+  let lgSearchResults = $state<LaunchGoodSearchCampaign[]>([])
+  let lgSearchMeta = $state<{ limit: number; offset: number; hasMore: boolean; total?: number } | null>(null)
+  let lgQuery = $state('')
+  let lgCategory = $state('')
+  let lgSort = $state('')
+  let lgZakatOnly = $state(false)
+  let lgLoading = $state(false)
+  let lgSearching = $state(false)
+  let lgError = $state('')
+  let lgBusyId = $state('')
+
+  const lgCategories = [
+    { value: '', label: 'All categories' },
+    { value: 'mosque-community', label: 'Mosque & Community' },
+    { value: 'food-water', label: 'Food & Water' },
+    { value: 'emergency-relief', label: 'Emergency Relief' },
+    { value: 'orphans', label: 'Orphans' },
+    { value: 'education', label: 'Education' },
+    { value: 'health', label: 'Health' },
+    { value: 'refugee', label: 'Refugees' },
+    { value: 'women', label: 'Women' },
+    { value: 'qurbani', label: 'Qurbani' },
+  ]
+
   async function loadAdmin() {
     loading = true
     try {
@@ -28,8 +101,14 @@
       )
       adminUser = me.data.user
       if (adminUser && adminUser.mfaVerified) {
-        const ov = await apiFetch<any>('/v1/admin/overview')
+        const [ov, lgSt, lgFeat] = await Promise.all([
+          apiFetch<any>('/v1/admin/overview'),
+          apiFetch<LaunchGoodStatus>('/v1/admin/launchgood/status').catch(() => null),
+          apiFetch<LaunchGoodFeaturedCampaign[]>('/v1/admin/launchgood/featured').catch(() => null),
+        ])
         overview = ov.data
+        lgStatus = lgSt?.data ?? null
+        lgFeatured = lgFeat?.data ?? []
         for (const vc of ov.data.cases) {
           if (callNotesByCase[vc.id] === undefined) {
             callNotesByCase[vc.id] = vc.callNotes || ''
@@ -40,6 +119,119 @@
       overview = null
     } finally {
       loading = false
+    }
+  }
+
+  async function refreshLaunchGoodAdmin() {
+    lgLoading = true
+    lgError = ''
+    try {
+      const [st, feat] = await Promise.all([
+        apiFetch<LaunchGoodStatus>('/v1/admin/launchgood/status'),
+        apiFetch<LaunchGoodFeaturedCampaign[]>('/v1/admin/launchgood/featured'),
+      ])
+      lgStatus = st.data
+      lgFeatured = feat.data
+    } catch (err) {
+      lgError = err instanceof Error ? err.message : 'Failed to load LaunchGood admin status.'
+    } finally {
+      lgLoading = false
+    }
+  }
+
+  async function searchLaunchGood(offset = 0) {
+    lgSearching = true
+    lgError = ''
+    try {
+      const sp = new URLSearchParams({ limit: '12', offset: String(offset) })
+      if (lgQuery.trim()) sp.set('q', lgQuery.trim())
+      if (lgCategory) sp.set('category', lgCategory)
+      if (lgSort) sp.set('sort', lgSort)
+      if (lgZakatOnly) sp.set('zakatVerified', 'true')
+      const res = await apiFetch<{
+        campaigns: LaunchGoodSearchCampaign[]
+        meta: { limit: number; offset: number; hasMore: boolean; total?: number }
+        rateLimit: LaunchGoodStatus['rateLimit']
+      }>(`/v1/admin/launchgood/search?${sp.toString()}`)
+      lgSearchResults = res.data.campaigns
+      lgSearchMeta = res.data.meta
+      if (lgStatus && res.data.rateLimit) {
+        lgStatus = { ...lgStatus, rateLimit: res.data.rateLimit }
+      }
+    } catch (err) {
+      lgError = err instanceof Error ? err.message : 'Could not search LaunchGood campaigns.'
+    } finally {
+      lgSearching = false
+    }
+  }
+
+  async function featureLaunchGoodCampaign(camp: LaunchGoodSearchCampaign) {
+    lgBusyId = camp.id
+    lgError = ''
+    statusMsg = ''
+    try {
+      await apiFetch('/v1/admin/launchgood/featured', {
+        method: 'POST',
+        body: JSON.stringify({
+          externalId: camp.id,
+          slug: camp.slug,
+          url: camp.url,
+          name: camp.name,
+          tagline: camp.tagline,
+          status: camp.status,
+          categories: camp.categories,
+          goal: camp.goal,
+          raised: camp.raised,
+          donationCount: camp.donationCount,
+          fundedPercentage: camp.fundedPercentage,
+          daysLeft: camp.daysLeft,
+          zakatEligible: camp.zakatEligible,
+          zakatVerified: camp.zakatVerified,
+          country: camp.country,
+          location: camp.location,
+          imageUrl: camp.imageUrl,
+          creatorName: camp.creatorName,
+          organization: camp.organization,
+        }),
+      })
+      lgSearchResults = lgSearchResults.map((c) => (c.id === camp.id ? { ...c, isFeatured: true } : c))
+      statusMsg = `Featured "${camp.name}" on OMN and recorded in audit log.`
+      await refreshLaunchGoodAdmin()
+    } catch (err) {
+      lgError = err instanceof Error ? err.message : 'Could not feature campaign.'
+    } finally {
+      lgBusyId = ''
+    }
+  }
+
+  async function syncFeaturedCampaign(id: string) {
+    lgBusyId = id
+    lgError = ''
+    statusMsg = ''
+    try {
+      await apiFetch(`/v1/admin/launchgood/featured/${id}/sync`, { method: 'POST' })
+      statusMsg = 'Synced live LaunchGood campaign stats and recorded in audit log.'
+      await refreshLaunchGoodAdmin()
+    } catch (err) {
+      lgError = err instanceof Error ? err.message : 'Could not sync campaign stats.'
+    } finally {
+      lgBusyId = ''
+    }
+  }
+
+  async function removeFeaturedCampaign(id: string, externalId: string) {
+    lgBusyId = id
+    lgError = ''
+    statusMsg = ''
+    try {
+      await apiFetch(`/v1/admin/launchgood/featured/${id}`, { method: 'DELETE' })
+      lgSearchResults = lgSearchResults.map((c) => (c.id === externalId ? { ...c, isFeatured: false } : c))
+      statusMsg = 'Removed LaunchGood campaign from OMN and recorded in audit log.'
+      await refreshLaunchGoodAdmin()
+    } catch (err) {
+      lgError = err instanceof Error ? err.message : 'Could not remove featured campaign.'
+    } finally {
+      lgBusyId = ''
     }
   }
 
@@ -82,6 +274,9 @@
     await apiFetch('/v1/auth/logout?audience=admin', { method: 'POST' })
     adminUser = null
     overview = null
+    lgStatus = null
+    lgFeatured = []
+    lgSearchResults = []
   }
 
   async function previewDocument(doc: { id: string; fileName: string; mimeType: string }, masjidId: string) {
@@ -160,8 +355,8 @@
   onMount(loadAdmin)
 </script>
 
-<div class="container-dense" style="padding-top: 24px;">
-  <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
+<div class="container-dense" style="padding-top: 28px;">
+  <div class="admin-head">
     <div>
       <h1>OMN staff admin console</h1>
       <p class="muted" style="font-size: 14px; margin-top: 4px;">
@@ -169,10 +364,10 @@
       </p>
     </div>
     {#if adminUser}
-      <div style="display: flex; align-items: center; gap: 10px;">
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
         <span class="badge badge-verified">Admin MFA active</span>
         <span class="muted" style="font-size: 14px;">{adminUser.email}</span>
-        <button type="button" class="btn btn-sm" onclick={signOutAdmin}>Sign out</button>
+        <button type="button" class="btn btn-sm btn-pill" onclick={signOutAdmin}>Sign out</button>
       </div>
     {/if}
   </div>
@@ -183,10 +378,10 @@
     <div class="panel" style="max-width: 440px; margin-top: 24px;">
       <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;">
         <h3>Staff sign in</h3>
-        <button type="button" class="btn btn-sm" onclick={fillDemoAdmin}>Fill demo admin</button>
+        <button type="button" class="btn btn-sm btn-pill" onclick={fillDemoAdmin}>Fill demo admin</button>
       </div>
       {#if errorMsg}
-        <div class="notice" style="margin-bottom: 14px;"><strong>[!]</strong><span>{errorMsg}</span></div>
+        <div class="notice" style="margin-bottom: 14px;"><strong>!</strong><span>{errorMsg}</span></div>
       {/if}
       <form onsubmit={loginAdmin} style="display: flex; flex-direction: column; gap: 12px;">
         <div class="field">
@@ -197,7 +392,7 @@
           <label class="label" for="adm-pass">Password</label>
           <input id="adm-pass" class="input" type="password" bind:value={password} required />
         </div>
-        <button type="submit" class="btn btn-primary">Continue to MFA</button>
+        <button type="submit" class="btn btn-primary btn-pill">Continue to MFA</button>
       </form>
     </div>
   {:else if !adminUser.mfaVerified}
@@ -207,7 +402,7 @@
         Enter your 6-digit staff authenticator code. (Demo code: <strong class="num">482910</strong>)
       </p>
       {#if errorMsg}
-        <div class="notice" style="margin-bottom: 14px;"><strong>[!]</strong><span>{errorMsg}</span></div>
+        <div class="notice" style="margin-bottom: 14px;"><strong>!</strong><span>{errorMsg}</span></div>
       {/if}
       <form onsubmit={verifyMfa} style="display: flex; flex-direction: column; gap: 12px;">
         <div class="field">
@@ -215,8 +410,8 @@
           <input id="mfa-input" class="input num" bind:value={mfaCode} placeholder="482910" required />
         </div>
         <div style="display: flex; gap: 8px;">
-          <button type="submit" class="btn btn-primary">Verify MFA</button>
-          <button type="button" class="btn" onclick={() => (mfaCode = '482910')}>Fill code</button>
+          <button type="submit" class="btn btn-primary btn-pill">Verify MFA</button>
+          <button type="button" class="btn btn-pill" onclick={() => (mfaCode = '482910')}>Fill code</button>
         </div>
       </form>
     </div>
@@ -225,85 +420,101 @@
       <div class="notice notice-pine" style="margin-top: 14px;"><span>{statusMsg}</span></div>
     {/if}
 
-    <div class="tab-bar">
-      <button type="button" class="btn btn-sm" class:btn-primary={tab === 'cases'} onclick={() => (tab = 'cases')}>
+    <div class="tab-bar" role="tablist">
+      <button type="button" role="tab" aria-selected={tab === 'cases'} class="btn btn-sm btn-pill" class:btn-primary={tab === 'cases'} onclick={() => (tab = 'cases')}>
         Verification queue ({overview.cases.filter((c: any) => c.status === 'submitted' || c.status === 'in_review').length} pending)
       </button>
-      <button type="button" class="btn btn-sm" class:btn-primary={tab === 'payments'} onclick={() => (tab = 'payments')}>
+      <button type="button" role="tab" aria-selected={tab === 'payments'} class="btn btn-sm btn-pill" class:btn-primary={tab === 'payments'} onclick={() => (tab = 'payments')}>
         Payment reviews ({overview.paymentReviews.filter((p: any) => p.status === 'pending').length} pending)
       </button>
-      <button type="button" class="btn btn-sm" class:btn-primary={tab === 'reports'} onclick={() => (tab = 'reports')}>
+      <button type="button" role="tab" aria-selected={tab === 'reports'} class="btn btn-sm btn-pill" class:btn-primary={tab === 'reports'} onclick={() => (tab = 'reports')}>
         Reports ({overview.reports.filter((r: any) => r.status === 'open').length} open)
       </button>
-      <button type="button" class="btn btn-sm" class:btn-primary={tab === 'masjids'} onclick={() => (tab = 'masjids')}>
+      <button type="button" role="tab" aria-selected={tab === 'masjids'} class="btn btn-sm btn-pill" class:btn-primary={tab === 'masjids'} onclick={() => (tab = 'masjids')}>
         Masjids ({overview.masjids.length})
       </button>
-      <button type="button" class="btn btn-sm" class:btn-primary={tab === 'audit'} onclick={() => (tab = 'audit')}>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={tab === 'launchgood'}
+        class="btn btn-sm btn-pill"
+        class:btn-primary={tab === 'launchgood'}
+        data-testid="admin-tab-launchgood"
+        onclick={() => {
+          tab = 'launchgood'
+          refreshLaunchGoodAdmin()
+        }}
+      >
+        LaunchGood ({lgFeatured.length} featured)
+      </button>
+      <button type="button" role="tab" aria-selected={tab === 'audit'} class="btn btn-sm btn-pill" class:btn-primary={tab === 'audit'} onclick={() => (tab = 'audit')}>
         Audit log ({overview.auditLogs.length})
       </button>
     </div>
 
     {#if tab === 'cases'}
-      <table class="omn-table">
-        <thead>
-          <tr>
-            <th>Masjid &amp; contact</th>
-            <th>Private documents</th>
-            <th>Call verification notes</th>
-            <th>Status &amp; actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each overview.cases as vc (vc.id)}
+      <div class="table-card">
+        <table class="omn-table">
+          <thead>
             <tr>
-              <td>
-                <strong>{vc.masjid?.name}</strong>
-                <div class="muted">{vc.masjid?.city} — {vc.masjid?.address}</div>
-                <div class="num" style="margin-top: 4px;">
-                  Phone: {vc.masjid?.phone || '—'} · WhatsApp: {vc.masjid?.whatsapp || '—'}
-                </div>
-              </td>
-              <td>
-                {#if vc.documents.length === 0}
-                  <span class="muted">None (or deleted on reject)</span>
-                {:else}
-                  {#each vc.documents as doc (doc.id)}
-                    <div style="margin-bottom: 8px;" data-testid="review-document-{doc.id}">
-                      <span class="badge">{doc.docType}</span>
-                      <span style="margin-left: 4px;">{doc.fileName}</span>
-                      <button type="button" class="btn btn-sm" style="margin-left: 6px;" data-testid="review-preview-{doc.id}" onclick={() => previewDocument(doc, vc.masjid.id)}>Preview</button>
-                    </div>
-                  {/each}
-                {/if}
-              </td>
-              <td style="min-width: 240px;">
-                <textarea
-                  class="textarea"
-                  style="min-height: 64px; font-size: 14px;"
-                  bind:value={callNotesByCase[vc.id]}
-                  placeholder="Record landline/committee call notes..."
-                ></textarea>
-              </td>
-              <td>
-                <div style="margin-bottom: 8px;">
-                  <span class="badge" class:badge-verified={vc.status === 'approved'}>{vc.status}</span>
-                </div>
-                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                  <button type="button" class="btn btn-primary btn-sm" onclick={() => decideCase(vc.id, 'approved')}>
-                    Approve
-                  </button>
-                  <button type="button" class="btn btn-sm" onclick={() => decideCase(vc.id, 'needs_info')}>
-                    Request info
-                  </button>
-                  <button type="button" class="btn btn-sm" onclick={() => decideCase(vc.id, 'rejected')}>
-                    Reject
-                  </button>
-                </div>
-              </td>
+              <th>Masjid &amp; contact</th>
+              <th>Private documents</th>
+              <th>Call verification notes</th>
+              <th>Status &amp; actions</th>
             </tr>
-          {/each}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {#each overview.cases as vc (vc.id)}
+              <tr>
+                <td>
+                  <strong>{vc.masjid?.name}</strong>
+                  <div class="muted">{vc.masjid?.city} — {vc.masjid?.address}</div>
+                  <div class="num" style="margin-top: 4px;">
+                    Phone: {vc.masjid?.phone || '—'} · WhatsApp: {vc.masjid?.whatsapp || '—'}
+                  </div>
+                </td>
+                <td>
+                  {#if vc.documents.length === 0}
+                    <span class="muted">None (or deleted on reject)</span>
+                  {:else}
+                    {#each vc.documents as doc (doc.id)}
+                      <div style="margin-bottom: 8px;" data-testid="review-document-{doc.id}">
+                        <span class="badge">{doc.docType}</span>
+                        <span style="margin-left: 4px;">{doc.fileName}</span>
+                        <button type="button" class="btn btn-sm" style="margin-left: 6px;" data-testid="review-preview-{doc.id}" onclick={() => previewDocument(doc, vc.masjid.id)}>Preview</button>
+                      </div>
+                    {/each}
+                  {/if}
+                </td>
+                <td style="min-width: 240px;">
+                  <textarea
+                    class="textarea"
+                    style="min-height: 64px; font-size: 14px;"
+                    bind:value={callNotesByCase[vc.id]}
+                    placeholder="Record landline/committee call notes..."
+                  ></textarea>
+                </td>
+                <td>
+                  <div style="margin-bottom: 8px;">
+                    <span class="badge" class:badge-verified={vc.status === 'approved'}>{vc.status}</span>
+                  </div>
+                  <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-primary btn-sm" onclick={() => decideCase(vc.id, 'approved')}>
+                      Approve
+                    </button>
+                    <button type="button" class="btn btn-sm" onclick={() => decideCase(vc.id, 'needs_info')}>
+                      Request info
+                    </button>
+                    <button type="button" class="btn btn-sm" onclick={() => decideCase(vc.id, 'rejected')}>
+                      Reject
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
       {#if previewLoading}
         <div class="panel reviewer-preview-state" aria-live="polite"><div class="preview-skeleton"></div><p class="muted">Loading protected document…</p></div>
       {:else if previewError}
@@ -321,155 +532,500 @@
         </section>
       {/if}
     {:else if tab === 'payments'}
-      <table class="omn-table">
-        <thead>
-          <tr>
-            <th>Masjid</th>
-            <th>Method</th>
-            <th>Account / UPI details</th>
-            <th>Status</th>
-            <th style="text-align: right;">Decision</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each overview.paymentReviews as pm (pm.id)}
+      <div class="table-card">
+        <table class="omn-table">
+          <thead>
             <tr>
-              <td>
-                <strong>{pm.masjidName}</strong>
-                <div class="muted">{pm.masjidCity}</div>
-              </td>
-              <td>{pm.label} ({pm.type})</td>
-              <td class="num">
-                {pm.details.upiId || `${pm.details.bankName || ''} ${pm.details.accountNumber || ''} ${pm.details.ifsc || ''}`}
-              </td>
-              <td><span class="badge" class:badge-verified={pm.status === 'verified'}>{pm.status}</span></td>
-              <td style="text-align: right;">
-                {#if pm.status === 'pending'}
-                  <div style="display: inline-flex; gap: 6px;">
-                    <button type="button" class="btn btn-primary btn-sm" onclick={() => decidePayment(pm.id, 'verified')}>
-                      Approve
-                    </button>
-                    <button type="button" class="btn btn-sm" onclick={() => decidePayment(pm.id, 'rejected')}>
-                      Reject
-                    </button>
-                  </div>
-                {:else}
-                  <span class="muted">Reviewed</span>
-                {/if}
-              </td>
+              <th>Masjid</th>
+              <th>Method</th>
+              <th>Account / UPI details</th>
+              <th>Status</th>
+              <th style="text-align: right;">Decision</th>
             </tr>
-          {/each}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {#each overview.paymentReviews as pm (pm.id)}
+              <tr>
+                <td>
+                  <strong>{pm.masjidName}</strong>
+                  <div class="muted">{pm.masjidCity}</div>
+                </td>
+                <td>{pm.label} ({pm.type})</td>
+                <td class="num">
+                  {pm.details.upiId || `${pm.details.bankName || ''} ${pm.details.accountNumber || ''} ${pm.details.ifsc || ''}`}
+                </td>
+                <td><span class="badge" class:badge-verified={pm.status === 'verified'}>{pm.status}</span></td>
+                <td style="text-align: right;">
+                  {#if pm.status === 'pending'}
+                    <div style="display: inline-flex; gap: 6px;">
+                      <button type="button" class="btn btn-primary btn-sm" onclick={() => decidePayment(pm.id, 'verified')}>
+                        Approve
+                      </button>
+                      <button type="button" class="btn btn-sm" onclick={() => decidePayment(pm.id, 'rejected')}>
+                        Reject
+                      </button>
+                    </div>
+                  {:else}
+                    <span class="muted">Reviewed</span>
+                  {/if}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
     {:else if tab === 'reports'}
-      <table class="omn-table">
-        <thead>
-          <tr>
-            <th>Target</th>
-            <th>Reporter</th>
-            <th>Reason &amp; details</th>
-            <th>Status</th>
-            <th style="text-align: right;">Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each overview.reports as rep (rep.id)}
+      <div class="table-card">
+        <table class="omn-table">
+          <thead>
             <tr>
-              <td>{rep.targetType}</td>
-              <td>{rep.reporterName}</td>
-              <td>
-                <strong>{rep.reason}</strong>
-                {#if rep.details}<div class="muted">{rep.details}</div>{/if}
-              </td>
-              <td><span class="badge">{rep.status}</span></td>
-              <td style="text-align: right;">
-                {#if rep.status === 'open'}
-                  <div style="display: inline-flex; gap: 6px;">
-                    <button type="button" class="btn btn-primary btn-sm" onclick={() => resolveReport(rep.id, 'resolved')}>
-                      Resolve
-                    </button>
-                    <button type="button" class="btn btn-sm" onclick={() => resolveReport(rep.id, 'dismissed')}>
-                      Dismiss
-                    </button>
-                  </div>
-                {:else}
-                  <span class="muted">Closed</span>
-                {/if}
-              </td>
+              <th>Target</th>
+              <th>Reporter</th>
+              <th>Reason &amp; details</th>
+              <th>Status</th>
+              <th style="text-align: right;">Action</th>
             </tr>
-          {/each}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {#each overview.reports as rep (rep.id)}
+              <tr>
+                <td>{rep.targetType}</td>
+                <td>{rep.reporterName}</td>
+                <td>
+                  <strong>{rep.reason}</strong>
+                  {#if rep.details}<div class="muted">{rep.details}</div>{/if}
+                </td>
+                <td><span class="badge">{rep.status}</span></td>
+                <td style="text-align: right;">
+                  {#if rep.status === 'open'}
+                    <div style="display: inline-flex; gap: 6px;">
+                      <button type="button" class="btn btn-primary btn-sm" onclick={() => resolveReport(rep.id, 'resolved')}>
+                        Resolve
+                      </button>
+                      <button type="button" class="btn btn-sm" onclick={() => resolveReport(rep.id, 'dismissed')}>
+                        Dismiss
+                      </button>
+                    </div>
+                  {:else}
+                    <span class="muted">Closed</span>
+                  {/if}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
     {:else if tab === 'masjids'}
-      <table class="omn-table">
-        <thead>
-          <tr>
-            <th>Masjid</th>
-            <th>City</th>
-            <th>Status</th>
-            <th style="text-align: right;">Moderation</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each overview.masjids as m (m.id)}
+      <div class="table-card">
+        <table class="omn-table">
+          <thead>
             <tr>
-              <td><a href="/masjid/{m.slug}">{m.name}</a></td>
-              <td>{m.city}</td>
-              <td><span class="badge" class:badge-verified={m.status === 'verified'}>{m.status}</span></td>
-              <td style="text-align: right;">
-                {#if m.status === 'suspended'}
-                  <button type="button" class="btn btn-primary btn-sm" onclick={() => toggleSuspend(m.id, false)}>
-                    Restore
-                  </button>
-                {:else}
-                  <button type="button" class="btn btn-sm" onclick={() => toggleSuspend(m.id, true)}>
-                    Suspend
-                  </button>
-                {/if}
-              </td>
+              <th>Masjid</th>
+              <th>City</th>
+              <th>Status</th>
+              <th style="text-align: right;">Moderation</th>
             </tr>
-          {/each}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {#each overview.masjids as m (m.id)}
+              <tr>
+                <td><a href="/masjid/{m.slug}">{m.name}</a></td>
+                <td>{m.city}</td>
+                <td><span class="badge" class:badge-verified={m.status === 'verified'}>{m.status}</span></td>
+                <td style="text-align: right;">
+                  {#if m.status === 'suspended'}
+                    <button type="button" class="btn btn-primary btn-sm" onclick={() => toggleSuspend(m.id, false)}>
+                      Restore
+                    </button>
+                  {:else}
+                    <button type="button" class="btn btn-sm" onclick={() => toggleSuspend(m.id, true)}>
+                      Suspend
+                    </button>
+                  {/if}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {:else if tab === 'launchgood'}
+      <div class="lg-admin-stack" data-testid="admin-launchgood-panel">
+        <!-- Connection Status -->
+        <section class="panel">
+          <div class="lg-status-head">
+            <div>
+              <h2>LaunchGood read-only connector</h2>
+              <p class="muted" style="font-size: 14px; margin-top: 4px;">
+                Staff-only curation of public LaunchGood campaigns. OMN never creates or modifies LaunchGood campaigns, and masjid managers cannot access this integration.
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm btn-pill" onclick={refreshLaunchGoodAdmin} disabled={lgLoading}>
+              {lgLoading ? 'Refreshing…' : 'Refresh status'}
+            </button>
+          </div>
+
+          {#if lgStatus}
+            <div class="lg-status-grid">
+              <div class="status-cell">
+                <span class="muted">Connection</span>
+                <div>
+                  {#if lgStatus.configured}
+                    <span class="badge badge-verified">Credentials configured</span>
+                  {:else}
+                    <span class="badge">Not configured</span>
+                  {/if}
+                </div>
+              </div>
+              <div class="status-cell">
+                <span class="muted">Read-only scopes</span>
+                <div class="num">{lgStatus.scopes.join(', ')}</div>
+              </div>
+              <div class="status-cell">
+                <span class="muted">OAuth token cache</span>
+                <div class="num">
+                  {lgStatus.tokenCached && lgStatus.tokenExpiresAt
+                    ? `Active until ${new Date(lgStatus.tokenExpiresAt).toLocaleTimeString()}`
+                    : 'Idle (fetches on demand)'}
+                </div>
+              </div>
+              <div class="status-cell">
+                <span class="muted">Hourly rate limit</span>
+                <div class="num">
+                  {#if lgStatus.rateLimit && lgStatus.rateLimit.remaining !== null}
+                    {lgStatus.rateLimit.remaining} / {lgStatus.rateLimit.limit ?? '?'} remaining
+                  {:else}
+                    No upstream calls yet
+                  {/if}
+                </div>
+              </div>
+            </div>
+
+            {#if !lgStatus.configured}
+              <div class="notice" style="margin-top: 14px;">
+                <strong>Setup needed:</strong>
+                <span>
+                  Set <code>LAUNCHGOOD_CLIENT_ID</code> and <code>LAUNCHGOOD_CLIENT_SECRET</code> in Replit Secrets (or your server environment variables on your own host), then restart the API server. Never commit credentials or expose them in browser code.
+                </span>
+              </div>
+            {/if}
+          {/if}
+        </section>
+
+        {#if lgError}
+          <div class="notice" role="alert">
+            <strong>!</strong>
+            <span>{lgError}</span>
+          </div>
+        {/if}
+
+        <!-- Search Public LaunchGood Campaigns -->
+        <section class="panel">
+          <h3 style="margin-bottom: 12px;">Search public LaunchGood campaigns</h3>
+          <form
+            class="lg-search-form"
+            onsubmit={(e) => {
+              e.preventDefault()
+              searchLaunchGood(0)
+            }}
+          >
+            <input
+              class="input"
+              style="flex: 1; min-width: 220px;"
+              type="search"
+              bind:value={lgQuery}
+              placeholder="Search LaunchGood campaigns (e.g. masjid, iftar, water)..."
+            />
+            <select class="select" style="width: 190px;" bind:value={lgCategory} aria-label="Category">
+              {#each lgCategories as cat}
+                <option value={cat.value}>{cat.label}</option>
+              {/each}
+            </select>
+            <select class="select" style="width: 170px;" bind:value={lgSort} aria-label="Sort order">
+              <option value="">Sort: Relevance</option>
+              <option value="almost_funded">Almost funded</option>
+              <option value="newest">Newest</option>
+              <option value="needs_love">Needs love</option>
+              <option value="ending_soon">Ending soon</option>
+            </select>
+            <label class="check-inline">
+              <input type="checkbox" bind:checked={lgZakatOnly} />
+              <span>Zakat verified</span>
+            </label>
+            <button type="submit" class="btn btn-primary btn-sm btn-pill" disabled={lgSearching || !lgStatus?.configured}>
+              {lgSearching ? 'Searching…' : 'Search LaunchGood'}
+            </button>
+          </form>
+
+          {#if lgSearchResults.length > 0}
+            <div class="table-card" style="margin-top: 16px;">
+              <table class="omn-table">
+                <thead>
+                  <tr>
+                    <th>Campaign</th>
+                    <th>Organization</th>
+                    <th>Progress</th>
+                    <th style="text-align: right;">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {#each lgSearchResults as camp (camp.id)}
+                    <tr>
+                      <td>
+                        <a href={camp.url} target="_blank" rel="noopener noreferrer" style="font-weight: 600;">
+                          {camp.name} &#8599;
+                        </a>
+                        <div class="muted" style="font-size: 12px; margin-top: 2px;">
+                          ID {camp.id} · {camp.status}{#if camp.zakatVerified} · Zakat verified{/if}
+                        </div>
+                      </td>
+                      <td>
+                        <div>{camp.organization?.name || camp.creatorName || '—'}</div>
+                        {#if camp.location}
+                          <div class="muted" style="font-size: 12px;">{camp.location}</div>
+                        {/if}
+                      </td>
+                      <td class="num">
+                        <div>
+                          <strong>{formatMoney(camp.raised.amountMinor, camp.raised.currency)}</strong>
+                          {#if camp.goal}
+                            <span class="muted"> / {formatMoney(camp.goal.amountMinor, camp.goal.currency)}</span>
+                          {/if}
+                        </div>
+                        <div class="muted" style="font-size: 12px;">
+                          {camp.fundedPercentage}% · {camp.donationCount.toLocaleString()} donors
+                        </div>
+                      </td>
+                      <td style="text-align: right;">
+                        {#if camp.isFeatured}
+                          <span class="badge badge-verified">Featured</span>
+                        {:else}
+                          <button
+                            type="button"
+                            class="btn btn-primary btn-sm btn-pill"
+                            disabled={lgBusyId === camp.id}
+                            onclick={() => featureLaunchGoodCampaign(camp)}
+                          >
+                            {lgBusyId === camp.id ? 'Saving…' : 'Feature on OMN'}
+                          </button>
+                        {/if}
+                      </td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
+
+            {#if lgSearchMeta}
+              <div class="lg-pager">
+                <span class="muted num" style="font-size: 13px;">
+                  Showing offset {lgSearchMeta.offset} (page size {lgSearchMeta.limit})
+                </span>
+                <div style="display: flex; gap: 8px;">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-pill"
+                    disabled={lgSearching || lgSearchMeta.offset === 0}
+                    onclick={() => searchLaunchGood(Math.max(0, (lgSearchMeta?.offset ?? 0) - (lgSearchMeta?.limit ?? 12)))}
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-pill"
+                    disabled={lgSearching || !lgSearchMeta.hasMore}
+                    onclick={() => searchLaunchGood((lgSearchMeta?.offset ?? 0) + (lgSearchMeta?.limit ?? 12))}
+                  >
+                    Next page
+                  </button>
+                </div>
+              </div>
+            {/if}
+          {/if}
+        </section>
+
+        <!-- Featured Campaigns Currently Shown on OMN -->
+        <section class="panel">
+          <h3 style="margin-bottom: 12px;">Featured on OMN ({lgFeatured.length})</h3>
+          {#if lgFeatured.length === 0}
+            <p class="muted">No LaunchGood campaigns are featured yet. Use the search box above to curate public campaigns.</p>
+          {:else}
+            <div class="table-card">
+              <table class="omn-table">
+                <thead>
+                  <tr>
+                    <th>Campaign</th>
+                    <th>Raised / Goal</th>
+                    <th>Last synced</th>
+                    <th style="text-align: right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {#each lgFeatured as camp (camp.id)}
+                    <tr>
+                      <td>
+                        <a href={camp.url} target="_blank" rel="noopener noreferrer" style="font-weight: 600;">
+                          {camp.name} &#8599;
+                        </a>
+                        <div class="muted" style="font-size: 12px;">
+                          {camp.organization?.name || camp.creatorName || 'LaunchGood'} · ID {camp.externalId}
+                        </div>
+                      </td>
+                      <td class="num">
+                        <strong>{formatMoney(camp.raised.amountMinor, camp.raised.currency)}</strong>
+                        {#if camp.goal}
+                          <span class="muted"> / {formatMoney(camp.goal.amountMinor, camp.goal.currency)}</span>
+                        {/if}
+                        <div class="muted" style="font-size: 12px;">{camp.donationCount.toLocaleString()} donors</div>
+                      </td>
+                      <td class="num muted" style="font-size: 13px;">
+                        {new Date(camp.lastSyncedAt).toLocaleString()}
+                      </td>
+                      <td style="text-align: right;">
+                        <div style="display: inline-flex; gap: 6px;">
+                          <button
+                            type="button"
+                            class="btn btn-sm btn-pill"
+                            disabled={lgBusyId === camp.id || !lgStatus?.configured}
+                            onclick={() => syncFeaturedCampaign(camp.id)}
+                          >
+                            Sync live
+                          </button>
+                          <button
+                            type="button"
+                            class="btn btn-sm btn-pill"
+                            disabled={lgBusyId === camp.id}
+                            onclick={() => removeFeaturedCampaign(camp.id, camp.externalId)}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
+          {/if}
+        </section>
+      </div>
     {:else if tab === 'audit'}
-      <table class="omn-table">
-        <thead>
-          <tr>
-            <th>Timestamp (UTC)</th>
-            <th>Actor</th>
-            <th>Action</th>
-            <th>Entity</th>
-            <th>Change</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each overview.auditLogs as log (log.id)}
+      <div class="table-card">
+        <table class="omn-table">
+          <thead>
             <tr>
-              <td class="num muted">{new Date(log.createdAt).toISOString().replace('T', ' ').slice(0, 19)}</td>
-              <td>{log.actorEmail}</td>
-              <td><strong>{log.action}</strong></td>
-              <td>{log.entityType}</td>
-              <td class="muted">{JSON.stringify(log.afterJson)}</td>
+              <th>Timestamp (UTC)</th>
+              <th>Actor</th>
+              <th>Action</th>
+              <th>Entity</th>
+              <th>Change</th>
             </tr>
-          {/each}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {#each overview.auditLogs as log (log.id)}
+              <tr>
+                <td class="num muted">{new Date(log.createdAt).toISOString().replace('T', ' ').slice(0, 19)}</td>
+                <td>{log.actorEmail}</td>
+                <td><strong>{log.action}</strong></td>
+                <td>{log.entityType}</td>
+                <td class="muted">{JSON.stringify(log.afterJson)}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
     {/if}
   {/if}
 </div>
 
 <style>
+  .admin-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
   .tab-bar {
     display: flex;
     gap: 8px;
     flex-wrap: wrap;
-    margin: 18px 0 16px;
+    margin: 20px 0 18px;
     padding-bottom: 14px;
-    border-bottom: 1px solid var(--line-strong);
+    border-bottom: 1px solid var(--line);
   }
+
+  .table-card {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    overflow-x: auto;
+    background: var(--surface);
+    box-shadow: var(--shadow-xs);
+  }
+
+  .lg-admin-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .lg-status-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .lg-status-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+
+  .status-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  .lg-search-form {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .check-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  .lg-pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+
   .reviewer-preview { margin-top: 16px; }
   .preview-head, .preview-head > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-  .reviewer-preview iframe { display: block; width: 100%; height: 620px; margin-top: 14px; border: 1px solid var(--line); }
+  .reviewer-preview iframe { display: block; width: 100%; height: 620px; margin-top: 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
   .reviewer-preview img { display: block; max-width: 100%; max-height: 620px; margin: 14px auto 0; object-fit: contain; }
-  .preview-skeleton { height: 170px; background: var(--ink-wash); margin-bottom: 10px; }
+  .preview-skeleton { height: 170px; background: var(--surface-muted); border-radius: var(--radius-sm); margin-bottom: 10px; }
+
+  @media (max-width: 900px) {
+    .lg-status-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
 </style>
