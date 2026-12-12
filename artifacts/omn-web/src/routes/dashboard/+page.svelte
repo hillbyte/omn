@@ -10,6 +10,7 @@
     parsePhoneNumberDraft,
     type PhoneCountryCode,
   } from '$lib/phone'
+  import { groupRecords } from '$lib/table-groups'
 
   interface UserInfo {
     id: string
@@ -172,6 +173,49 @@
   let registrationSummary = $state<{ name: string; status: string; submittedAt: string } | null>(null)
 
   const registerSteps = ['Masjid details', 'Location', 'Contact & payment', 'Review']
+  const eventContributionGroups = $derived(
+    groupRecords(eventContributions, [
+      { key: 'pending', label: 'Needs confirmation', matches: (row) => row.status === 'pending' },
+      { key: 'confirmed', label: 'Confirmed', matches: (row) => row.status === 'confirmed' },
+      { key: 'rejected', label: 'Rejected', matches: (row) => row.status === 'rejected' },
+    ]),
+  )
+  const claimGroups = $derived(
+    groupRecords(inbox, [
+      {
+        key: 'needs_confirmation',
+        label: 'Needs confirmation',
+        matches: (row) => row.status === 'paid' || row.status === 'pledged',
+      },
+      {
+        key: 'completed',
+        label: 'Completed or cancelled',
+        matches: (row) => row.status === 'confirmed' || row.status === 'cancelled',
+      },
+    ]),
+  )
+  const eventPostGroups = $derived(
+    groupRecords(masjidDetail?.events ?? [], [
+      { key: 'active', label: 'Public posts', matches: (row: any) => row.status === 'active' },
+      { key: 'archived', label: 'Archived posts', matches: (row: any) => row.status !== 'active' },
+    ]),
+  )
+  const documentGroups = $derived(
+    groupRecords(docs, [
+      { key: 'trust_registration', label: 'Trust registration', matches: (doc) => doc.docType === 'trust_registration' },
+      { key: 'utility_bill', label: 'Utility bills', matches: (doc) => doc.docType === 'utility_bill' },
+      { key: 'committee_id', label: 'Committee IDs', matches: (doc) => doc.docType === 'committee_id' },
+      { key: 'bank_proof', label: 'Bank proof', matches: (doc) => doc.docType === 'bank_proof' },
+      { key: 'other', label: 'Other documents', matches: (doc) => doc.docType === 'other' },
+    ]),
+  )
+  const paymentMethodGroups = $derived(
+    groupRecords(masjidDetail?.paymentMethods ?? [], [
+      { key: 'pending', label: 'Pending review', matches: (method: any) => method.status === 'pending' },
+      { key: 'verified', label: 'Verified', matches: (method: any) => method.status === 'verified' },
+      { key: 'rejected', label: 'Rejected', matches: (method: any) => method.status === 'rejected' },
+    ]),
+  )
 
   function canManageMasjid(role: string | undefined): boolean {
     return role === 'owner' || role === 'manager'
@@ -1319,7 +1363,7 @@
       {#if eventContributions.length > 0}
         <h3 style="margin-bottom: 10px;">Event and fundraiser transfers</h3>
         <div class="table-card">
-          <table class="omn-table">
+          <table class="omn-table manager-transfers-table">
             <thead>
               <tr>
                 <th>Event</th>
@@ -1331,46 +1375,55 @@
                 <th style="text-align: right;">Action</th>
               </tr>
             </thead>
-            <tbody>
-              {#each eventContributions as contribution (contribution.id)}
-                <tr>
-                  <td>{contribution.eventTitle}</td>
-                  <td>{contribution.donorName}</td>
-                  <td class="num">{formatMoney(contribution.amountMinor, contribution.currency)}</td>
-                  <td>{contribution.paymentMethodLabel}</td>
-                  <td class="num">{contribution.paymentRef}</td>
-                  <td>
-                    <span class="badge" class:badge-verified={contribution.status === 'confirmed'}>
-                      {contribution.status === 'pending' ? 'Awaiting confirmation' : contribution.status}
-                    </span>
-                  </td>
-                  <td style="text-align: right;">
-                    {#if contribution.status === 'pending'}
-                      <div style="display: inline-flex; gap: 6px;">
-                        <button
-                          type="button"
-                          class="btn btn-primary btn-sm"
-                          disabled={reviewingContributionId === contribution.id}
-                          onclick={() => reviewEventContribution(contribution.id, 'confirm')}
-                        >
-                          Confirm receipt
-                        </button>
-                        <button
-                          type="button"
-                          class="btn btn-sm"
-                          disabled={reviewingContributionId === contribution.id}
-                          onclick={() => reviewEventContribution(contribution.id, 'reject')}
-                        >
-                          Reject
-                        </button>
-                      </div>
-                    {:else}
-                      <span class="muted">Reviewed</span>
-                    {/if}
-                  </td>
+            {#each eventContributionGroups as group (group.key)}
+              <tbody>
+                <tr class="table-group-heading" data-testid="manager-event-contribution-group-{group.key}">
+                  <th scope="rowgroup" colspan="7">
+                    <div><span>{group.label}</span><span class="table-group-count">{group.rows.length}</span></div>
+                  </th>
                 </tr>
-              {/each}
-            </tbody>
+                {#each group.rows as contribution (contribution.id)}
+                  <tr data-testid="manager-event-contribution-{contribution.id}">
+                    <td>{contribution.eventTitle}</td>
+                    <td>{contribution.donorName}</td>
+                    <td class="num">{formatMoney(contribution.amountMinor, contribution.currency)}</td>
+                    <td>{contribution.paymentMethodLabel}</td>
+                    <td class="num">{contribution.paymentRef}</td>
+                    <td>
+                      <span class="badge" class:badge-verified={contribution.status === 'confirmed'}>
+                        {contribution.status === 'pending' ? 'Awaiting confirmation' : contribution.status}
+                      </span>
+                    </td>
+                    <td style="text-align: right;">
+                      {#if contribution.status === 'pending'}
+                        <div class="table-actions">
+                          <button
+                            type="button"
+                            class="btn btn-primary btn-sm"
+                            data-testid="confirm-event-contribution-{contribution.id}"
+                            disabled={reviewingContributionId === contribution.id}
+                            onclick={() => reviewEventContribution(contribution.id, 'confirm')}
+                          >
+                            Confirm receipt
+                          </button>
+                          <button
+                            type="button"
+                            class="btn btn-sm"
+                            data-testid="reject-event-contribution-{contribution.id}"
+                            disabled={reviewingContributionId === contribution.id}
+                            onclick={() => reviewEventContribution(contribution.id, 'reject')}
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      {:else}
+                        <span class="muted">Reviewed</span>
+                      {/if}
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            {/each}
           </table>
         </div>
       {/if}
@@ -1378,7 +1431,7 @@
       {#if inbox.length > 0}
         <h3 style="margin: 20px 0 10px;">Ramadan night claims</h3>
         <div class="table-card">
-        <table class="omn-table">
+        <table class="omn-table manager-claims-table">
           <thead>
             <tr>
               <th>Night</th>
@@ -1389,39 +1442,46 @@
               <th style="text-align: right;">Action</th>
             </tr>
           </thead>
-          <tbody>
-            {#each inbox as cl (cl.id)}
-              <tr>
-                <td class="num">Night {cl.dayNumber} ({cl.date})</td>
-                <td>{cl.donorName}</td>
-                <td class="num">
-                  {cl.kind === 'money'
-                    ? formatMoney(cl.amountMinor, cl.currency)
-                    : `${cl.quantity} ${cl.kind}`}
-                </td>
-                <td class="muted">{cl.paymentRef || '—'}</td>
-                <td>
-                  <span class="badge" class:badge-verified={cl.status === 'confirmed'}>
-                    {cl.status}
-                  </span>
-                </td>
-                <td style="text-align: right;">
-                  {#if cl.status === 'pledged' || cl.status === 'paid'}
-                    <div style="display: inline-flex; gap: 6px;">
-                      <button type="button" class="btn btn-primary btn-sm" onclick={() => confirmClaim(cl.id)}>
-                        Confirm
-                      </button>
-                      <button type="button" class="btn btn-sm" onclick={() => cancelClaim(cl.id)}>
-                        Cancel
-                      </button>
-                    </div>
-                  {:else}
-                    <span class="muted">Done</span>
-                  {/if}
-                </td>
+          {#each claimGroups as group (group.key)}
+            <tbody>
+              <tr class="table-group-heading" data-testid="manager-claim-group-{group.key}">
+                <th scope="rowgroup" colspan="6">
+                  <div><span>{group.label}</span><span class="table-group-count">{group.rows.length}</span></div>
+                </th>
               </tr>
-            {/each}
-          </tbody>
+              {#each group.rows as cl (cl.id)}
+                <tr data-testid="manager-claim-{cl.id}">
+                  <td class="num">Night {cl.dayNumber} ({cl.date})</td>
+                  <td>{cl.donorName}</td>
+                  <td class="num">
+                    {cl.kind === 'money'
+                      ? formatMoney(cl.amountMinor, cl.currency)
+                      : `${cl.quantity} ${cl.kind}`}
+                  </td>
+                  <td class="muted">{cl.paymentRef || '—'}</td>
+                  <td>
+                    <span class="badge" class:badge-verified={cl.status === 'confirmed'}>
+                      {cl.status}
+                    </span>
+                  </td>
+                  <td style="text-align: right;">
+                    {#if cl.status === 'pledged' || cl.status === 'paid'}
+                      <div class="table-actions">
+                        <button type="button" class="btn btn-primary btn-sm" data-testid="confirm-claim-{cl.id}" onclick={() => confirmClaim(cl.id)}>
+                          Confirm
+                        </button>
+                        <button type="button" class="btn btn-sm" data-testid="cancel-claim-{cl.id}" onclick={() => cancelClaim(cl.id)}>
+                          Cancel
+                        </button>
+                      </div>
+                    {:else}
+                      <span class="muted">Done</span>
+                    {/if}
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          {/each}
         </table>
         </div>
       {/if}
@@ -1514,24 +1574,47 @@
             {:else}
               <p class="muted">Archive a post to remove it from public pages. Its giving history stays in your records.</p>
             {/if}
-            <ul>
-              {#each masjidDetail?.events ?? [] as ev (ev.id)}
-                <li data-testid="manager-post-{ev.id}">
-                  <div>
-                    <strong>{ev.title}</strong>
-                    <span class="muted">{ev.type.replaceAll('_', ' ')} · {ev.status === 'active' ? 'Public' : 'Archived'}</span>
-                  </div>
-                  {#if ev.status === 'active'}
-                    <div class="manager-post-actions">
-                      <button type="button" class="btn btn-sm" data-testid="edit-post-{ev.id}" onclick={() => editEvent(ev)}>Edit post</button>
-                      <button type="button" class="btn btn-sm btn-danger" data-testid="archive-post-{ev.id}" onclick={() => archiveEvent(ev)}>Archive</button>
-                    </div>
-                  {:else}
-                    <span class="badge">Archived · history retained</span>
-                  {/if}
-                </li>
-              {/each}
-            </ul>
+            {#if eventPostGroups.length === 0}
+              <p class="muted" style="margin-top: 8px;">No posts recorded for this masjid yet.</p>
+            {:else}
+              <div class="table-card">
+              <table class="omn-table manager-events-table">
+                  <thead>
+                    <tr><th>Post</th><th>Category</th><th>Status</th><th>Actions</th></tr>
+                  </thead>
+                  {#each eventPostGroups as group (group.key)}
+                    <tbody>
+                      <tr class="table-group-heading" data-testid="manager-post-group-{group.key}">
+                        <th scope="rowgroup" colspan="4">
+                          <div><span>{group.label}</span><span class="table-group-count">{group.rows.length}</span></div>
+                        </th>
+                      </tr>
+                      {#each group.rows as ev (ev.id)}
+                        <tr data-testid="manager-post-{ev.id}">
+                          <td><strong>{ev.title}</strong></td>
+                          <td>{ev.type.replaceAll('_', ' ')}</td>
+                          <td>
+                            <span class="badge" class:badge-verified={ev.status === 'active'}>
+                              {ev.status === 'active' ? 'Public' : 'Archived'}
+                            </span>
+                          </td>
+                          <td>
+                            {#if ev.status === 'active'}
+                              <div class="table-actions">
+                                <button type="button" class="btn btn-sm" data-testid="edit-post-{ev.id}" onclick={() => editEvent(ev)}>Edit post</button>
+                                <button type="button" class="btn btn-sm btn-danger" data-testid="archive-post-{ev.id}" onclick={() => archiveEvent(ev)}>Archive</button>
+                              </div>
+                            {:else}
+                              <span class="muted">History retained</span>
+                            {/if}
+                          </td>
+                        </tr>
+                      {/each}
+                    </tbody>
+                  {/each}
+                </table>
+              </div>
+            {/if}
           </section>
         </div>
 
@@ -1622,7 +1705,7 @@
             <div class="panel"><p class="muted">No documents uploaded yet.</p></div>
           {:else}
             <div class="table-card">
-            <table class="omn-table">
+            <table class="omn-table manager-documents-table">
               <thead>
                 <tr>
                   <th>Type</th>
@@ -1631,40 +1714,48 @@
                   <th style="text-align: right;">Actions</th>
                 </tr>
               </thead>
-              <tbody>
-                {#each docs as doc (doc.id)}
-                  <tr>
-                    <td><span class="badge">{doc.docType.replace('_', ' ')}</span></td>
-                    <td>{doc.fileName}</td>
-                    <td class="num muted">{Math.max(1, Math.round(doc.sizeBytes / 1024))} KB</td>
-                    <td style="text-align: right;">
-                      <div style="display: inline-flex; gap: 6px;">
-                        <button
-                          data-testid="preview-document-{doc.id}"
-                          type="button"
-                          class="btn btn-sm"
-                          onclick={() => previewDocument(doc)}
-                        >
-                          Preview / download
-                        </button>
-                        <button
-                          type="button"
-                          class="btn btn-sm"
-                          onclick={() => {
-                            replaceDocId = doc.id
-                            newDocType = doc.docType as typeof newDocType
-                          }}
-                        >
-                          Replace
-                        </button>
-                        <button type="button" class="btn btn-sm" onclick={() => removeDocument(doc.id)}>
-                          Remove
-                        </button>
-                      </div>
-                    </td>
+              {#each documentGroups as group (group.key)}
+                <tbody>
+                  <tr class="table-group-heading" data-testid="manager-document-group-{group.key}">
+                    <th scope="rowgroup" colspan="4">
+                      <div><span>{group.label}</span><span class="table-group-count">{group.rows.length}</span></div>
+                    </th>
                   </tr>
-                {/each}
-              </tbody>
+                  {#each group.rows as doc (doc.id)}
+                    <tr data-testid="manager-document-{doc.id}">
+                      <td><span class="badge">{doc.docType.replace('_', ' ')}</span></td>
+                      <td>{doc.fileName}</td>
+                      <td class="num muted">{Math.max(1, Math.round(doc.sizeBytes / 1024))} KB</td>
+                      <td>
+                        <div class="table-actions">
+                          <button
+                            data-testid="preview-document-{doc.id}"
+                            type="button"
+                            class="btn btn-sm"
+                            onclick={() => previewDocument(doc)}
+                          >
+                            Preview / download
+                          </button>
+                          <button
+                            type="button"
+                            class="btn btn-sm"
+                            data-testid="replace-document-{doc.id}"
+                            onclick={() => {
+                              replaceDocId = doc.id
+                              newDocType = doc.docType as typeof newDocType
+                            }}
+                          >
+                            Replace
+                          </button>
+                          <button type="button" class="btn btn-sm" data-testid="remove-document-{doc.id}" onclick={() => removeDocument(doc.id)}>
+                            Remove
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  {/each}
+                </tbody>
+              {/each}
             </table>
             </div>
           {/if}
@@ -1767,7 +1858,7 @@
             </div>
           {/if}
           <div class="table-card">
-          <table class="omn-table">
+          <table class="omn-table manager-payment-methods-table">
             <thead>
               <tr>
                 <th>Label</th>
@@ -1776,16 +1867,23 @@
                 <th>Status</th>
               </tr>
             </thead>
-            <tbody>
-              {#each masjidDetail.paymentMethods as pm (pm.id)}
-                <tr>
-                  <td>{pm.label}</td>
-                  <td>{pm.type}</td>
-                  <td class="num">{pm.details.upiId || pm.details.accountNumber || pm.details.paymentUrl || '—'}</td>
-                  <td><span class="badge" class:badge-verified={pm.status === 'verified'}>{pm.status}</span></td>
+            {#each paymentMethodGroups as group (group.key)}
+              <tbody>
+                <tr class="table-group-heading" data-testid="manager-payment-group-{group.key}">
+                  <th scope="rowgroup" colspan="4">
+                    <div><span>{group.label}</span><span class="table-group-count">{group.rows.length}</span></div>
+                  </th>
                 </tr>
-              {/each}
-            </tbody>
+                {#each group.rows as pm (pm.id)}
+                  <tr data-testid="manager-payment-method-{pm.id}">
+                    <td>{pm.label}</td>
+                    <td>{pm.type}</td>
+                    <td class="num">{pm.details.upiId || pm.details.accountNumber || pm.details.paymentUrl || '—'}</td>
+                    <td><span class="badge" class:badge-verified={pm.status === 'verified'}>{pm.status}</span></td>
+                  </tr>
+                {/each}
+              </tbody>
+            {/each}
           </table>
           </div>
           {#if masjidDetail.paymentMethods.length === 0}
@@ -2019,11 +2117,36 @@
   .manager-workspace :global(.eyebrow) { color:var(--color-accent); }
   .manager-workspace :global(.table-card) { overflow-x:auto; }
   .manager-workspace :global(.omn-table th) { background:var(--color-lime-soft); color:var(--color-forest); }
+  .manager-workspace :global(.omn-table) { font-size:13px; }
+  .manager-workspace :global(.omn-table th),
+  .manager-workspace :global(.omn-table td) { padding:9px 10px; }
+  .manager-workspace :global(.omn-table td) { overflow-wrap:anywhere; }
+  .manager-workspace :global(.omn-table .num) { white-space:nowrap; }
   .manager-workspace :global(.omn-table tbody tr:hover) { background:var(--color-paper-2); }
-  @media (max-width:900px) {
+  .manager-workspace :global(.manager-transfers-table) { min-width:980px; }
+  .manager-workspace :global(.manager-claims-table) { min-width:820px; }
+  .manager-workspace :global(.manager-events-table) { min-width:600px; }
+  .manager-workspace :global(.manager-documents-table) { min-width:720px; }
+  .manager-workspace :global(.manager-payment-methods-table) { min-width:620px; }
+  .manager-workspace :global(.table-actions) { display:flex; align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:6px; }
+  .manager-workspace :global(.table-actions .btn) { white-space:normal; }
+  @media (max-width:1100px) {
     .manager-layout { grid-template-columns:minmax(0,1fr); gap:14px; }
     .manager-rail { position:static; }
     .manager-workspace :global(.manager-nav) { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .manager-workspace :global(.table-card .omn-table th:last-child),
+    .manager-workspace :global(.table-card .omn-table td:last-child) {
+      position:sticky;
+      right:0;
+      z-index:1;
+    }
+    .manager-workspace :global(.table-card .omn-table th:last-child) {
+      z-index:2;
+      background:var(--color-lime-soft);
+    }
+    .manager-workspace :global(.table-card .omn-table td:last-child) { background:var(--color-surface); }
+    .manager-workspace :global(.table-card .omn-table tbody tr:hover td:last-child) { background:var(--color-paper-2); }
+    .manager-workspace :global(.table-card .omn-table .table-group-heading th) { position:static; z-index:auto; }
   }
   @media (max-width:720px) {
     .manager-workspace { padding-top:16px; padding-inline:16px; }
@@ -2111,11 +2234,6 @@
   }
   .manager-posts { margin-top: var(--space-lg); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-md); padding: var(--space-md); background: var(--color-surface); }
   .manager-posts h3 { font-size: var(--text-title); }
-  .manager-posts ul { list-style: none; margin: var(--space-xs) 0 0; padding: 0; }
-  .manager-posts li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); padding: var(--space-sm) 0; border-top: var(--rule-hair) solid var(--color-rule); }
-  .manager-posts li div { display: flex; flex-direction: column; gap: var(--space-3xs); }
-  .manager-posts li span { font-size: var(--text-xs); text-transform: capitalize; }
-  .manager-post-actions { display: flex; gap: var(--space-xs); flex-wrap: wrap; }
   .btn-danger { border-color: #b6473b; color: #96372d; }
   .btn-danger:hover { background: #fff0ed; }
   .manager-profile { display: flex; flex-direction: column; gap: var(--space-md); margin-top: var(--space-md); }
@@ -2172,6 +2290,5 @@
     .managed-masjids li, .invitation-inbox li, .team-invitations li { align-items: flex-start; flex-direction: column; }
     .profile-status, .profile-form-actions { align-items: stretch; flex-direction: column; }
     .profile-image-preview { max-height: 240px; }
-    .manager-post-actions { width: 100%; }
   }
 </style>

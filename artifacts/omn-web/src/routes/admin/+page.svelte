@@ -3,6 +3,7 @@
   import { apiBlob, apiFetch, formatMoney } from '$lib/api'
   import Mascot from '$lib/components/Mascot.svelte'
   import LaunchGoodLogo from '$lib/components/LaunchGoodLogo.svelte'
+  import { groupRecords } from '$lib/table-groups'
 
   interface LaunchGoodStatus {
     configured: boolean
@@ -94,6 +95,68 @@
     { value: 'women', label: 'Women' },
     { value: 'qurbani', label: 'Qurbani' },
   ]
+
+  const verificationGroups = $derived(
+    groupRecords(
+      overview?.cases ?? [],
+      [
+        {
+          key: 'needs_review',
+          label: 'Needs staff review',
+          matches: (record: any) => ['submitted', 'in_review'].includes(record.status),
+        },
+        { key: 'needs_info', label: 'Waiting for information', matches: (record: any) => record.status === 'needs_info' },
+        { key: 'approved', label: 'Approved', matches: (record: any) => record.status === 'approved' },
+        { key: 'rejected', label: 'Rejected', matches: (record: any) => record.status === 'rejected' },
+      ],
+      'Other verification statuses',
+    ),
+  )
+  const paymentReviewGroups = $derived(
+    groupRecords(
+      overview?.paymentReviews ?? [],
+      [
+        { key: 'pending', label: 'Needs review', matches: (record: any) => record.status === 'pending' },
+        { key: 'verified', label: 'Verified', matches: (record: any) => record.status === 'verified' },
+        { key: 'rejected', label: 'Rejected', matches: (record: any) => record.status === 'rejected' },
+      ],
+      'Other payment statuses',
+    ),
+  )
+  const reportGroups = $derived(
+    groupRecords(
+      overview?.reports ?? [],
+      [
+        { key: 'open', label: 'Open reports', matches: (record: any) => record.status === 'open' },
+        { key: 'resolved', label: 'Resolved', matches: (record: any) => record.status === 'resolved' },
+        { key: 'dismissed', label: 'Dismissed', matches: (record: any) => record.status === 'dismissed' },
+      ],
+      'Other report statuses',
+    ),
+  )
+  const masjidGroups = $derived(
+    groupRecords(
+      overview?.masjids ?? [],
+      [
+        { key: 'pending', label: 'Pending verification', matches: (record: any) => record.status === 'pending' },
+        { key: 'verified', label: 'Verified', matches: (record: any) => record.status === 'verified' },
+        { key: 'suspended', label: 'Suspended', matches: (record: any) => record.status === 'suspended' },
+      ],
+      'Other masjid statuses',
+    ),
+  )
+  const auditGroups = $derived.by(() => {
+    const logs = overview?.auditLogs ?? []
+    const entityTypes = [...new Set<string>(logs.map((log: any) => String(log.entityType || 'other')))].sort()
+    return groupRecords(
+      logs,
+      entityTypes.map((entityType) => ({
+        key: entityType,
+        label: entityType.replaceAll('_', ' '),
+        matches: (log: any) => String(log.entityType || 'other') === entityType,
+      })),
+    )
+  })
 
   async function loadAdmin() {
     loading = true
@@ -482,7 +545,7 @@
 
     {#if tab === 'cases'}
       <div class="table-card">
-        <table class="omn-table">
+        <table class="omn-table admin-cases-table">
           <thead>
             <tr>
               <th>Masjid &amp; contact</th>
@@ -491,56 +554,63 @@
               <th>Status &amp; actions</th>
             </tr>
           </thead>
-          <tbody>
-            {#each overview.cases as vc (vc.id)}
-              <tr>
-                <td>
-                  <strong>{vc.masjid?.name}</strong>
-                  <div class="muted">{vc.masjid?.city}, {vc.masjid?.address}</div>
-                  <div class="num" style="margin-top: 4px;">
-                    Phone: {vc.masjid?.phone || 'None'}, WhatsApp: {vc.masjid?.whatsapp || 'None'}
-                  </div>
-                </td>
-                <td>
-                  {#if vc.documents.length === 0}
-                    <span class="muted">None (or deleted on reject)</span>
-                  {:else}
-                    {#each vc.documents as doc (doc.id)}
-                      <div style="margin-bottom: 8px;" data-testid="review-document-{doc.id}">
-                        <span class="badge">{doc.docType}</span>
-                        <span style="margin-left: 4px;">{doc.fileName}</span>
-                        <button type="button" class="btn btn-sm" style="margin-left: 6px;" data-testid="review-preview-{doc.id}" onclick={() => previewDocument(doc, vc.masjid.id)}>Preview</button>
-                      </div>
-                    {/each}
-                  {/if}
-                </td>
-                <td style="min-width: 240px;">
-                  <textarea
-                    class="textarea"
-                    style="min-height: 64px; font-size: 14px;"
-                    bind:value={callNotesByCase[vc.id]}
-                    placeholder="Record landline/committee call notes..."
-                  ></textarea>
-                </td>
-                <td>
-                  <div style="margin-bottom: 8px;">
-                    <span class="badge" class:badge-verified={vc.status === 'approved'}>{vc.status}</span>
-                  </div>
-                  <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                    <button type="button" class="btn btn-primary btn-sm" onclick={() => decideCase(vc.id, 'approved')}>
-                      Approve
-                    </button>
-                    <button type="button" class="btn btn-sm" onclick={() => decideCase(vc.id, 'needs_info')}>
-                      Request info
-                    </button>
-                    <button type="button" class="btn btn-sm" onclick={() => decideCase(vc.id, 'rejected')}>
-                      Reject
-                    </button>
-                  </div>
-                </td>
+          {#each verificationGroups as group (group.key)}
+            <tbody>
+              <tr class="table-group-heading" data-testid="admin-case-group-{group.key}">
+                <th scope="rowgroup" colspan="4">
+                  <div><span>{group.label}</span><span class="table-group-count">{group.rows.length}</span></div>
+                </th>
               </tr>
-            {/each}
-          </tbody>
+              {#each group.rows as vc (vc.id)}
+                <tr data-testid="admin-case-{vc.id}">
+                  <td>
+                    <strong>{vc.masjid?.name}</strong>
+                    <div class="muted">{vc.masjid?.city}, {vc.masjid?.address}</div>
+                    <div class="num" style="margin-top: 4px;">
+                      Phone: {vc.masjid?.phone || 'None'}, WhatsApp: {vc.masjid?.whatsapp || 'None'}
+                    </div>
+                  </td>
+                  <td>
+                    {#if vc.documents.length === 0}
+                      <span class="muted">None (or deleted on reject)</span>
+                    {:else}
+                      {#each vc.documents as doc (doc.id)}
+                        <div style="margin-bottom: 8px;" data-testid="review-document-{doc.id}">
+                          <span class="badge">{doc.docType}</span>
+                          <span style="margin-left: 4px;">{doc.fileName}</span>
+                          <button type="button" class="btn btn-sm" style="margin-left: 6px;" data-testid="review-preview-{doc.id}" onclick={() => previewDocument(doc, vc.masjid.id)}>Preview</button>
+                        </div>
+                      {/each}
+                    {/if}
+                  </td>
+                  <td style="min-width: 240px;">
+                    <textarea
+                      class="textarea"
+                      style="min-height: 64px; font-size: 14px;"
+                      bind:value={callNotesByCase[vc.id]}
+                      placeholder="Record landline/committee call notes..."
+                    ></textarea>
+                  </td>
+                  <td>
+                    <div style="margin-bottom: 8px;">
+                      <span class="badge" class:badge-verified={vc.status === 'approved'}>{vc.status}</span>
+                    </div>
+                    <div class="table-actions">
+                      <button type="button" class="btn btn-primary btn-sm" data-testid="approve-case-{vc.id}" onclick={() => decideCase(vc.id, 'approved')}>
+                        Approve
+                      </button>
+                      <button type="button" class="btn btn-sm" data-testid="request-info-case-{vc.id}" onclick={() => decideCase(vc.id, 'needs_info')}>
+                        Request info
+                      </button>
+                      <button type="button" class="btn btn-sm" data-testid="reject-case-{vc.id}" onclick={() => decideCase(vc.id, 'rejected')}>
+                        Reject
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          {/each}
         </table>
       </div>
       {#if previewLoading}
@@ -561,7 +631,7 @@
       {/if}
     {:else if tab === 'payments'}
       <div class="table-card">
-        <table class="omn-table">
+        <table class="omn-table admin-payment-reviews-table">
           <thead>
             <tr>
               <th>Masjid</th>
@@ -571,40 +641,47 @@
               <th style="text-align: right;">Decision</th>
             </tr>
           </thead>
-          <tbody>
-            {#each overview.paymentReviews as pm (pm.id)}
-              <tr>
-                <td>
-                  <strong>{pm.masjidName}</strong>
-                  <div class="muted">{pm.masjidCity}</div>
-                </td>
-                <td>{pm.label} ({pm.type})</td>
-                <td class="num">
-                  {pm.details.upiId || `${pm.details.bankName || ''} ${pm.details.accountNumber || ''} ${pm.details.ifsc || ''}`}
-                </td>
-                <td><span class="badge" class:badge-verified={pm.status === 'verified'}>{pm.status}</span></td>
-                <td style="text-align: right;">
-                  {#if pm.status === 'pending'}
-                    <div style="display: inline-flex; gap: 6px;">
-                      <button type="button" class="btn btn-primary btn-sm" onclick={() => decidePayment(pm.id, 'verified')}>
-                        Approve
-                      </button>
-                      <button type="button" class="btn btn-sm" onclick={() => decidePayment(pm.id, 'rejected')}>
-                        Reject
-                      </button>
-                    </div>
-                  {:else}
-                    <span class="muted">Reviewed</span>
-                  {/if}
-                </td>
+          {#each paymentReviewGroups as group (group.key)}
+            <tbody>
+              <tr class="table-group-heading" data-testid="admin-payment-group-{group.key}">
+                <th scope="rowgroup" colspan="5">
+                  <div><span>{group.label}</span><span class="table-group-count">{group.rows.length}</span></div>
+                </th>
               </tr>
-            {/each}
-          </tbody>
+              {#each group.rows as pm (pm.id)}
+                <tr data-testid="admin-payment-review-{pm.id}">
+                  <td>
+                    <strong>{pm.masjidName}</strong>
+                    <div class="muted">{pm.masjidCity}</div>
+                  </td>
+                  <td>{pm.label} ({pm.type})</td>
+                  <td class="num">
+                    {pm.details.upiId || `${pm.details.bankName || ''} ${pm.details.accountNumber || ''} ${pm.details.ifsc || ''}`}
+                  </td>
+                  <td><span class="badge" class:badge-verified={pm.status === 'verified'}>{pm.status}</span></td>
+                  <td>
+                    {#if pm.status === 'pending'}
+                      <div class="table-actions">
+                        <button type="button" class="btn btn-primary btn-sm" data-testid="approve-payment-{pm.id}" onclick={() => decidePayment(pm.id, 'verified')}>
+                          Approve
+                        </button>
+                        <button type="button" class="btn btn-sm" data-testid="reject-payment-{pm.id}" onclick={() => decidePayment(pm.id, 'rejected')}>
+                          Reject
+                        </button>
+                      </div>
+                    {:else}
+                      <span class="muted">Reviewed</span>
+                    {/if}
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          {/each}
         </table>
       </div>
     {:else if tab === 'reports'}
       <div class="table-card">
-        <table class="omn-table">
+        <table class="omn-table admin-reports-table">
           <thead>
             <tr>
               <th>Target</th>
@@ -614,38 +691,45 @@
               <th style="text-align: right;">Action</th>
             </tr>
           </thead>
-          <tbody>
-            {#each overview.reports as rep (rep.id)}
-              <tr>
-                <td>{rep.targetType}</td>
-                <td>{rep.reporterName}</td>
-                <td>
-                  <strong>{rep.reason}</strong>
-                  {#if rep.details}<div class="muted">{rep.details}</div>{/if}
-                </td>
-                <td><span class="badge">{rep.status}</span></td>
-                <td style="text-align: right;">
-                  {#if rep.status === 'open'}
-                    <div style="display: inline-flex; gap: 6px;">
-                      <button type="button" class="btn btn-primary btn-sm" onclick={() => resolveReport(rep.id, 'resolved')}>
-                        Resolve
-                      </button>
-                      <button type="button" class="btn btn-sm" onclick={() => resolveReport(rep.id, 'dismissed')}>
-                        Dismiss
-                      </button>
-                    </div>
-                  {:else}
-                    <span class="muted">Closed</span>
-                  {/if}
-                </td>
+          {#each reportGroups as group (group.key)}
+            <tbody>
+              <tr class="table-group-heading" data-testid="admin-report-group-{group.key}">
+                <th scope="rowgroup" colspan="5">
+                  <div><span>{group.label}</span><span class="table-group-count">{group.rows.length}</span></div>
+                </th>
               </tr>
-            {/each}
-          </tbody>
+              {#each group.rows as rep (rep.id)}
+                <tr data-testid="admin-report-{rep.id}">
+                  <td>{rep.targetType}</td>
+                  <td>{rep.reporterName}</td>
+                  <td>
+                    <strong>{rep.reason}</strong>
+                    {#if rep.details}<div class="muted">{rep.details}</div>{/if}
+                  </td>
+                  <td><span class="badge">{rep.status}</span></td>
+                  <td>
+                    {#if rep.status === 'open'}
+                      <div class="table-actions">
+                        <button type="button" class="btn btn-primary btn-sm" data-testid="resolve-report-{rep.id}" onclick={() => resolveReport(rep.id, 'resolved')}>
+                          Resolve
+                        </button>
+                        <button type="button" class="btn btn-sm" data-testid="dismiss-report-{rep.id}" onclick={() => resolveReport(rep.id, 'dismissed')}>
+                          Dismiss
+                        </button>
+                      </div>
+                    {:else}
+                      <span class="muted">Closed</span>
+                    {/if}
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          {/each}
         </table>
       </div>
     {:else if tab === 'masjids'}
       <div class="table-card">
-        <table class="omn-table">
+        <table class="omn-table admin-masjids-table">
           <thead>
             <tr>
               <th>Masjid</th>
@@ -654,26 +738,33 @@
               <th style="text-align: right;">Moderation</th>
             </tr>
           </thead>
-          <tbody>
-            {#each overview.masjids as m (m.id)}
-              <tr>
-                <td><a href="/masjid/{m.slug}">{m.name}</a></td>
-                <td>{m.city}</td>
-                <td><span class="badge" class:badge-verified={m.status === 'verified'}>{m.status}</span></td>
-                <td style="text-align: right;">
-                  {#if m.status === 'suspended'}
-                    <button type="button" class="btn btn-primary btn-sm" onclick={() => toggleSuspend(m.id, false)}>
-                      Restore
-                    </button>
-                  {:else}
-                    <button type="button" class="btn btn-sm" onclick={() => toggleSuspend(m.id, true)}>
-                      Suspend
-                    </button>
-                  {/if}
-                </td>
+          {#each masjidGroups as group (group.key)}
+            <tbody>
+              <tr class="table-group-heading" data-testid="admin-masjid-group-{group.key}">
+                <th scope="rowgroup" colspan="4">
+                  <div><span>{group.label}</span><span class="table-group-count">{group.rows.length}</span></div>
+                </th>
               </tr>
-            {/each}
-          </tbody>
+              {#each group.rows as m (m.id)}
+                <tr data-testid="admin-masjid-{m.id}">
+                  <td><a href="/masjid/{m.slug}">{m.name}</a></td>
+                  <td>{m.city}</td>
+                  <td><span class="badge" class:badge-verified={m.status === 'verified'}>{m.status}</span></td>
+                  <td>
+                    {#if m.status === 'suspended'}
+                      <button type="button" class="btn btn-primary btn-sm" data-testid="restore-masjid-{m.id}" onclick={() => toggleSuspend(m.id, false)}>
+                        Restore
+                      </button>
+                    {:else}
+                      <button type="button" class="btn btn-sm" data-testid="suspend-masjid-{m.id}" onclick={() => toggleSuspend(m.id, true)}>
+                        Suspend
+                      </button>
+                    {/if}
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          {/each}
         </table>
       </div>
     {:else if tab === 'launchgood'}
@@ -938,7 +1029,7 @@
       </div>
     {:else if tab === 'audit'}
       <div class="table-card">
-        <table class="omn-table">
+        <table class="omn-table admin-audit-table">
           <thead>
             <tr>
               <th>Timestamp (UTC)</th>
@@ -948,17 +1039,29 @@
               <th>Change</th>
             </tr>
           </thead>
-          <tbody>
-            {#each overview.auditLogs as log (log.id)}
-              <tr>
-                <td class="num muted">{new Date(log.createdAt).toISOString().replace('T', ' ').slice(0, 19)}</td>
-                <td>{log.actorEmail}</td>
-                <td><strong>{log.action}</strong></td>
-                <td>{log.entityType}</td>
-                <td class="muted">{JSON.stringify(log.afterJson)}</td>
+          {#each auditGroups as group (group.key)}
+            <tbody>
+              <tr class="table-group-heading" data-testid="admin-audit-group-{group.key}">
+                <th scope="rowgroup" colspan="5">
+                  <div><span>{group.label}</span><span class="table-group-count">{group.rows.length}</span></div>
+                </th>
               </tr>
-            {/each}
-          </tbody>
+              {#each group.rows as log (log.id)}
+                <tr data-testid="admin-audit-record-{log.id}">
+                  <td class="num muted">{new Date(log.createdAt).toISOString().replace('T', ' ').slice(0, 19)}</td>
+                  <td>{log.actorEmail}</td>
+                  <td><strong>{log.action}</strong></td>
+                  <td>{log.entityType}</td>
+                  <td class="muted">
+                    <details class="audit-change" data-testid="admin-audit-change-{log.id}">
+                      <summary>View change</summary>
+                      <pre>{JSON.stringify(log.afterJson, null, 2)}</pre>
+                    </details>
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          {/each}
         </table>
       </div>
     {/if}
@@ -1032,6 +1135,20 @@
     background: var(--color-surface);
     box-shadow:var(--shadow-sm);
   }
+  .admin-workspace :global(.omn-table) { font-size:13px; }
+  .admin-workspace :global(.omn-table th),
+  .admin-workspace :global(.omn-table td) { padding:9px 10px; }
+  .admin-workspace :global(.omn-table td) { overflow-wrap:anywhere; }
+  .admin-workspace :global(.omn-table .num) { white-space:nowrap; }
+  .admin-workspace :global(.admin-cases-table) { min-width:1080px; }
+  .admin-workspace :global(.admin-payment-reviews-table) { min-width:820px; }
+  .admin-workspace :global(.admin-reports-table) { min-width:760px; }
+  .admin-workspace :global(.admin-masjids-table) { min-width:620px; }
+  .admin-workspace :global(.admin-audit-table) { min-width:900px; }
+  .admin-workspace :global(.table-actions) { display:flex; align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:6px; }
+  .admin-workspace :global(.table-actions .btn) { white-space:normal; }
+  .audit-change summary { color:var(--color-forest); cursor:pointer; font-weight:650; text-decoration:underline; text-underline-offset:2px; }
+  .audit-change pre { max-width:380px; max-height:240px; overflow:auto; margin:8px 0 0; padding:10px; border-radius:8px; background:var(--color-paper-2); color:var(--color-ink-2); font-size:11px; white-space:pre-wrap; overflow-wrap:anywhere; }
   .admin-workspace :global(.panel) { border-color:var(--color-rule); border-radius:13px; box-shadow:var(--shadow-sm); }
   .admin-workspace :global(.omn-table th) { background:var(--color-lime-soft); color:var(--color-forest); }
   .admin-workspace :global(.omn-table tbody tr:hover) { background:var(--color-paper-2); }
@@ -1113,13 +1230,26 @@
   .reviewer-preview img { display: block; max-width: 100%; max-height: 620px; margin: var(--space-md) auto 0; object-fit: contain; }
   .preview-skeleton { height: 170px; background: var(--color-paper-2); border-radius: var(--radius-sm); margin-bottom: var(--space-sm); }
 
-  @media (max-width: 900px) {
+  @media (max-width: 1100px) {
     .admin-console-grid { grid-template-columns:minmax(0,1fr); gap:14px; }
     .admin-rail { position:static; }
     .admin-rail .tab-bar { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
     .lg-status-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    .admin-workspace :global(.table-card .omn-table th:last-child),
+    .admin-workspace :global(.table-card .omn-table td:last-child) {
+      position:sticky;
+      right:0;
+      z-index:1;
+    }
+    .admin-workspace :global(.table-card .omn-table th:last-child) {
+      z-index:2;
+      background:var(--color-lime-soft);
+    }
+    .admin-workspace :global(.table-card .omn-table td:last-child) { background:var(--color-surface); }
+    .admin-workspace :global(.table-card .omn-table tbody tr:hover td:last-child) { background:var(--color-paper-2); }
+    .admin-workspace :global(.table-card .omn-table .table-group-heading th) { position:static; z-index:auto; }
   }
   @media (max-width:720px) {
     .admin-workspace { padding:16px 16px 56px; }
