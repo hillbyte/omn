@@ -39,9 +39,9 @@
   function createSquareIcon(isVerified = true) {
     return L.divIcon({
       className: 'omn-osm-pin',
-      html: `<div style="width:16px;height:16px;background:${
-        isVerified ? '#0F4C3A' : '#14201B'
-      };border:2px solid #F7F6F2;outline:1px solid #14201B;"></div>`,
+      html: `<div style="width:16px;height:16px;border-radius:4px;background:${
+        isVerified ? 'var(--color-accent)' : 'var(--color-ink)'
+      };border:2px solid var(--color-surface);outline:1px solid var(--color-ink);"></div>`,
       iconSize: [16, 16],
       iconAnchor: [8, 8],
     })
@@ -56,12 +56,12 @@
         icon: createSquareIcon(pin.verified ?? true),
       })
       const popupHtml = `
-        <div style="font-family:Inter,sans-serif;font-size:13px;color:#14201B;min-width:160px;">
+        <div style="font-family:var(--font-body);font-size:13px;color:var(--color-ink);min-width:160px;">
           <div style="font-weight:600;margin-bottom:2px;">${pin.name}</div>
           ${pin.subtitle ? `<div style="opacity:0.75;margin-bottom:6px;">${pin.subtitle}</div>` : ''}
           ${
             pin.slug
-              ? `<a href="/masjid/${pin.slug}" style="color:#0F4C3A;text-decoration:underline;">Open masjid profile</a>`
+              ? `<a href="/masjid/${pin.slug}" style="color:var(--color-accent);text-decoration:underline;">Open masjid profile</a>`
               : ''
           }
         </div>

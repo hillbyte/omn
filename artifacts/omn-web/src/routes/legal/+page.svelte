@@ -7,7 +7,7 @@
   <section class="section">
     <h2 style="margin-bottom: 10px;">1. The platform never holds money</h2>
     <p>
-      Every contribution settles directly to the masjid's verified UPI ID, bank account, or linked
+      Every contribution settles directly to the masjid’s verified UPI ID, bank account, or linked
       payment gateway account. Open Masjid Network does not pool, custody, or disburse donor funds.
     </p>
   </section>

@@ -2,7 +2,6 @@
   import { onMount } from 'svelte'
   import { apiFetch, formatMoney } from '$lib/api'
   import NightStrip, { type NightStripDay } from '$lib/components/NightStrip.svelte'
-  import Mascot from '$lib/components/Mascot.svelte'
 
   interface MasjidRow {
     id: string
@@ -194,55 +193,52 @@
   const totalVisibleCampaigns = $derived(feed.length + launchGoodCampaigns.length)
 </script>
 
-<!-- Editorial Hero -->
-<section class="hero-band">
-  <div class="container hero-grid">
-    <div class="hero-left">
-      <div class="hero-kicker">
-        <span class="badge badge-omn">Verified community giving</span>
-      </div>
-      <h1>
-        Support verified masjids &amp; <span class="accent-pine">trusted</span> campaigns.
-      </h1>
-      <p class="hero-blurb">
-        Cover tonight’s Ramadan iftar gaps, local masjid repairs, and community drives directly to verified trusts — alongside staff-curated LaunchGood campaigns.
+<!-- Full-bleed Photographic Hero Banner -->
+<section class="hero-banner">
+  <img
+    src="/images/home-banner.jpg"
+    alt="Masjid courtyard illuminated at dusk during community iftar gathering"
+    class="hero-banner-img"
+    fetchpriority="high"
+    width="1440"
+    height="640"
+  />
+  <div class="hero-banner-scrim" aria-hidden="true"></div>
+
+  <div class="container hero-banner-content">
+    <div class="hero-copy">
+      <h1>Support verified masjids and trusted campaigns.</h1>
+      <p class="hero-lead">
+        Cover tonight’s Ramadan iftar gaps and local masjid needs directly, alongside staff-curated LaunchGood campaigns.
       </p>
 
       <div class="hero-actions">
         <a href="#campaigns" class="btn btn-primary btn-pill">Explore campaigns</a>
-        <a href="#shortages" class="btn btn-pill">Cover tonight's gap</a>
-        <a href="/discover" class="btn btn-pill">Open map</a>
-      </div>
-
-      <div class="hero-stats">
-        <div class="stat-item">
-          <span class="stat-value num">{formatMoney(totalTonightShortage, 'INR')}</span>
-          <span class="stat-label">Tonight's open masjid gap</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-value num">{verifiedMasjidCount}</span>
-          <span class="stat-label">Verified masjids listed</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-value">Direct &amp; transparent</span>
-          <span class="stat-label">OMN never holds donor funds</span>
-        </div>
+        <a href="#shortages" class="btn btn-banner-ghost btn-pill">Cover tonight’s gap</a>
+        <a href="/discover" class="hero-map-link">Open map</a>
       </div>
     </div>
+  </div>
+</section>
 
-    <div class="hero-right">
-      <div class="hero-visual-card">
-        <div class="hero-mascot-wrap">
-          <Mascot variant="hero" size={184} />
-        </div>
-        <div class="hero-visual-copy">
-          <strong>Renew your intention.</strong>
-          <p class="muted">
-            Give quietly, sincerely, for the sake of Allah alone. Every OMN masjid claim is confirmed directly by the masjid committee.
-          </p>
-          <a href="/dashboard" class="hero-manager-link">Masjid manager? Post a need or register &rarr;</a>
-        </div>
-      </div>
+<!-- Live Impact & Direct Giving Bar -->
+<section class="impact-strip" aria-label="Network summary">
+  <div class="container impact-grid">
+    <div class="impact-item">
+      <span class="impact-value num">{formatMoney(totalTonightShortage, 'INR')}</span>
+      <span class="impact-label">Tonight’s open masjid gap</span>
+    </div>
+    <div class="impact-item">
+      <span class="impact-value num">{verifiedMasjidCount}</span>
+      <span class="impact-label">Verified masjids listed</span>
+    </div>
+    <div class="impact-item">
+      <span class="impact-value">Direct to verified trusts</span>
+      <span class="impact-label">OMN never holds donor funds</span>
+    </div>
+    <div class="impact-cta">
+      <span class="impact-label">Masjid committee member?</span>
+      <a href="/dashboard" class="impact-link">Register or post a need</a>
     </div>
   </div>
 </section>
@@ -254,7 +250,7 @@
       <div>
         <h2>Fundraising &amp; community needs</h2>
         <p class="muted section-sub">
-          OMN direct masjid needs and staff-curated LaunchGood campaigns in one place. Each card clearly shows where your donation is completed.
+          OMN direct masjid needs and staff-curated LaunchGood campaigns in one place. Each card shows where your donation is completed.
         </p>
       </div>
       <div class="section-actions">
@@ -287,16 +283,16 @@
     </div>
 
     {#if feedError}
-      <div class="notice" role="alert" style="margin-bottom: 14px;">
-        <strong>!</strong>
+      <div class="notice notice-spaced" role="alert">
+        <strong>Notice</strong>
         <span>{feedError}</span>
-        <button class="btn btn-sm" type="button" onclick={() => loadDiscovery(feedFilter)}>Retry</button>
+        <button class="btn btn-sm btn-pill" type="button" onclick={() => loadDiscovery(feedFilter)}>Retry</button>
       </div>
     {/if}
 
     {#if lgError}
-      <div class="notice" role="alert" style="margin-bottom: 14px;">
-        <strong>!</strong>
+      <div class="notice notice-spaced" role="alert">
+        <strong>Notice</strong>
         <span>{lgError}</span>
       </div>
     {/if}
@@ -312,7 +308,7 @@
         <h3>No active campaigns in this view</h3>
         <p class="muted">
           {#if feedFilter === 'launchgood'}
-            OMN staff haven't featured any LaunchGood campaigns yet. Browse OMN direct masjid needs or check back soon.
+            OMN staff haven’t featured any LaunchGood campaigns yet. Browse OMN direct masjid needs or check back soon.
           {:else}
             No active posts in this category yet. Try viewing all campaigns.
           {/if}
@@ -343,7 +339,7 @@
 
               <div class="card-org">
                 <a href="/masjid/{item.masjidSlug}" class="org-link">{item.masjidName}</a>
-                <span class="muted">· {item.masjidCity}</span>
+                <span class="muted">{item.masjidCity}</span>
               </div>
 
               <h3><a href="/events/{item.id}">{item.title}</a></h3>
@@ -400,7 +396,7 @@
               <div class="card-org">
                 <span class="org-name">{camp.organization?.name || camp.creatorName || 'LaunchGood Organizer'}</span>
                 {#if camp.location}
-                  <span class="muted">· {camp.location}</span>
+                  <span class="muted">{camp.location}</span>
                 {/if}
               </div>
 
@@ -422,13 +418,13 @@
                   <span class="num card-amount">
                     {formatMoney(camp.raised.amountMinor, camp.raised.currency)}
                     {#if camp.goal}
-                      <span class="muted" style="font-weight: 400;">
+                      <span class="muted card-goal">
                         of {formatMoney(camp.goal.amountMinor, camp.goal.currency)}
                       </span>
                     {/if}
                   </span>
                   <span class="muted num card-flow-hint">
-                    {camp.donationCount.toLocaleString()} donors{#if camp.daysLeft !== null} · {camp.daysLeft}d left{/if}
+                    {camp.donationCount.toLocaleString()} donors{#if camp.daysLeft !== null}, {camp.daysLeft}d left{/if}
                   </span>
                 </div>
                 <a
@@ -437,7 +433,10 @@
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Donate on LaunchGood &#8599;
+                  <span>Donate on LaunchGood</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M7 17 17 7M7 7h10v10" />
+                  </svg>
                 </a>
               </div>
             </div>
@@ -455,20 +454,19 @@
 </section>
 
 <!-- Masjids Ranked by Tonight's Shortage -->
-<section id="shortages" class="section" style="border-bottom: none;">
+<section id="shortages" class="section shortages-section">
   <div class="container">
     <div class="section-top">
       <div>
         <h2>Masjids near you</h2>
         <p class="muted section-sub">
-          Ranked by tonight's remaining Ramadan iftar need. Click any masjid to inspect its 30-night strip and cover a gap directly.
+          Ranked by tonight’s remaining Ramadan iftar need. Open any masjid to inspect its 30-night strip and cover a gap directly.
         </p>
       </div>
 
       <form onsubmit={handleSearch} class="search-inline">
         <input
-          class="input"
-          style="width: 240px;"
+          class="input search-input"
           type="search"
           bind:value={query}
           placeholder="Search masjid or city"
@@ -493,14 +491,14 @@
     </div>
 
     {#if error}
-      <div class="notice" style="margin-bottom: 16px;">
-        <strong>!</strong>
+      <div class="notice notice-spaced">
+        <strong>Notice</strong>
         <span>{error}</span>
       </div>
     {/if}
 
     {#if loading}
-      <p class="muted">Loading masjids...</p>
+      <p class="muted">Loading masjids…</p>
     {:else if masjids.length === 0}
       <div class="panel"><p class="muted">No masjids found for that filter.</p></div>
     {:else}
@@ -511,8 +509,8 @@
               <th>Masjid</th>
               <th>Status</th>
               <th>30-night strip</th>
-              <th style="text-align: right;">Tonight</th>
-              <th style="text-align: right;">Action</th>
+              <th class="col-right">Tonight</th>
+              <th class="col-right">Action</th>
             </tr>
           </thead>
           <tbody>
@@ -522,10 +520,10 @@
                   <a href="/masjid/{m.slug}" class="masjid-name-link">
                     {m.name}
                   </a>
-                  <div class="muted" style="font-size: 13px; margin-top: 2px;">
-                    {m.city}
+                  <div class="muted masjid-city-meta">
+                    <span>{m.city}</span>
                     {#if m.distanceKm !== null}
-                      · <span class="num">{m.distanceKm} km</span>
+                      <span class="num">({m.distanceKm} km)</span>
                     {/if}
                   </div>
                 </td>
@@ -540,24 +538,24 @@
                   {#if m.nightStripPreview.length > 0}
                     <NightStrip days={m.nightStripPreview} compact={true} currency={m.currency} />
                   {:else}
-                    <span class="muted">—</span>
+                    <span class="muted">None</span>
                   {/if}
                 </td>
-                <td style="text-align: right;">
+                <td class="col-right">
                   {#if m.tonight}
-                    <div class="num" style="font-weight: 600;">
+                    <div class="num tonight-amount">
                       {m.tonightShortageMinor > 0
                         ? formatMoney(m.tonightShortageMinor, m.currency)
                         : 'Covered'}
                     </div>
-                    <div class="muted num" style="font-size: 12px;">
+                    <div class="muted num tonight-pct">
                       {m.tonight.confirmedPct}% confirmed
                     </div>
                   {:else}
-                    <span class="muted">—</span>
+                    <span class="muted">None</span>
                   {/if}
                 </td>
-                <td style="text-align: right;">
+                <td class="col-right">
                   <a
                     href="/masjid/{m.slug}"
                     class="btn btn-sm btn-pill"
@@ -576,107 +574,141 @@
 </section>
 
 <style>
-  .hero-band {
-    background: var(--surface);
-    border-bottom: 1px solid var(--line);
-    padding: 44px 0 40px;
-  }
-
-  .hero-grid {
-    display: grid;
-    grid-template-columns: 1.25fr 0.75fr;
-    gap: 36px;
+  .hero-banner {
+    position: relative;
+    min-height: 460px;
+    display: flex;
     align-items: center;
+    background: var(--color-banner-surface);
+    overflow: hidden;
   }
 
-  .hero-kicker {
-    margin-bottom: 14px;
+  .hero-banner-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 44%;
+    z-index: 1;
   }
 
-  .hero-left h1 {
-    font-size: 46px;
-    line-height: 1.08;
-    font-weight: 600;
-    letter-spacing: -0.02em;
+  .hero-banner-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: linear-gradient(
+      95deg,
+      var(--color-banner-scrim-start) 0%,
+      var(--color-banner-scrim-mid) 52%,
+      var(--color-banner-scrim-end) 100%
+    );
   }
 
-  .hero-blurb {
-    margin-top: 16px;
-    font-size: 16px;
-    line-height: 1.6;
-    color: var(--ink-muted);
-    max-width: 54ch;
+  .hero-banner-content {
+    position: relative;
+    z-index: 3;
+    padding-top: var(--space-2xl);
+    padding-bottom: var(--space-2xl);
+  }
+
+  .hero-copy {
+    max-width: 600px;
+  }
+
+  .hero-copy h1 {
+    color: var(--color-banner-ink);
+    font-size: var(--text-display);
+    line-height: 1.06;
+    max-width: 16ch;
+    text-wrap: balance;
+  }
+
+  .hero-lead {
+    margin-top: var(--space-md);
+    font-size: var(--text-lead);
+    line-height: 1.5;
+    color: var(--color-banner-muted);
+    max-width: 48ch;
   }
 
   .hero-actions {
     display: flex;
-    gap: 10px;
-    margin-top: 24px;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-top: var(--space-lg);
     flex-wrap: wrap;
   }
 
-  .hero-stats {
+  .btn-banner-ghost {
+    background: transparent;
+    border-color: var(--color-banner-muted);
+    color: var(--color-banner-ink);
+    box-shadow: none;
+  }
+
+  .btn-banner-ghost:hover:not(:disabled) {
+    background: var(--color-surface);
+    border-color: var(--color-surface);
+    color: var(--color-ink);
+  }
+
+  .hero-map-link {
+    margin-left: var(--space-xs);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--color-banner-ink);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    white-space: nowrap;
+  }
+
+  .hero-map-link:hover {
+    color: var(--color-banner-muted);
+  }
+
+  /* Live Impact Strip */
+  .impact-strip {
+    background: var(--color-paper-2);
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+    padding: var(--space-lg) 0;
+  }
+
+  .impact-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
-    margin-top: 28px;
-    padding-top: 22px;
-    border-top: 1px solid var(--line);
-  }
-
-  .stat-item {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .stat-value {
-    font-size: 18px;
-    font-weight: 600;
-    color: var(--ink);
-  }
-
-  .stat-label {
-    font-size: 12px;
-    color: var(--ink-muted);
-  }
-
-  .hero-visual-card {
-    background: var(--pine-soft);
-    border: 1px solid var(--pine-mid);
-    border-radius: var(--radius-lg);
-    padding: 22px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .hero-mascot-wrap {
-    display: flex;
-    justify-content: center;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-lg);
     align-items: center;
-    line-height: 0;
   }
 
-  .hero-visual-copy {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    padding: 16px;
-    font-size: 14px;
+  .impact-item,
+  .impact-cta {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--space-2xs);
   }
 
-  .hero-manager-link {
-    margin-top: 6px;
-    font-size: 13px;
+  .impact-value {
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+    font-weight: 700;
+    color: var(--color-ink);
+    line-height: 1.2;
+  }
+
+  .impact-label {
+    font-size: var(--text-xs);
+    color: var(--color-muted);
+  }
+
+  .impact-link {
+    font-size: var(--text-sm);
     font-weight: 600;
+    color: var(--color-accent);
     text-decoration: none;
   }
 
-  .hero-manager-link:hover {
+  .impact-link:hover {
     text-decoration: underline;
   }
 
@@ -684,61 +716,69 @@
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
-    gap: 16px;
+    gap: var(--space-md);
     flex-wrap: wrap;
   }
 
   .section-sub {
-    font-size: 14px;
-    margin-top: 6px;
+    font-size: var(--text-sm);
+    margin-top: var(--space-xs);
   }
 
   .section-actions {
     display: flex;
-    gap: 8px;
+    gap: var(--space-xs);
     flex-wrap: wrap;
   }
 
   .search-inline {
     display: flex;
-    gap: 8px;
+    gap: var(--space-xs);
     flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .search-input {
+    width: 240px;
   }
 
   .chip-row {
     display: flex;
-    gap: 8px;
+    gap: var(--space-xs);
     flex-wrap: wrap;
-    margin: 18px 0 22px;
+    margin: var(--space-lg) 0;
+  }
+
+  .notice-spaced {
+    margin-bottom: var(--space-md);
   }
 
   .feed-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px;
+    gap: var(--space-lg);
   }
 
   .feed-card {
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--line);
+    border: var(--rule-hair) solid var(--color-rule);
     border-radius: var(--radius-lg);
     min-width: 0;
-    background: var(--surface);
+    background: var(--color-surface);
     overflow: hidden;
     box-shadow: var(--shadow-sm);
-    transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+    transition: border-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
   }
 
   .feed-card:hover {
-    transform: translateY(-2px);
     box-shadow: var(--shadow-md);
-    border-color: var(--line-strong);
+    border-color: var(--color-rule-2);
   }
 
   .card-image-link {
     display: block;
-    color: var(--ink);
+    color: var(--color-ink);
     text-decoration: none;
     overflow: hidden;
   }
@@ -749,7 +789,7 @@
     width: 100%;
     aspect-ratio: 16 / 9;
     object-fit: cover;
-    border-bottom: 1px solid var(--line);
+    border-bottom: var(--rule-hair) solid var(--color-rule);
   }
 
   .image-fallback {
@@ -757,108 +797,112 @@
     align-items: center;
     justify-content: center;
     flex-direction: column;
-    gap: 6px;
-    background: var(--pine-soft);
-    color: var(--pine);
-    font-size: 12px;
+    gap: var(--space-xs);
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+    font-size: var(--text-xs);
     font-weight: 500;
-    letter-spacing: 0.03em;
   }
 
   .image-fallback-lg {
-    background: var(--external-soft);
-    color: var(--external);
+    background: var(--color-external-soft);
+    color: var(--color-external);
   }
 
   .fallback-mark {
-    font-family: var(--font-serif);
-    font-size: 28px;
-    letter-spacing: 0.14em;
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: 700;
   }
 
   .card-content {
-    padding: 18px;
+    padding: var(--space-lg);
     display: flex;
     flex-direction: column;
     flex: 1;
-    gap: 10px;
+    gap: var(--space-sm);
   }
 
   .card-badges {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-xs);
     flex-wrap: wrap;
   }
 
   .card-org {
-    font-size: 13px;
+    font-size: var(--text-xs);
     display: flex;
     align-items: center;
-    gap: 5px;
+    justify-content: space-between;
+    gap: var(--space-xs);
     flex-wrap: wrap;
   }
 
   .org-link {
     font-weight: 600;
-    color: var(--ink);
+    color: var(--color-ink);
     text-decoration: none;
   }
 
   .org-link:hover {
-    color: var(--pine);
+    color: var(--color-accent);
     text-decoration: underline;
   }
 
   .org-name {
     font-weight: 600;
-    color: var(--ink);
+    color: var(--color-ink);
   }
 
   .feed-card h3 {
-    font-size: 20px;
+    font-size: var(--text-title);
     line-height: 1.25;
   }
 
   .feed-card h3 a {
-    color: var(--ink);
+    color: var(--color-ink);
     text-decoration: none;
   }
 
   .feed-card h3 a:hover {
-    color: var(--pine);
+    color: var(--color-accent);
   }
 
   .card-description {
-    font-size: 14px;
+    font-size: var(--text-sm);
     line-height: 1.5;
   }
 
   .card-bottom {
     margin-top: auto;
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
+    padding-top: var(--space-sm);
+    border-top: var(--rule-hair) solid var(--color-rule);
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-sm);
   }
 
   .card-metric-row {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 8px;
+    gap: var(--space-xs);
     flex-wrap: wrap;
   }
 
   .card-amount {
-    font-size: 14px;
+    font-size: var(--text-sm);
     font-weight: 600;
-    color: var(--ink);
+    color: var(--color-ink);
+  }
+
+  .card-goal {
+    font-weight: 400;
   }
 
   .card-flow-hint {
-    font-size: 12px;
+    font-size: var(--text-xs);
   }
 
   .card-cta {
@@ -866,48 +910,71 @@
   }
 
   .source-footnote {
-    margin-top: 16px;
-    font-size: 13px;
+    margin-top: var(--space-md);
+    font-size: var(--text-xs);
   }
 
   .empty-state {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 10px;
-    padding: 28px;
+    gap: var(--space-sm);
+    padding: var(--space-lg);
   }
 
   .feed-skeleton {
     min-height: 320px;
-    border: 1px solid var(--line);
+    border: var(--rule-hair) solid var(--color-rule);
     border-radius: var(--radius-lg);
-    background: var(--surface-muted);
+    background: var(--color-paper-2);
+  }
+
+  .shortages-section {
+    border-bottom: none;
   }
 
   .table-card {
-    border: 1px solid var(--line);
+    border: var(--rule-hair) solid var(--color-rule);
     border-radius: var(--radius-md);
     overflow-x: auto;
-    background: var(--surface);
+    background: var(--color-surface);
     box-shadow: var(--shadow-xs);
+  }
+
+  .col-right {
+    text-align: right;
   }
 
   .masjid-name-link {
     font-weight: 600;
-    font-size: 15px;
-    color: var(--ink);
+    font-size: var(--text-sm);
+    color: var(--color-ink);
     text-decoration: none;
   }
 
   .masjid-name-link:hover {
-    color: var(--pine);
+    color: var(--color-accent);
     text-decoration: underline;
   }
 
+  .masjid-city-meta {
+    font-size: var(--text-xs);
+    margin-top: var(--space-3xs);
+    display: flex;
+    gap: var(--space-2xs);
+  }
+
+  .tonight-amount {
+    font-weight: 600;
+  }
+
+  .tonight-pct {
+    font-size: var(--text-xs);
+  }
+
   @media (max-width: 980px) {
-    .hero-grid {
-      grid-template-columns: 1fr;
+    .impact-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .feed-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -915,15 +982,18 @@
   }
 
   @media (max-width: 680px) {
-    .hero-left h1 {
-      font-size: 34px;
+    .hero-banner {
+      min-height: 380px;
     }
-    .hero-stats {
-      grid-template-columns: 1fr;
-      gap: 12px;
+    .impact-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-md);
     }
     .feed-grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .search-input {
+      width: 100%;
     }
   }
 </style>

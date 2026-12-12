@@ -130,10 +130,10 @@
 </script>
 
 <div class="container" style="padding-top: 24px;">
-  <a href="/" class="muted" style="font-size: 13px;">&larr; All masjids</a>
+  <a href="/" class="muted" style="font-size: 13px;">All masjids</a>
 
   {#if loading}
-    <p class="muted" style="margin-top: 24px;">Loading...</p>
+    <p class="muted" style="margin-top: 24px;">Loading…</p>
   {:else if error || !data}
     <div class="notice" style="margin-top: 24px;">
       <strong>[!]</strong>
@@ -362,43 +362,48 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 20px;
+    gap: var(--space-lg);
     flex-wrap: wrap;
+  }
+
+  .profile-head h1 {
+    max-width: none;
+    font-size: var(--text-display-s);
   }
 
   .section-head {
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 18px;
+    gap: var(--space-md);
+    margin-bottom: var(--space-md);
     flex-wrap: wrap;
   }
 
   .two-col {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 32px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-lg);
   }
-  .profile-feed { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-  .profile-post { display: grid; grid-template-columns: minmax(140px, .8fr) 1fr; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); box-shadow: var(--shadow-sm); min-width: 0; }
-  .profile-post-image { display: block; min-height: 170px; color: var(--pine); }
+  .profile-feed { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-md); }
+  .profile-post { display: grid; grid-template-columns: minmax(140px, .8fr) minmax(0, 1fr); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-lg); overflow: hidden; background: var(--color-surface); box-shadow: var(--shadow-sm); min-width: 0; }
+  .profile-post-image { display: block; min-height: 170px; color: var(--color-accent); }
   .profile-post-image img, .profile-post-image .image-fallback { display: flex; width: 100%; height: 100%; min-height: 170px; object-fit: cover; }
-  .image-fallback { align-items: center; justify-content: center; flex-direction: column; gap: 6px; background: var(--pine-soft); font-size: 12px; }
-  .fallback-mark { font-family: var(--font-serif); font-size: 24px; letter-spacing: .12em; }
-  .profile-post-copy { padding: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-  .profile-post-copy h3 { font-size: 20px; }
-  .profile-post-copy h3 a { color: var(--ink); text-decoration: none; }
-  .profile-post-copy p { font-size: 13px; }
-  .profile-post-meta { display: flex; gap: 8px; align-items: center; justify-content: space-between; width: 100%; }
-  .target { color: var(--pine); font-size: 13px; font-weight: 600; }
-  .profile-empty { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); padding: 22px; }
+  .image-fallback { align-items: center; justify-content: center; flex-direction: column; gap: var(--space-xs); background: var(--color-accent-soft); font-size: var(--text-xs); }
+  .fallback-mark { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 700; }
+  .profile-post-copy { padding: var(--space-md); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-sm); }
+  .profile-post-copy h3 { font-size: var(--text-title); }
+  .profile-post-copy h3 a { color: var(--color-ink); text-decoration: none; }
+  .profile-post-copy p { font-size: var(--text-xs); }
+  .profile-post-meta { display: flex; gap: var(--space-xs); align-items: center; justify-content: space-between; width: 100%; }
+  .target { color: var(--color-accent); font-size: var(--text-xs); font-weight: 600; }
+  .profile-empty { border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-md); background: var(--color-surface); padding: var(--space-lg); }
 
   @media (max-width: 820px) {
     .two-col {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
-  @media (max-width: 680px) { .profile-feed { grid-template-columns: 1fr; } }
-  @media (max-width: 440px) { .profile-post { grid-template-columns: 1fr; } .profile-post-image, .profile-post-image img, .profile-post-image .image-fallback { min-height: 180px; } }
+  @media (max-width: 680px) { .profile-feed { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 440px) { .profile-post { grid-template-columns: minmax(0, 1fr); } .profile-post-image, .profile-post-image img, .profile-post-image .image-fallback { min-height: 180px; } }
 </style>

@@ -87,18 +87,18 @@
       verified: m.verified,
       subtitle:
         m.tonightShortageMinor > 0
-          ? `${m.city} — ${formatMoney(m.tonightShortageMinor, m.currency)} needed tonight`
-          : `${m.city} — ${m.verified ? 'Verified' : 'Pending verification'}`,
+          ? `${m.city}, ${formatMoney(m.tonightShortageMinor, m.currency)} needed tonight`
+          : `${m.city}, ${m.verified ? 'Verified' : 'Pending verification'}`,
     })),
   )
 </script>
 
-<section class="section" style="border-bottom: none;">
+<section class="section discover-section">
   <div class="container">
     <div class="discover-top">
       <div>
         <h1>Discover masjids &amp; campaigns</h1>
-        <p class="muted" style="margin-top: 6px;">
+        <p class="muted discover-sub">
           Browse verified masjids on OpenStreetMap alongside staff-curated LaunchGood campaigns.
         </p>
       </div>
@@ -144,11 +144,10 @@
       class="filter-bar panel"
     >
       <input
-        class="input"
-        style="max-width: 340px;"
+        class="input filter-input"
         type="search"
         bind:value={q}
-        placeholder="Filter by masjid, city, or campaign..."
+        placeholder="Filter by masjid, city, or campaign…"
         aria-label="Filter masjids and campaigns"
       />
       <label class="check-label">
@@ -163,19 +162,19 @@
     </form>
 
     {#if errorMsg}
-      <div class="notice" role="alert" style="margin-top: 16px;">
-        <strong>!</strong>
+      <div class="notice notice-top" role="alert">
+        <strong>Notice</strong>
         <span>{errorMsg}</span>
       </div>
     {/if}
 
     {#if activeView !== 'launchgood'}
-      <div style="margin-top: 20px; margin-bottom: 24px;">
+      <div class="map-wrap">
         <OsmMap {pins} height="380px" />
       </div>
 
       {#if loading}
-        <p class="muted">Loading masjids...</p>
+        <p class="muted">Loading masjids…</p>
       {:else if masjids.length === 0}
         <div class="panel"><p class="muted">No masjids matched your filter.</p></div>
       {:else}
@@ -186,8 +185,8 @@
                 <th>Masjid</th>
                 <th>Address</th>
                 <th>Verification</th>
-                <th style="text-align: right;">Tonight's shortage</th>
-                <th style="text-align: right;">Profile</th>
+                <th class="col-right">Tonight’s shortage</th>
+                <th class="col-right">Profile</th>
               </tr>
             </thead>
             <tbody>
@@ -195,7 +194,7 @@
                 <tr>
                   <td>
                     <a href="/masjid/{m.slug}" class="row-link">{m.name}</a>
-                    <div class="muted" style="font-size: 13px;">{m.city}</div>
+                    <div class="muted row-city">{m.city}</div>
                   </td>
                   <td class="muted">{m.address}</td>
                   <td>
@@ -205,14 +204,14 @@
                       <span class="badge">Pending</span>
                     {/if}
                   </td>
-                  <td class="num" style="text-align: right; font-weight: 600;">
+                  <td class="num col-right row-amount">
                     {m.tonightShortageMinor > 0
                       ? formatMoney(m.tonightShortageMinor, m.currency)
                       : m.tonight
                         ? 'Covered'
-                        : '—'}
+                        : 'None'}
                   </td>
-                  <td style="text-align: right;">
+                  <td class="col-right">
                     <a href="/masjid/{m.slug}" class="btn btn-sm btn-pill">Open</a>
                   </td>
                 </tr>
@@ -228,14 +227,14 @@
         <div class="lg-head">
           <div>
             <h2>Featured LaunchGood campaigns</h2>
-            <p class="muted" style="font-size: 14px; margin-top: 4px;">
+            <p class="muted lg-sub">
               Selected by OMN staff. Donations are completed directly on LaunchGood.com.
             </p>
           </div>
         </div>
 
         {#if loading}
-          <p class="muted">Loading LaunchGood campaigns...</p>
+          <p class="muted">Loading LaunchGood campaigns…</p>
         {:else if launchGoodCampaigns.length === 0}
           <div class="panel">
             <p class="muted">
@@ -246,11 +245,17 @@
           </div>
         {:else}
           <div class="lg-grid">
-            {#each launchGoodCampaigns as camp (camp.id)}
+            {#each launchGoodCampaigns as camp, idx (camp.id)}
               <article class="lg-card" data-testid="discover-lg-{camp.externalId}">
                 <a href={camp.url} target="_blank" rel="noopener noreferrer" class="lg-img-link">
                   {#if camp.imageUrl}
-                    <img class="lg-img" src={camp.imageUrl} alt="" loading="lazy" />
+                    <img
+                      class="lg-img"
+                      src={camp.imageUrl}
+                      alt=""
+                      fetchpriority={idx === 0 ? 'high' : undefined}
+                      loading={idx === 0 ? 'eager' : 'lazy'}
+                    />
                   {:else}
                     <div class="lg-img-fallback">
                       <span class="lg-mark">LG</span>
@@ -268,7 +273,7 @@
                   <div class="lg-org">
                     <strong>{camp.organization?.name || camp.creatorName || 'LaunchGood Organizer'}</strong>
                     {#if camp.location}
-                      <span class="muted">· {camp.location}</span>
+                      <span class="muted">{camp.location}</span>
                     {/if}
                   </div>
                   <h3>
@@ -291,10 +296,12 @@
                       href={camp.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="btn btn-sm btn-pill"
-                      style="width: 100%;"
+                      class="btn btn-sm btn-pill lg-cta"
                     >
-                      Donate on LaunchGood &#8599;
+                      <span>Donate on LaunchGood</span>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M7 17 17 7M7 7h10v10" />
+                      </svg>
                     </a>
                   </div>
                 </div>
@@ -308,77 +315,118 @@
 </section>
 
 <style>
+  .discover-section {
+    border-bottom: none;
+  }
+
   .discover-top {
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
-    gap: 16px;
+    gap: var(--space-md);
     flex-wrap: wrap;
+  }
+
+  .discover-sub {
+    margin-top: var(--space-xs);
+    font-size: var(--text-sm);
   }
 
   .view-tabs {
     display: flex;
-    gap: 8px;
+    gap: var(--space-xs);
     flex-wrap: wrap;
   }
 
   .filter-bar {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: var(--space-md);
     flex-wrap: wrap;
-    margin-top: 18px;
-    padding: 14px 16px;
+    margin-top: var(--space-lg);
+    padding: var(--space-md);
+  }
+
+  .filter-input {
+    max-width: 340px;
   }
 
   .check-label {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    font-size: 14px;
+    gap: var(--space-xs);
+    font-size: var(--text-sm);
     cursor: pointer;
   }
 
+  .notice-top {
+    margin-top: var(--space-md);
+  }
+
+  .map-wrap {
+    margin: var(--space-lg) 0;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    border: var(--rule-hair) solid var(--color-rule);
+  }
+
   .table-card {
-    border: 1px solid var(--line);
+    border: var(--rule-hair) solid var(--color-rule);
     border-radius: var(--radius-md);
     overflow-x: auto;
-    background: var(--surface);
+    background: var(--color-surface);
     box-shadow: var(--shadow-xs);
+  }
+
+  .col-right {
+    text-align: right;
   }
 
   .row-link {
     font-weight: 600;
-    color: var(--ink);
+    color: var(--color-ink);
     text-decoration: none;
   }
 
   .row-link:hover {
-    color: var(--pine);
+    color: var(--color-accent);
     text-decoration: underline;
   }
 
+  .row-city {
+    font-size: var(--text-xs);
+  }
+
+  .row-amount {
+    font-weight: 600;
+  }
+
   .lg-section {
-    margin-top: 36px;
+    margin-top: var(--space-xl);
   }
 
   .lg-head {
-    margin-bottom: 16px;
+    margin-bottom: var(--space-md);
+  }
+
+  .lg-sub {
+    font-size: var(--text-sm);
+    margin-top: var(--space-2xs);
   }
 
   .lg-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px;
+    gap: var(--space-lg);
   }
 
   .lg-card {
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--line);
+    border: var(--rule-hair) solid var(--color-rule);
     border-radius: var(--radius-lg);
     overflow: hidden;
-    background: var(--surface);
+    background: var(--color-surface);
     box-shadow: var(--shadow-sm);
   }
 
@@ -393,7 +441,7 @@
     width: 100%;
     aspect-ratio: 16 / 9;
     object-fit: cover;
-    border-bottom: 1px solid var(--line);
+    border-bottom: var(--rule-hair) solid var(--color-rule);
   }
 
   .lg-img-fallback {
@@ -401,65 +449,73 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    background: var(--external-soft);
-    color: var(--external);
-    font-size: 12px;
+    gap: var(--space-2xs);
+    background: var(--color-external-soft);
+    color: var(--color-external);
+    font-size: var(--text-xs);
   }
 
   .lg-mark {
-    font-family: var(--font-serif);
-    font-size: 26px;
-    letter-spacing: 0.12em;
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: 700;
   }
 
   .lg-body {
-    padding: 16px;
+    padding: var(--space-lg);
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-sm);
     flex: 1;
   }
 
   .lg-badges {
     display: flex;
-    gap: 6px;
+    gap: var(--space-xs);
     flex-wrap: wrap;
   }
 
   .lg-org {
-    font-size: 13px;
+    font-size: var(--text-xs);
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-xs);
+    flex-wrap: wrap;
   }
 
   .lg-card h3 {
-    font-size: 19px;
+    font-size: var(--text-title);
     line-height: 1.25;
   }
 
   .lg-card h3 a {
-    color: var(--ink);
+    color: var(--color-ink);
     text-decoration: none;
   }
 
   .lg-card h3 a:hover {
-    color: var(--pine);
+    color: var(--color-accent);
   }
 
   .lg-footer {
     margin-top: auto;
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
+    padding-top: var(--space-sm);
+    border-top: var(--rule-hair) solid var(--color-rule);
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-sm);
   }
 
   .lg-metrics {
     display: flex;
     justify-content: space-between;
-    gap: 8px;
-    font-size: 13px;
+    gap: var(--space-xs);
+    font-size: var(--text-xs);
     flex-wrap: wrap;
+  }
+
+  .lg-cta {
+    width: 100%;
   }
 
   @media (max-width: 960px) {
@@ -470,7 +526,7 @@
 
   @media (max-width: 640px) {
     .lg-grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

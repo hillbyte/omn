@@ -468,9 +468,9 @@
               <tr>
                 <td>
                   <strong>{vc.masjid?.name}</strong>
-                  <div class="muted">{vc.masjid?.city} — {vc.masjid?.address}</div>
+                  <div class="muted">{vc.masjid?.city}, {vc.masjid?.address}</div>
                   <div class="num" style="margin-top: 4px;">
-                    Phone: {vc.masjid?.phone || '—'} · WhatsApp: {vc.masjid?.whatsapp || '—'}
+                    Phone: {vc.masjid?.phone || 'None'}, WhatsApp: {vc.masjid?.whatsapp || 'None'}
                   </div>
                 </td>
                 <td>
@@ -772,14 +772,14 @@
                     <tr>
                       <td>
                         <a href={camp.url} target="_blank" rel="noopener noreferrer" style="font-weight: 600;">
-                          {camp.name} &#8599;
+                          {camp.name}
                         </a>
-                        <div class="muted" style="font-size: 12px; margin-top: 2px;">
-                          ID {camp.id} · {camp.status}{#if camp.zakatVerified} · Zakat verified{/if}
+                        <div class="muted" style="font-size: 12px; margin-top: 4px;">
+                          ID {camp.id}, {camp.status}{#if camp.zakatVerified}, Zakat verified{/if}
                         </div>
                       </td>
                       <td>
-                        <div>{camp.organization?.name || camp.creatorName || '—'}</div>
+                        <div>{camp.organization?.name || camp.creatorName || 'None'}</div>
                         {#if camp.location}
                           <div class="muted" style="font-size: 12px;">{camp.location}</div>
                         {/if}
@@ -792,7 +792,7 @@
                           {/if}
                         </div>
                         <div class="muted" style="font-size: 12px;">
-                          {camp.fundedPercentage}% · {camp.donationCount.toLocaleString()} donors
+                          {camp.fundedPercentage}%, {camp.donationCount.toLocaleString()} donors
                         </div>
                       </td>
                       <td style="text-align: right;">
@@ -942,69 +942,69 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    gap: var(--space-md);
     flex-wrap: wrap;
   }
 
   .tab-bar {
     display: flex;
-    gap: 8px;
+    gap: var(--space-xs);
     flex-wrap: wrap;
-    margin: 20px 0 18px;
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--line);
+    margin: var(--space-lg) 0 var(--space-md);
+    padding-bottom: var(--space-md);
+    border-bottom: var(--rule-hair) solid var(--color-rule);
   }
 
   .table-card {
-    border: 1px solid var(--line);
+    border: var(--rule-hair) solid var(--color-rule);
     border-radius: var(--radius-md);
     overflow-x: auto;
-    background: var(--surface);
+    background: var(--color-surface);
     box-shadow: var(--shadow-xs);
   }
 
   .lg-admin-stack {
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: var(--space-md);
   }
 
   .lg-status-head {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 14px;
+    gap: var(--space-md);
     flex-wrap: wrap;
   }
 
   .lg-status-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 14px;
-    margin-top: 16px;
-    padding-top: 16px;
-    border-top: 1px solid var(--line);
+    gap: var(--space-md);
+    margin-top: var(--space-md);
+    padding-top: var(--space-md);
+    border-top: var(--rule-hair) solid var(--color-rule);
   }
 
   .status-cell {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    font-size: 13px;
+    gap: var(--space-xs);
+    font-size: var(--text-xs);
   }
 
   .lg-search-form {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-sm);
     flex-wrap: wrap;
   }
 
   .check-inline {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    font-size: 14px;
+    gap: var(--space-xs);
+    font-size: var(--text-sm);
     cursor: pointer;
   }
 
@@ -1012,16 +1012,16 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    margin-top: 12px;
+    gap: var(--space-sm);
+    margin-top: var(--space-sm);
     flex-wrap: wrap;
   }
 
-  .reviewer-preview { margin-top: 16px; }
-  .preview-head, .preview-head > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-  .reviewer-preview iframe { display: block; width: 100%; height: 620px; margin-top: 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
-  .reviewer-preview img { display: block; max-width: 100%; max-height: 620px; margin: 14px auto 0; object-fit: contain; }
-  .preview-skeleton { height: 170px; background: var(--surface-muted); border-radius: var(--radius-sm); margin-bottom: 10px; }
+  .reviewer-preview { margin-top: var(--space-md); }
+  .preview-head, .preview-head > div { display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs); flex-wrap: wrap; }
+  .reviewer-preview iframe { display: block; width: 100%; height: 620px; margin-top: var(--space-md); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-sm); }
+  .reviewer-preview img { display: block; max-width: 100%; max-height: 620px; margin: var(--space-md) auto 0; object-fit: contain; }
+  .preview-skeleton { height: 170px; background: var(--color-paper-2); border-radius: var(--radius-sm); margin-bottom: var(--space-sm); }
 
   @media (max-width: 900px) {
     .lg-status-grid {

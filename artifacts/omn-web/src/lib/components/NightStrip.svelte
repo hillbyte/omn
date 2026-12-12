@@ -214,21 +214,21 @@
   .night-strip-wrap {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: var(--space-md);
   }
 
   .legend {
     display: flex;
     flex-wrap: wrap;
-    gap: 18px;
-    font-size: 13px;
+    gap: var(--space-md);
+    font-size: var(--text-xs);
     color: var(--ink-muted);
   }
 
   .legend-item {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-xs);
   }
 
   .swatch {
@@ -301,7 +301,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
+    gap: var(--space-xs);
   }
 
   .cal-night {
@@ -319,7 +319,8 @@
   .cal-tonight-tag {
     font-size: 11px;
     font-weight: 600;
-    padding: 1px 6px;
+    padding: var(--space-3xs) var(--space-xs);
+    border-radius: var(--radius-pill);
     background: var(--pine);
     color: var(--paper);
   }
@@ -378,14 +379,14 @@
     justify-content: space-between;
     font-size: 11px;
     color: var(--ink-muted);
-    margin-top: 6px;
+    margin-top: var(--space-xs);
   }
 
   /* COMPACT STRIP */
   .strip-grid {
     display: grid;
     grid-template-columns: repeat(30, minmax(0, 1fr));
-    gap: 3px;
+    gap: var(--space-2xs);
   }
 
   .strip-grid.compact {

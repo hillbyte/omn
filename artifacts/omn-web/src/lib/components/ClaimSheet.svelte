@@ -165,8 +165,8 @@
   <div class="sheet">
     <div class="sheet-header">
       <div>
-        <h3>Night {day.dayNumber} {day.isTonight ? '· Tonight' : ''}</h3>
-        <p class="muted" style="font-size: 13px;">{day.date} — {masjidName}</p>
+        <h3>Night {day.dayNumber}{day.isTonight ? ' (Tonight)' : ''}</h3>
+        <p class="muted" style="font-size: 13px;">{day.date}, {masjidName}</p>
       </div>
       <button type="button" class="btn btn-sm" onclick={onClose}>Close</button>
     </div>
@@ -174,7 +174,7 @@
     <div class="sheet-body">
       <div class="sincerity-note">
         <Mascot variant="badge" size={26} />
-        <span>Renew your intention — give sincerely, for the sake of Allah alone.</span>
+        <span>Renew your intention. Give sincerely, for the sake of Allah alone.</span>
       </div>
 
       <table class="omn-table" style="margin-bottom: 18px;">
@@ -334,18 +334,18 @@
   .sheet-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(20, 32, 27, 0.45);
+    background: var(--color-backdrop);
     display: flex;
     justify-content: flex-end;
-    z-index: 1000;
+    z-index: var(--z-modal);
   }
 
   .sheet {
     width: 100%;
     max-width: 440px;
     height: 100%;
-    background: var(--paper);
-    border-left: 1px solid var(--line-strong);
+    background: var(--color-surface);
+    border-left: var(--rule-hair) solid var(--color-rule-2);
     display: flex;
     flex-direction: column;
     overflow-y: auto;
@@ -355,35 +355,36 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 12px;
-    padding: 18px 22px;
-    border-bottom: 1px solid var(--line-strong);
+    gap: var(--space-sm);
+    padding: var(--space-md) var(--space-lg);
+    border-bottom: var(--rule-hair) solid var(--color-rule);
   }
 
   .sheet-body {
-    padding: 18px 22px;
+    padding: var(--space-md) var(--space-lg);
   }
 
   .sincerity-note {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 10px 12px;
-    border: 1px solid var(--pine);
-    background: var(--pine-soft);
-    font-size: 13px;
-    margin-bottom: 16px;
+    gap: var(--space-sm);
+    padding: var(--space-sm);
+    border: var(--rule-hair) solid var(--color-accent-line);
+    border-radius: var(--radius-sm);
+    background: var(--color-accent-soft);
+    font-size: var(--text-xs);
+    margin-bottom: var(--space-md);
   }
 
   .claim-form {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: var(--space-md);
   }
 
   .kind-row {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
+    gap: var(--space-xs);
   }
 </style>

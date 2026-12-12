@@ -2,7 +2,7 @@
   import { page } from '$app/stores'
   import { goto } from '$app/navigation'
   import Mascot from '$lib/components/Mascot.svelte'
-  import '$lib/styles/tokens.css'
+  import '$lib/styles/app.css'
 
   let { children } = $props()
   const currentPath = $derived($page.url.pathname)
@@ -30,7 +30,7 @@
   <header class="site-header">
     <div class="container header-inner">
       <a href="/" class="brand" onclick={closeMenu}>
-        <Mascot variant="mark" size={28} />
+        <Mascot variant="mark" size={32} />
         <span class="brand-name">Open Masjid</span>
       </a>
 
@@ -42,7 +42,7 @@
         <input
           type="search"
           bind:value={headerSearch}
-          placeholder="Search masjids, cities, or campaigns..."
+          placeholder="Search masjids, cities, or campaigns…"
           aria-label="Search masjids, cities, or campaigns"
         />
       </form>
@@ -90,10 +90,10 @@
               class="input"
               type="search"
               bind:value={headerSearch}
-              placeholder="Search masjids, cities, or campaigns..."
+              placeholder="Search masjids, cities, or campaigns…"
               aria-label="Search masjids, cities, or campaigns"
             />
-            <button type="submit" class="btn btn-primary btn-sm">Search</button>
+            <button type="submit" class="btn btn-primary btn-sm btn-pill">Search</button>
           </form>
           <div class="mobile-links">
             <a href="/" class="mobile-link" class:active={currentPath === '/'} onclick={closeMenu}>Home</a>
@@ -115,11 +115,11 @@
     <div class="container footer-grid">
       <div class="footer-about">
         <div class="footer-brand">
-          <Mascot variant="mark" size={22} />
+          <Mascot variant="mark" size={24} />
           <strong>Open Masjid Network</strong>
         </div>
         <p class="muted footer-note">
-          Direct community giving to verified masjids — OMN never holds donor funds. Admin-curated LaunchGood campaigns are clearly labeled and link out to LaunchGood for giving.
+          Direct community giving to verified masjids. OMN never holds donor funds. Admin-curated LaunchGood campaigns are clearly labeled and link out to LaunchGood for giving.
         </p>
       </div>
       <div class="footer-col">
@@ -148,9 +148,9 @@
   .site-header {
     position: sticky;
     top: 0;
-    z-index: 40;
-    border-bottom: 1px solid var(--line);
-    background: rgba(255, 255, 255, 0.96);
+    z-index: var(--z-sticky-nav);
+    border-bottom: var(--rule-hair) solid var(--color-rule);
+    background: var(--color-surface-glass);
     backdrop-filter: blur(8px);
   }
 
@@ -158,97 +158,104 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 20px;
-    padding-top: 12px;
-    padding-bottom: 12px;
+    gap: var(--space-md);
+    padding-top: var(--space-sm);
+    padding-bottom: var(--space-sm);
   }
 
   .brand {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-sm);
     text-decoration: none;
-    color: var(--ink);
+    color: var(--color-ink);
     flex-shrink: 0;
   }
 
+  .brand:hover {
+    text-decoration: none;
+    color: var(--color-ink);
+  }
+
   .brand-name {
-    font-family: var(--font-serif);
-    font-size: 21px;
-    font-weight: 600;
-    color: var(--ink);
-    letter-spacing: -0.015em;
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+    font-weight: 700;
+    color: var(--color-ink);
+    letter-spacing: var(--tracking-display);
+    white-space: nowrap;
   }
 
   .header-search {
     flex: 1;
-    max-width: 380px;
+    max-width: 400px;
     display: flex;
     align-items: center;
-    gap: 8px;
-    background: var(--paper);
-    border: 1px solid var(--line-strong);
+    gap: var(--space-xs);
+    background: var(--color-paper-2);
+    border: var(--rule-hair) solid var(--color-rule);
     border-radius: var(--radius-pill);
-    padding: 0 14px;
-    transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+    padding: 0 var(--space-md);
+    transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
   }
 
   .header-search:focus-within {
-    background: var(--surface);
-    border-color: var(--pine);
-    box-shadow: 0 0 0 3px var(--pine-soft);
+    background: var(--color-surface);
+    border-color: var(--color-accent);
   }
 
   .search-icon {
-    color: var(--ink-subtle);
+    color: var(--color-muted);
     flex-shrink: 0;
   }
 
   .header-search input {
     width: 100%;
+    min-height: 40px;
     border: none;
     background: transparent;
-    padding: 8px 0;
-    font-family: var(--font-sans);
-    font-size: 14px;
-    color: var(--ink);
+    padding: var(--space-xs) 0;
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    color: var(--color-ink);
     outline: none;
   }
 
   .header-search input::placeholder {
-    color: var(--ink-subtle);
+    color: var(--color-subtle);
   }
 
   .nav {
     display: flex;
     align-items: center;
-    gap: 22px;
+    gap: var(--space-lg);
   }
 
   .nav-link {
-    font-size: 14px;
+    font-size: var(--text-sm);
     font-weight: 500;
-    color: var(--ink-muted);
+    color: var(--color-muted);
     text-decoration: none;
-    padding: 4px 0;
+    padding: var(--space-2xs) 0;
     border-bottom: 2px solid transparent;
-    transition: color 140ms ease, border-color 140ms ease;
+    white-space: nowrap;
+    transition: color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
   }
 
   .nav-link:hover {
-    color: var(--ink);
+    color: var(--color-ink);
     text-decoration: none;
   }
 
   .nav-link.active {
-    color: var(--pine);
-    border-bottom-color: var(--pine);
+    color: var(--color-accent);
+    border-bottom-color: var(--color-accent);
   }
 
   .header-cta {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-xs);
     flex-shrink: 0;
   }
 
@@ -256,50 +263,51 @@
     display: none;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
-    border: 1px solid var(--line-strong);
+    width: 40px;
+    height: 40px;
+    border: var(--rule-hair) solid var(--color-rule-2);
     border-radius: var(--radius-sm);
-    background: var(--surface);
-    color: var(--ink);
+    background: var(--color-surface);
+    color: var(--color-ink);
     cursor: pointer;
+    white-space: nowrap;
   }
 
   .mobile-drawer {
-    border-top: 1px solid var(--line);
-    background: var(--surface);
-    padding: 14px 0 18px;
+    border-top: var(--rule-hair) solid var(--color-rule);
+    background: var(--color-surface);
+    padding: var(--space-md) 0;
   }
 
   .mobile-drawer-inner {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: var(--space-sm);
   }
 
   .mobile-search {
     display: flex;
-    gap: 8px;
+    gap: var(--space-xs);
   }
 
   .mobile-links {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--space-2xs);
   }
 
   .mobile-link {
-    padding: 9px 10px;
+    padding: var(--space-xs) var(--space-sm);
     border-radius: var(--radius-sm);
     text-decoration: none;
-    color: var(--ink);
-    font-size: 15px;
+    color: var(--color-ink);
+    font-size: var(--text-sm);
     font-weight: 500;
   }
 
   .mobile-link.active {
-    background: var(--pine-soft);
-    color: var(--pine);
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
   }
 
   .main-content {
@@ -307,57 +315,55 @@
   }
 
   .site-footer {
-    border-top: 1px solid var(--line);
-    background: var(--surface);
-    padding: 36px 0;
-    margin-top: 56px;
-    font-size: 14px;
+    border-top: var(--rule-hair) solid var(--color-rule);
+    background: var(--color-paper-2);
+    padding: var(--space-xl) 0;
+    margin-top: var(--space-2xl);
   }
 
   .footer-grid {
     display: grid;
-    grid-template-columns: 1.8fr 1fr 1fr;
-    gap: 32px;
-    align-items: start;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-xl);
   }
 
   .footer-brand {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    font-size: 16px;
+    gap: var(--space-xs);
+    font-family: var(--font-display);
+    font-size: var(--text-md);
+    font-weight: 700;
+    color: var(--color-ink);
   }
 
   .footer-note {
-    margin-top: 10px;
-    font-size: 13px;
-    line-height: 1.55;
-    max-width: 48ch;
+    margin-top: var(--space-sm);
+    font-size: var(--text-sm);
+    max-width: 44ch;
   }
 
   .footer-col {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--space-xs);
+    font-size: var(--text-sm);
   }
 
   .footer-heading {
+    font-size: var(--text-sm);
     font-weight: 600;
-    font-size: 12px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ink-muted);
-    margin-bottom: 4px;
+    color: var(--color-ink);
+    margin-bottom: var(--space-2xs);
   }
 
   .footer-col a {
-    color: var(--ink);
+    color: var(--color-muted);
     text-decoration: none;
-    font-size: 14px;
   }
 
   .footer-col a:hover {
-    color: var(--pine);
+    color: var(--color-accent);
     text-decoration: underline;
   }
 
@@ -365,6 +371,9 @@
     .header-search {
       display: none;
     }
+  }
+
+  @media (max-width: 720px) {
     .nav {
       display: none;
     }
@@ -372,8 +381,8 @@
       display: inline-flex;
     }
     .footer-grid {
-      grid-template-columns: 1fr;
-      gap: 24px;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-lg);
     }
   }
 </style>

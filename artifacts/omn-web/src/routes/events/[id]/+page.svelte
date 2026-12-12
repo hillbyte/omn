@@ -123,24 +123,26 @@
 
 <div class="container" style="padding-top: 28px;">
   {#if loading}
-    <p class="muted">Loading event...</p>
+    <p class="muted">Loading event…</p>
   {:else if !data}
-    <div class="notice" role="alert"><strong>!</strong><span>{error || 'Event not found.'}</span><a href="/">Return to community posts</a></div>
+    <div class="notice" role="alert"><strong>Notice</strong><span>{error || 'Event not found.'}</span><a href="/">Return to community posts</a></div>
   {:else}
     {#if data.masjid}
       <a href="/masjid/{data.masjid.slug}" class="muted" style="font-size: 14px;">
-        &larr; Back to {data.masjid.name}
+        Back to {data.masjid.name}
       </a>
     {/if}
 
     <section class="section" style="padding-top: 16px;">
       <div class="two-col">
         <div>
-          <span class="badge">{data.event.type.replace('_', ' ')}</span>
-          <h1 style="margin-top: 10px;">{data.event.title}</h1>
+          <h1>{data.event.title}</h1>
+          <div style="margin-top: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <span class="badge">{data.event.type.replace('_', ' ')}</span>
+          </div>
           {#if data.masjid}
-            <p class="muted" style="margin-top: 6px;">
-              {data.masjid.name} — {data.masjid.address}
+            <p class="muted" style="margin-top: 8px;">
+              {data.masjid.name}, {data.masjid.address}
             </p>
           {/if}
           {#if data.event.description}
@@ -213,25 +215,25 @@
 <style>
   .two-col {
     display: grid;
-    grid-template-columns: 1fr 380px;
-    gap: 32px;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: var(--space-lg);
     align-items: start;
   }
 
   .poster-preview {
-    border: 1px solid var(--line);
+    border: var(--rule-hair) solid var(--color-rule);
     border-radius: var(--radius-md);
-    padding: 18px;
-    background: var(--paper);
+    padding: var(--space-md);
+    background: var(--color-paper-2);
   }
-  .event-image { margin: 22px 0 0; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-sm); }
+  .event-image { margin: var(--space-lg) 0 0; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-sm); }
   .event-image img { display: block; width: 100%; max-height: 460px; object-fit: cover; }
-  .event-fallback { margin-top: 22px; min-height: 220px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--pine-soft); display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; color: var(--pine); font-size: 13px; }
-  .fallback-mark { font-family: var(--font-serif); font-size: 32px; letter-spacing: .14em; }
+  .event-fallback { margin-top: var(--space-lg); min-height: 220px; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-lg); background: var(--color-accent-soft); display: flex; flex-direction: column; gap: var(--space-xs); align-items: center; justify-content: center; color: var(--color-accent); font-size: var(--text-xs); }
+  .fallback-mark { font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 700; }
 
   @media (max-width: 860px) {
     .two-col {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

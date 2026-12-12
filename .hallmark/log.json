@@ -1,0 +1,30 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "site",
+  "shape": "Catalogue",
+  "theme": "brand",
+  "axes": "light/geometric-sans/chromatic-green",
+  "hero": "Poster",
+  "nav": "search-bar",
+  "footer": "statement",
+  "imagery": "photographic home banner",
+  "photos": [
+   "home-banner.jpg"
+  ],
+  "entry": "artifacts/omn-web/src/lib/styles/app.css",
+  "fingerprint": "light-geometric-green-poster-searchbar-statement",
+  "sections": [
+   "Hero",
+   "ImpactStrip",
+   "Campaigns",
+   "Masjids",
+   "Footer"
+  ],
+  "signature": "Full-bleed dusk masjid courtyard banner with architectural arch mark and 30-night coverage strip",
+  "waived": [],
+  "prompt": "Open Masjid Network full Hallmark modern-minimal redesign inspired by LaunchGood",
+  "date": "2026-12-12"
+ }
+]
