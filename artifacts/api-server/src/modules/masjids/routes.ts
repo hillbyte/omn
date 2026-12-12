@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
+import { isValidPhoneNumber } from 'libphonenumber-js/max'
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, ne, sql } from 'drizzle-orm'
 import {
@@ -32,6 +33,12 @@ import { sendTransactionalEmail } from '../../lib/email'
 import { toPublicEvent } from '../../lib/event-images'
 import { MAX_MASJID_IMAGE_BYTES, MasjidImageValidationError, storeMasjidImage } from '../../lib/masjid-images'
 
+const e164PhoneSchema = z
+  .string()
+  .trim()
+  .regex(/^\+[1-9]\d{6,14}$/, 'Enter a valid international phone number.')
+  .refine((value) => isValidPhoneNumber(value), 'Enter a valid phone number for its country code.')
+
 const createMasjidSchema = z.object({
   name: z.string().min(3).max(200),
   city: z.string().min(2).max(120),
@@ -40,8 +47,8 @@ const createMasjidSchema = z.object({
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
   osmPlaceId: z.string().max(120).optional(),
-  phone: z.string().max(40).optional(),
-  whatsapp: z.string().max(40).optional(),
+  phone: e164PhoneSchema.optional(),
+  whatsapp: e164PhoneSchema.optional(),
   email: z.string().email().optional(),
   description: z.string().max(1500).optional(),
   upiId: z.string().max(120).optional(),
@@ -98,8 +105,8 @@ const masjidProfileUpdateSchema = z
         }
       }, 'Use a valid IANA timezone such as Asia/Kolkata.')
       .optional(),
-    phone: z.string().trim().max(40).nullable().optional(),
-    whatsapp: z.string().trim().max(40).nullable().optional(),
+    phone: e164PhoneSchema.nullable().optional(),
+    whatsapp: e164PhoneSchema.nullable().optional(),
     email: z.string().trim().email().max(255).nullable().optional(),
     description: z.string().trim().max(1500).nullable().optional(),
   })

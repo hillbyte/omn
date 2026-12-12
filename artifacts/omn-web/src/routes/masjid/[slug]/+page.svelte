@@ -6,6 +6,7 @@
   import NightStrip from '$lib/components/NightStrip.svelte'
   import OsmMap from '$lib/components/OsmMap.svelte'
   import ClaimSheet, { type ClaimDay, type VerifiedPayment } from '$lib/components/ClaimSheet.svelte'
+  import { defaultPhoneCountryCode, normalizePhoneNumber } from '$lib/phone'
 
   interface MasjidDetail {
     masjid: {
@@ -92,6 +93,26 @@
   let reportSuccess = $state('')
 
   const slug = $derived($page.params.slug ?? '')
+
+  function contactLinks(masjid: MasjidDetail['masjid']) {
+    const countryCode = defaultPhoneCountryCode(masjid.country)
+    const phone = masjid.phone ? normalizePhoneNumber(masjid.phone, countryCode) : null
+    const whatsapp = masjid.whatsapp ? normalizePhoneNumber(masjid.whatsapp, countryCode) : null
+    const destination = `${masjid.lat},${masjid.lng}`
+
+    return {
+      phone,
+      whatsapp,
+      directions: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`,
+      email: masjid.email,
+    }
+  }
+
+  const contacts = $derived(
+    data
+      ? contactLinks(data.masjid)
+      : { phone: null, whatsapp: null, directions: '', email: null },
+  )
 
   async function load() {
     if (!slug) return
@@ -298,16 +319,41 @@
 
           <div class="panel" style="margin-top: 12px;">
             {#if m.verified}
-              <div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px;">
-                <div><span class="muted">Phone:</span> <strong class="num">{m.phone || '—'}</strong></div>
-                <div><span class="muted">WhatsApp:</span> <strong class="num">{m.whatsapp || '—'}</strong></div>
-                <div><span class="muted">Email:</span> <span>{m.email || '—'}</span></div>
+              <div class="contact-details">
+                <div>
+                  <span class="muted">Phone:</span>
+                  {#if contacts.phone}<a class="contact-value num" href="tel:{contacts.phone}">{contacts.phone}</a>{:else}<span class="contact-value">{m.phone || '—'}</span>{/if}
+                </div>
+                <div>
+                  <span class="muted">WhatsApp:</span>
+                  {#if contacts.whatsapp}<a class="contact-value num" href="https://wa.me/{contacts.whatsapp.slice(1)}">{contacts.whatsapp}</a>{:else}<span class="contact-value">{m.whatsapp || '—'}</span>{/if}
+                </div>
+                <div>
+                  <span class="muted">Email:</span>
+                  {#if m.email}<a class="contact-value" href="mailto:{encodeURIComponent(m.email)}">{m.email}</a>{:else}<span class="contact-value">—</span>{/if}
+                </div>
               </div>
             {:else}
               <p class="muted" style="font-size: 14px;">
-                Contact numbers appear once staff complete verification.
+                Contact details appear once staff complete verification.
               </p>
             {/if}
+            <div class="contact-actions">
+              {#if m.verified && contacts.phone}
+                <a class="btn btn-sm" href="tel:{contacts.phone}">Call masjid</a>
+              {/if}
+              {#if m.verified && contacts.whatsapp}
+                <a
+                  class="btn btn-sm"
+                  href="https://wa.me/{contacts.whatsapp.slice(1)}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >WhatsApp</a>
+              {/if}
+              <a class="btn btn-sm" href={contacts.directions} target="_blank" rel="noopener noreferrer">
+                Get directions
+              </a>
+            </div>
           </div>
         </div>
       </div>
@@ -506,6 +552,10 @@
   .profile-pending { font-size: var(--text-2xs); }
   .profile-empty { border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-md); background: var(--color-surface); padding: var(--space-lg); }
   .table-card { max-width:100%; min-width:0; overflow-x:auto; border:var(--rule-hair) solid var(--color-rule); border-radius:var(--radius-md); background:var(--color-surface); }
+  .contact-details { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .contact-details > div { display: flex; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+  .contact-value { min-width: 0; overflow-wrap: anywhere; }
+  .contact-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 
   @media (max-width: 820px) {
     .two-col {

@@ -3,6 +3,13 @@
   import { ApiRequestError, apiBlob, apiFetch, formatMoney } from '$lib/api'
   import OsmMap from '$lib/components/OsmMap.svelte'
   import Mascot from '$lib/components/Mascot.svelte'
+  import PhoneNumberField from '$lib/components/PhoneNumberField.svelte'
+  import {
+    defaultPhoneCountryCode,
+    normalizePhoneNumber,
+    parsePhoneNumberDraft,
+    type PhoneCountryCode,
+  } from '$lib/phone'
 
   interface UserInfo {
     id: string
@@ -132,7 +139,9 @@
   let profileLng = $state(0)
   let profileTimezone = $state('Asia/Kolkata')
   let profilePhone = $state('')
+  let profilePhoneCountryCode = $state<PhoneCountryCode>('IN')
   let profileWhatsapp = $state('')
+  let profileWhatsappCountryCode = $state<PhoneCountryCode>('IN')
   let profileEmail = $state('')
   let profileDescription = $state('')
   let profileImageFile = $state<File | null>(null)
@@ -147,7 +156,9 @@
   let newLat = $state(12.9716)
   let newLng = $state(77.5946)
   let newPhone = $state('')
+  let newPhoneCountryCode = $state<PhoneCountryCode>('IN')
   let newWhatsapp = $state('')
+  let newWhatsappCountryCode = $state<PhoneCountryCode>('IN')
   let newMasjidEmail = $state('')
   let newUpi = $state('')
   let newDescription = $state('')
@@ -176,8 +187,13 @@
     profileLat = Number(masjid.lat ?? 0)
     profileLng = Number(masjid.lng ?? 0)
     profileTimezone = masjid.timezone ?? 'Asia/Kolkata'
-    profilePhone = masjid.phone ?? ''
-    profileWhatsapp = masjid.whatsapp ?? ''
+    const defaultCountryCode = defaultPhoneCountryCode(masjid.country)
+    const phoneDraft = parsePhoneNumberDraft(masjid.phone, defaultCountryCode)
+    const whatsappDraft = parsePhoneNumberDraft(masjid.whatsapp, defaultCountryCode)
+    profilePhone = phoneDraft.nationalNumber
+    profilePhoneCountryCode = phoneDraft.countryCode
+    profileWhatsapp = whatsappDraft.nationalNumber
+    profileWhatsappCountryCode = whatsappDraft.countryCode
     profileEmail = masjid.email ?? ''
     profileDescription = masjid.description ?? ''
     profileImageFile = null
@@ -225,6 +241,14 @@
           !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newMasjidEmail.trim())))
     ) {
       registerIssue = 'Check the contact details, email, or UPI ID and try again.'
+    } else if (step === 2 && newPhone.trim() && !normalizePhoneNumber(newPhone, newPhoneCountryCode)) {
+      registerIssue = 'Enter a valid phone number for the selected country.'
+    } else if (
+      step === 2 &&
+      newWhatsapp.trim() &&
+      !normalizePhoneNumber(newWhatsapp, newWhatsappCountryCode)
+    ) {
+      registerIssue = 'Enter a valid WhatsApp number for the selected country.'
     }
     if (registerIssue) errorMsg = registerIssue
     else errorMsg = ''
@@ -251,7 +275,9 @@
     newLat = 12.9716
     newLng = 77.5946
     newPhone = ''
+    newPhoneCountryCode = 'IN'
     newWhatsapp = ''
+    newWhatsappCountryCode = 'IN'
     newMasjidEmail = ''
     newUpi = ''
     newDescription = ''
@@ -743,6 +769,16 @@
     if (!selectedMasjid || !canManageMasjid(selectedMasjid.role)) return
     errorMsg = ''
     statusMsg = ''
+    const phone = normalizePhoneNumber(profilePhone, profilePhoneCountryCode)
+    const whatsapp = normalizePhoneNumber(profileWhatsapp, profileWhatsappCountryCode)
+    if (profilePhone.trim() && !phone) {
+      errorMsg = 'Enter a valid public phone number for the selected country.'
+      return
+    }
+    if (profileWhatsapp.trim() && !whatsapp) {
+      errorMsg = 'Enter a valid WhatsApp number for the selected country.'
+      return
+    }
     profileSaving = true
     try {
       const res = await apiFetch<{ verificationReviewRequired: boolean }>(
@@ -757,8 +793,8 @@
             lat: Number(profileLat),
             lng: Number(profileLng),
             timezone: profileTimezone.trim(),
-            phone: profilePhone.trim() || null,
-            whatsapp: profileWhatsapp.trim() || null,
+            phone,
+            whatsapp,
             email: profileEmail.trim() || null,
             description: profileDescription.trim() || null,
           }),
@@ -875,6 +911,8 @@
       registerStep = invalidStep
       return
     }
+    const phone = normalizePhoneNumber(newPhone, newPhoneCountryCode)
+    const whatsapp = normalizePhoneNumber(newWhatsapp, newWhatsappCountryCode)
     registering = true
     try {
       const res = await apiFetch<{
@@ -890,8 +928,8 @@
             address: newAddress.trim(),
             lat: newLat,
             lng: newLng,
-            phone: newPhone.trim() || undefined,
-            whatsapp: newWhatsapp.trim() || undefined,
+            phone: phone ?? undefined,
+            whatsapp: whatsapp ?? undefined,
             email: newMasjidEmail.trim() || undefined,
             description: newDescription.trim() || undefined,
             upiId: newUpi.trim() || undefined,
@@ -1190,14 +1228,18 @@
                 <textarea id="profile-address" class="textarea" bind:value={profileAddress} minlength="5" maxlength="500" required></textarea>
               </div>
               <div class="contact-grid">
-                <div class="field">
-                  <label class="label" for="profile-phone">Public phone</label>
-                  <input id="profile-phone" class="input" type="tel" bind:value={profilePhone} maxlength="40" />
-                </div>
-                <div class="field">
-                  <label class="label" for="profile-whatsapp">WhatsApp</label>
-                  <input id="profile-whatsapp" class="input" type="tel" bind:value={profileWhatsapp} maxlength="40" />
-                </div>
+                <PhoneNumberField
+                  id="profile-phone"
+                  label="Public phone"
+                  bind:number={profilePhone}
+                  bind:countryCode={profilePhoneCountryCode}
+                />
+                <PhoneNumberField
+                  id="profile-whatsapp"
+                  label="WhatsApp"
+                  bind:number={profileWhatsapp}
+                  bind:countryCode={profileWhatsappCountryCode}
+                />
               </div>
               <div class="field">
                 <label class="label" for="profile-email">Masjid email</label>
@@ -1848,12 +1890,24 @@
             <div class="registration-stage">
               <div class="stage-title"><span class="eyebrow">03 / Reachability</span><h3>How can a reviewer contact you?</h3><p class="muted">Add any masjid contact details you have. Your manager account remains separate from the masjid’s contact information.</p></div>
               <div class="contact-grid">
-                <div class="field"><label class="label" for="m-phone">Phone</label><input id="m-phone" class="input" type="tel" bind:value={newPhone} autocomplete="tel" placeholder="+91 98…"></div>
-                <div class="field"><label class="label" for="m-wa">WhatsApp <span class="muted">(optional)</span></label><input id="m-wa" class="input" type="tel" bind:value={newWhatsapp} placeholder="+91 98…"></div>
+                <PhoneNumberField
+                  id="m-phone"
+                  label="Phone"
+                  bind:number={newPhone}
+                  bind:countryCode={newPhoneCountryCode}
+                  placeholder="Enter masjid phone"
+                />
+                <PhoneNumberField
+                  id="m-wa"
+                  label="WhatsApp (optional)"
+                  bind:number={newWhatsapp}
+                  bind:countryCode={newWhatsappCountryCode}
+                  placeholder="Enter WhatsApp number"
+                />
               </div>
               <div class="field"><label class="label" for="m-email">Masjid email <span class="muted">(optional)</span></label><input id="m-email" class="input" type="email" bind:value={newMasjidEmail} placeholder="office@masjid.org"></div>
               <div class="field"><label class="label" for="m-upi">Trust UPI ID <span class="muted">(optional)</span></label><input id="m-upi" class="input" bind:value={newUpi} placeholder="trust@bank"></div>
-              <div class="notice"><strong>Keep it personal</strong><span>Your individual manager account owns this registration. Payment details are optional and do not change verification requirements.</span></div>
+              <div class="notice"><strong>Keep contact details private</strong><span>Your manager account stays separate from masjid contact details. Phone and WhatsApp remain private until staff verify the masjid, and numbers are saved with the selected country calling code.</span></div>
             </div>
           {:else}
             <div class="registration-stage">
@@ -1861,7 +1915,18 @@
               <dl class="review-list">
                 <div><dt>Masjid</dt><dd>{newName || 'Not provided'}{#if newDescription}<small>{newDescription}</small>{/if}</dd></div>
                 <div><dt>Address</dt><dd>{newAddress || 'Not provided'}, {newCity || 'City not provided'}<small>Map pin: {newLat}, {newLng}</small></dd></div>
-                <div><dt>Contact</dt><dd>{newPhone || newWhatsapp || 'No phone number provided'}{#if newPhone && newWhatsapp}<small>WhatsApp: {newWhatsapp}</small>{/if}{#if newMasjidEmail}<small>Masjid email: {newMasjidEmail}</small>{:else}<small>Manager email for follow-up: {user.email}</small>{/if}</dd></div>
+                <div>
+                  <dt>Contact</dt>
+                  <dd>
+                    {newPhone
+                      ? normalizePhoneNumber(newPhone, newPhoneCountryCode) ?? newPhone
+                      : newWhatsapp
+                        ? normalizePhoneNumber(newWhatsapp, newWhatsappCountryCode) ?? newWhatsapp
+                        : 'No phone number provided'}
+                    {#if newWhatsapp}<small>WhatsApp: {normalizePhoneNumber(newWhatsapp, newWhatsappCountryCode) ?? newWhatsapp}</small>{/if}
+                    {#if newMasjidEmail}<small>Masjid email: {newMasjidEmail}</small>{:else}<small>Manager email for follow-up: {user.email}</small>{/if}
+                  </dd>
+                </div>
                 <div><dt>Payment detail</dt><dd>{newUpi || 'Not added'}</dd></div>
               </dl>
               <div class="notice"><strong>What happens next</strong><span>We create a verification case for staff review. Then add real supporting files in Documents. Suggested files can help, but no fixed document set is enforced.</span></div>
