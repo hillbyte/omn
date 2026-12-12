@@ -510,7 +510,11 @@
           onclick={() => loadDiscovery(tab.id)}
         >
           {#if tab.id === 'launchgood'}
-            <LaunchGoodLogo width={82} compact />
+            <LaunchGoodLogo
+              width={82}
+              compact
+              tone={feedFilter === tab.id ? 'light' : 'default'}
+            />
           {:else}
             {tab.label}
           {/if}

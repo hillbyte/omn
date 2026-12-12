@@ -1045,7 +1045,7 @@
 </script>
 
 <div class="container manager-workspace">
-  <div class="manager-head">
+  <div class="manager-head" class:manager-auth-head={!loading && !user}>
     <div>
       <a href="/" class="workspace-identity" aria-label="Open the public Open Masjid Network site"><OmnLogo size={34} /><span><small>OPEN MASJID NETWORK</small><strong>MASJID WORKSPACE</strong></span></a>
       <h1>Masjid workspace</h1>
@@ -1064,89 +1064,103 @@
   {#if loading}
     <p class="muted" style="margin-top: 24px;">Loading workspace...</p>
   {:else if !user}
-    <div class="panel" style="max-width: 480px; margin-top: 24px;">
-      <div class="journey-switcher" role="group" aria-label="Choose how you want to help">
-        <button
-          type="button"
-          class="journey-option"
-          class:journey-option-active={accessPath === 'owner'}
-          aria-pressed={accessPath === 'owner'}
-          onclick={() => (accessPath = 'owner')}
-        >
-          <strong>Register a masjid</strong>
-          <span>For the person responsible for one masjid.</span>
-        </button>
-        <button
-          type="button"
-          class="journey-option"
-          class:journey-option-active={accessPath === 'volunteer'}
-          aria-pressed={accessPath === 'volunteer'}
-          onclick={() => (accessPath = 'volunteer')}
-        >
-          <strong>Volunteer with a masjid</strong>
-          <span>Join with an invitation from a masjid owner.</span>
-        </button>
-      </div>
-      <p class="auth-intro">
-        {#if accessPath === 'owner'}
-          {authMode === 'register'
-            ? 'Create a personal OMN account to register one masjid. You can still volunteer with other masjids if their owners invite you.'
-            : 'Sign in to register a masjid if your account does not already own one, or open your current masjid workspace.'}
-        {:else}
-          {authMode === 'register'
-            ? 'Create a personal OMN account, then ask each masjid owner to invite this email. One account can volunteer with multiple masjids.'
-            : 'Sign in with your personal OMN account to accept invitations and help manage one or more masjids.'}
-        {/if}
-      </p>
-      <div class="auth-mode-switcher">
-        <button
-          type="button"
-          class="btn btn-sm"
-          class:btn-primary={authMode === 'login'}
-          onclick={() => (authMode = 'login')}
-        >
-          Sign in
-        </button>
-        <button
-          type="button"
-          class="btn btn-sm"
-          class:btn-primary={authMode === 'register'}
-          onclick={() => (authMode = 'register')}
-        >
-          Create account
-        </button>
-        <button type="button" class="btn btn-sm auth-demo-button" onclick={fillDemoManager}>
-          Fill demo account
-        </button>
-      </div>
-
-      {#if errorMsg}
-        <div class="notice" style="margin-bottom: 14px;">
-          <strong>[!]</strong>
-          <span>{errorMsg}</span>
+    <section class="manager-auth-stage" aria-labelledby="manager-auth-title">
+      <div class="panel manager-auth-card">
+        <div class="manager-auth-brand">
+          <OmnLogo size={50} />
+          <div>
+            <span>OPEN MASJID NETWORK</span>
+            <strong>MASJID WORKSPACE</strong>
+          </div>
         </div>
-      {/if}
+        <div class="manager-auth-heading">
+          <span class="manager-auth-kicker">YOUR PERSONAL OMN ACCOUNT</span>
+          <h2 id="manager-auth-title">{authMode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
+          <p>Choose whether you’re registering a masjid or volunteering with one.</p>
+        </div>
+        <div class="journey-switcher" role="group" aria-label="Choose how you want to help">
+          <button
+            type="button"
+            class="journey-option"
+            class:journey-option-active={accessPath === 'owner'}
+            aria-pressed={accessPath === 'owner'}
+            onclick={() => (accessPath = 'owner')}
+          >
+            <strong>Register a masjid</strong>
+            <span>For the person responsible for one masjid.</span>
+          </button>
+          <button
+            type="button"
+            class="journey-option"
+            class:journey-option-active={accessPath === 'volunteer'}
+            aria-pressed={accessPath === 'volunteer'}
+            onclick={() => (accessPath = 'volunteer')}
+          >
+            <strong>Volunteer with a masjid</strong>
+            <span>Join with an invitation from a masjid owner.</span>
+          </button>
+        </div>
+        <p class="auth-intro" id="manager-auth-intro">
+          {#if accessPath === 'owner'}
+            {authMode === 'register'
+              ? 'Create a personal OMN account to register one masjid. You can still volunteer with other masjids if their owners invite you.'
+              : 'Sign in to register a masjid if your account does not already own one, or open your current masjid workspace.'}
+          {:else}
+            {authMode === 'register'
+              ? 'Create a personal OMN account, then ask each masjid owner to invite this email. One account can volunteer with multiple masjids.'
+              : 'Sign in with your personal OMN account to accept invitations and help manage one or more masjids.'}
+          {/if}
+        </p>
+        <div class="auth-mode-switcher">
+          <button
+            type="button"
+            class="btn btn-sm"
+            class:btn-primary={authMode === 'login'}
+            onclick={() => (authMode = 'login')}
+          >
+            Sign in
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            class:btn-primary={authMode === 'register'}
+            onclick={() => (authMode = 'register')}
+          >
+            Create account
+          </button>
+          <button type="button" class="btn btn-sm auth-demo-button" onclick={fillDemoManager}>
+            Fill demo account
+          </button>
+        </div>
 
-      <form onsubmit={handleAuth} style="display: flex; flex-direction: column; gap: 14px;">
-        {#if authMode === 'register'}
-          <div class="field">
-            <label class="label" for="reg-name">Full name</label>
-            <input id="reg-name" class="input" bind:value={fullName} autocomplete="name" required />
+        {#if errorMsg}
+          <div class="notice" role="alert">
+            <strong>[!]</strong>
+            <span>{errorMsg}</span>
           </div>
         {/if}
-        <div class="field">
-          <label class="label" for="auth-email">Email</label>
-          <input id="auth-email" class="input" type="email" bind:value={email} autocomplete="email" required />
-        </div>
-        <div class="field">
-          <label class="label" for="auth-pass">Password</label>
-          <input id="auth-pass" class="input" type="password" bind:value={password} autocomplete={authMode === 'login' ? 'current-password' : 'new-password'} required />
-        </div>
-        <button type="submit" class="btn btn-primary" disabled={authSubmitting}>
-          {authSubmitting ? 'Please wait…' : authMode === 'login' ? 'Sign in to dashboard' : 'Create my account'}
-        </button>
-      </form>
-    </div>
+
+        <form onsubmit={handleAuth} class="manager-auth-form" aria-describedby="manager-auth-intro">
+          {#if authMode === 'register'}
+            <div class="field">
+              <label class="label" for="reg-name">Full name</label>
+              <input id="reg-name" class="input" bind:value={fullName} autocomplete="name" required />
+            </div>
+          {/if}
+          <div class="field">
+            <label class="label" for="auth-email">Email</label>
+            <input id="auth-email" class="input" type="email" bind:value={email} autocomplete="email" required />
+          </div>
+          <div class="field">
+            <label class="label" for="auth-pass">Password</label>
+            <input id="auth-pass" class="input" type="password" bind:value={password} autocomplete={authMode === 'login' ? 'current-password' : 'new-password'} required />
+          </div>
+          <button type="submit" class="btn btn-primary" disabled={authSubmitting}>
+            {authSubmitting ? 'Please wait…' : authMode === 'login' ? 'Sign in to dashboard' : 'Create my account'}
+          </button>
+        </form>
+      </div>
+    </section>
   {:else}
     {#if statusMsg}
       <div class="notice notice-pine" role="status" aria-live="polite" style="margin-top: 16px;"><span>{statusMsg}</span></div>
@@ -2289,6 +2303,9 @@
     .journey-switcher, .participation-options { grid-template-columns:minmax(0,1fr); }
     .journey-option { min-height:0; }
     .participation-option { padding:15px; }
+    .manager-auth-stage { padding-top:18px; }
+    .manager-auth-card { padding:20px; border-radius:20px; }
+    .manager-auth-card .journey-option { min-height:0; }
     .manager-workspace { padding-top:16px; padding-inline:16px; }
     .manager-head { padding:18px; }
     .manager-layout { grid-template-columns:minmax(0,1fr); gap:14px; }
@@ -2300,6 +2317,28 @@
   }
   .table-card { overflow-x: auto; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-md); background: var(--color-surface); }
   .auth-intro { margin: 0 0 var(--space-md); padding: var(--space-sm) var(--space-md); border: var(--rule-hair) solid var(--color-accent-line); border-radius: var(--radius-sm); background: var(--color-accent-soft); color: var(--color-ink-2); font-size: var(--text-sm); }
+  .manager-head.manager-auth-head { justify-content:center; text-align:center; }
+  .manager-head.manager-auth-head > div:first-child { display:grid; justify-items:center; }
+  .manager-head.manager-auth-head .workspace-identity { justify-content:center; }
+  .manager-head.manager-auth-head h1 { margin-top:12px; }
+  .manager-auth-stage { display:grid; place-items:center; padding-top:clamp(20px,4vw,44px); }
+  .manager-auth-card { width:min(100%,640px); margin:0; padding:clamp(20px,4vw,36px); border:1px solid var(--color-lime-line); border-radius:24px; background:linear-gradient(155deg,var(--color-surface),#fbfdf8); box-shadow:var(--shadow-md); }
+  .manager-auth-brand { display:flex; align-items:center; gap:12px; margin-bottom:20px; padding-bottom:16px; border-bottom:1px solid var(--color-rule); }
+  .manager-auth-brand > div { display:grid; gap:3px; }
+  .manager-auth-brand span { color:var(--color-subtle); font-size:9px; font-weight:800; letter-spacing:.16em; }
+  .manager-auth-brand strong { color:var(--color-forest); font-size:11px; letter-spacing:.12em; }
+  .manager-auth-heading { display:grid; gap:7px; margin-bottom:20px; }
+  .manager-auth-kicker { color:var(--color-accent); font-size:10px; font-weight:800; letter-spacing:.14em; }
+  .manager-auth-heading h2 { color:var(--color-forest); font-size:clamp(1.45rem,3vw,1.8rem); letter-spacing:-.035em; }
+  .manager-auth-heading p { color:var(--color-muted); font-size:14px; line-height:1.5; }
+  .manager-auth-card .journey-switcher { margin-bottom:16px; }
+  .manager-auth-card .journey-option { min-height:94px; padding:14px; border-radius:14px; transition:background-color var(--dur-short) var(--ease-out),border-color var(--dur-short) var(--ease-out),box-shadow var(--dur-short) var(--ease-out),transform var(--dur-short) var(--ease-out); }
+  .manager-auth-card .journey-option-active { border-color:var(--color-lime-line); box-shadow:inset 0 0 0 1px var(--color-lime-line),var(--shadow-xs); }
+  .manager-auth-card .journey-option:hover { transform:translateY(-1px); }
+  .manager-auth-card .auth-intro { margin-bottom:18px; }
+  .manager-auth-form { display:grid; gap:14px; }
+  .manager-auth-form .input { width:100%; min-height:46px; }
+  .manager-auth-form > .btn { width:100%; min-height:48px; }
   .auth-mode-switcher { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
   .auth-demo-button { margin-left:auto; }
   @media (max-width:720px) {

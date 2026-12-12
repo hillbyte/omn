@@ -1,8 +1,9 @@
 <script lang="ts">
-  let { width = 112, compact = false, officialLink = false }: {
+  let { width = 112, compact = false, officialLink = false, tone = 'default' }: {
     width?: number
     compact?: boolean
     officialLink?: boolean
+    tone?: 'default' | 'light'
   } = $props()
 </script>
 
@@ -14,6 +15,7 @@
       width={width}
       style={`width:${width}px`}
       class:compact
+      class:reversed={tone === 'light'}
     />
   </a>
 {:else}
@@ -23,6 +25,7 @@
     width={width}
     style={`width:${width}px`}
     class:compact
+    class:reversed={tone === 'light'}
   />
 {/if}
 
@@ -47,5 +50,9 @@
 
   img.compact {
     max-height: 19px;
+  }
+
+  img.reversed {
+    filter: brightness(0) invert(1);
   }
 </style>

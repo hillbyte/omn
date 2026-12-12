@@ -33,16 +33,27 @@
     stroke-linecap="round"
     stroke-linejoin="round"
   />
-  <path d="M9 35.5H39" stroke={lineColor} stroke-opacity=".64" stroke-width="1" />
+  <path d="M9 35.5H29" stroke={lineColor} stroke-opacity=".64" stroke-width="1" />
+  <rect
+    x="28.5"
+    y="30"
+    width="17"
+    height="10"
+    rx="4"
+    fill={tileFill}
+    stroke={lineColor}
+    stroke-opacity=".88"
+    stroke-width="1"
+  />
   <text
-    x="24"
-    y="33.3"
+    x="37"
+    y="36.8"
     text-anchor="middle"
     fill={letterColor}
     font-family="Plus Jakarta Sans, sans-serif"
-    font-size="7.2"
+    font-size="6.2"
     font-weight="800"
-    letter-spacing=".45"
+    letter-spacing=".18"
   >OMN</text>
   <circle cx="24" cy="9.5" r="1.1" fill={lineColor} />
 </svg>

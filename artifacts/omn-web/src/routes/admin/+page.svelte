@@ -421,7 +421,7 @@
 </script>
 
 <div class="container-dense admin-workspace">
-  <div class="admin-head">
+  <div class="admin-head" class:admin-auth-head={!adminUser || !adminUser.mfaVerified}>
     <div>
       <a href="/" class="admin-identity" aria-label="Open the public Open Masjid Network site"><OmnLogo size={34} /><span><small>OPEN MASJID NETWORK</small><strong>STAFF OPERATIONS</strong></span></a>
       <h1>OMN staff admin console</h1>
@@ -441,46 +441,69 @@
   {#if loading}
     <p class="muted" style="margin-top: 24px;">Checking admin session...</p>
   {:else if !adminUser}
-    <div class="panel" style="max-width: 440px; margin-top: 24px;">
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;">
-        <h3>Staff sign in</h3>
-        <button type="button" class="btn btn-sm btn-pill" onclick={fillDemoAdmin}>Fill demo admin</button>
+    <section class="admin-auth-stage" aria-labelledby="admin-login-title">
+      <div class="panel admin-auth-card">
+        <div class="admin-auth-brand">
+          <OmnLogo size={50} />
+          <div>
+            <span>OPEN MASJID NETWORK</span>
+            <strong>STAFF OPERATIONS</strong>
+          </div>
+        </div>
+        <div class="admin-auth-copy">
+          <span class="admin-auth-kicker">SECURE STAFF ACCESS</span>
+          <h2 id="admin-login-title">Staff sign in</h2>
+          <p>Use your staff account, then verify with your authenticator.</p>
+        </div>
+        <div class="admin-auth-demo">
+          <button type="button" class="btn btn-sm btn-pill" onclick={fillDemoAdmin}>Fill demo admin</button>
+        </div>
+        {#if errorMsg}
+          <div class="notice" role="alert"><strong>!</strong><span>{errorMsg}</span></div>
+        {/if}
+        <form onsubmit={loginAdmin} class="admin-auth-form">
+          <div class="field">
+            <label class="label" for="adm-email">Staff email</label>
+            <input id="adm-email" class="input" type="email" bind:value={email} autocomplete="username" required />
+          </div>
+          <div class="field">
+            <label class="label" for="adm-pass">Password</label>
+            <input id="adm-pass" class="input" type="password" bind:value={password} autocomplete="current-password" required />
+          </div>
+          <button type="submit" class="btn btn-primary btn-pill">Continue to MFA</button>
+        </form>
       </div>
-      {#if errorMsg}
-        <div class="notice" style="margin-bottom: 14px;"><strong>!</strong><span>{errorMsg}</span></div>
-      {/if}
-      <form onsubmit={loginAdmin} style="display: flex; flex-direction: column; gap: 12px;">
-        <div class="field">
-          <label class="label" for="adm-email">Staff email</label>
-          <input id="adm-email" class="input" type="email" bind:value={email} autocomplete="username" required />
-        </div>
-        <div class="field">
-          <label class="label" for="adm-pass">Password</label>
-          <input id="adm-pass" class="input" type="password" bind:value={password} autocomplete="current-password" required />
-        </div>
-        <button type="submit" class="btn btn-primary btn-pill">Continue to MFA</button>
-      </form>
-    </div>
+    </section>
   {:else if !adminUser.mfaVerified}
-    <div class="panel" style="max-width: 440px; margin-top: 24px;">
-      <h3 style="margin-bottom: 8px;">Multi-factor verification</h3>
-      <p class="muted" style="font-size: 14px; margin-bottom: 14px;">
-        Enter your 6-digit staff authenticator code. (Demo code: <strong class="num">482910</strong>)
-      </p>
-      {#if errorMsg}
-        <div class="notice" style="margin-bottom: 14px;"><strong>!</strong><span>{errorMsg}</span></div>
-      {/if}
-      <form onsubmit={verifyMfa} style="display: flex; flex-direction: column; gap: 12px;">
-        <div class="field">
-          <label class="label" for="mfa-input">6-digit code</label>
-          <input id="mfa-input" class="input num" bind:value={mfaCode} autocomplete="one-time-code" inputmode="numeric" placeholder="482910" required />
+    <section class="admin-auth-stage" aria-labelledby="admin-mfa-title">
+      <div class="panel admin-auth-card">
+        <div class="admin-auth-brand">
+          <OmnLogo size={50} />
+          <div>
+            <span>OPEN MASJID NETWORK</span>
+            <strong>STAFF OPERATIONS</strong>
+          </div>
         </div>
-        <div style="display: flex; gap: 8px;">
-          <button type="submit" class="btn btn-primary btn-pill">Verify MFA</button>
-          <button type="button" class="btn btn-pill" onclick={() => (mfaCode = '482910')}>Fill code</button>
+        <div class="admin-auth-copy">
+          <span class="admin-auth-kicker">SECOND STEP</span>
+          <h2 id="admin-mfa-title">Multi-factor verification</h2>
+          <p>Enter your 6-digit staff authenticator code. (Demo code: <strong class="num">482910</strong>)</p>
         </div>
-      </form>
-    </div>
+        {#if errorMsg}
+          <div class="notice" role="alert"><strong>!</strong><span>{errorMsg}</span></div>
+        {/if}
+        <form onsubmit={verifyMfa} class="admin-auth-form">
+          <div class="field">
+            <label class="label" for="mfa-input">6-digit code</label>
+            <input id="mfa-input" class="input num" bind:value={mfaCode} autocomplete="one-time-code" inputmode="numeric" placeholder="482910" required />
+          </div>
+          <div class="admin-auth-actions">
+            <button type="submit" class="btn btn-primary btn-pill">Verify MFA</button>
+            <button type="button" class="btn btn-pill" onclick={() => (mfaCode = '482910')}>Fill code</button>
+          </div>
+        </form>
+      </div>
+    </section>
   {:else if overview}
     {#if statusMsg}
       <div class="notice notice-pine" style="margin-top: 14px;"><span>{statusMsg}</span></div>
@@ -518,7 +541,11 @@
           refreshLaunchGoodAdmin()
         }}
       >
-        <LaunchGoodLogo width={82} compact /> ({lgFeatured.length} featured)
+        <LaunchGoodLogo
+          width={82}
+          compact
+          tone={tab === 'launchgood' ? 'light' : 'default'}
+        /> ({lgFeatured.length} featured)
       </button>
       <button type="button" aria-current={tab === 'audit' ? 'page' : undefined} data-testid="admin-nav-audit" class="btn btn-sm btn-pill" class:btn-primary={tab === 'audit'} onclick={() => (tab = 'audit')}>
         Audit log ({overview.auditLogs.length})
@@ -1091,6 +1118,25 @@
   .admin-head h1 { margin-top:14px; font-size:clamp(1.8rem,3vw,2.5rem); letter-spacing:-.04em; color:var(--color-forest); }
   .admin-head :global(.muted) { color:var(--color-muted); }
   .admin-head :global(.badge-verified) { background:var(--color-lime); color:var(--color-lime-ink); border-color:var(--color-lime-line); }
+  .admin-head.admin-auth-head { justify-content:center; text-align:center; }
+  .admin-head.admin-auth-head > div:first-child { display:grid; justify-items:center; }
+  .admin-head.admin-auth-head .admin-identity { justify-content:center; }
+  .admin-head.admin-auth-head h1 { margin-top:12px; }
+  .admin-auth-stage { display:grid; place-items:center; margin-top:clamp(24px,4vw,48px); }
+  .admin-auth-card { width:min(100%,540px); display:grid; gap:18px; padding:clamp(20px,4vw,34px); border:1px solid var(--color-lime-line); border-radius:24px; background:linear-gradient(155deg,var(--color-surface),#fbfdf8); box-shadow:var(--shadow-md); }
+  .admin-auth-brand { display:flex; align-items:center; gap:12px; padding-bottom:16px; border-bottom:1px solid var(--color-rule); }
+  .admin-auth-brand > div { display:grid; gap:3px; }
+  .admin-auth-brand span { color:var(--color-subtle); font-size:9px; font-weight:800; letter-spacing:.16em; }
+  .admin-auth-brand strong { color:var(--color-forest); font-size:11px; letter-spacing:.12em; }
+  .admin-auth-copy { display:grid; gap:7px; }
+  .admin-auth-kicker { color:var(--color-accent); font-size:10px; font-weight:800; letter-spacing:.14em; }
+  .admin-auth-copy h2 { color:var(--color-forest); font-size:clamp(1.45rem,3vw,1.8rem); letter-spacing:-.035em; }
+  .admin-auth-copy p { color:var(--color-muted); font-size:14px; line-height:1.55; }
+  .admin-auth-demo { display:flex; justify-content:flex-end; }
+  .admin-auth-form { display:grid; gap:14px; }
+  .admin-auth-form .input { width:100%; min-height:46px; }
+  .admin-auth-form > .btn { width:100%; min-height:48px; }
+  .admin-auth-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .admin-console-grid { display:grid; grid-template-columns:minmax(235px,280px) minmax(0,1fr); gap:22px; align-items:start; margin-top:20px; min-width:0; }
   .admin-rail {
     position:sticky; top:16px; padding:16px; border:1px solid var(--color-rule); border-radius:15px;
@@ -1254,6 +1300,11 @@
   @media (max-width:720px) {
     .admin-workspace { padding:16px 16px 56px; }
     .admin-head { padding:18px; }
+    .admin-auth-stage { margin-top:20px; }
+    .admin-auth-card { padding:20px; border-radius:20px; }
+    .admin-auth-actions > .btn { flex:1 1 150px; }
+    .admin-auth-demo { justify-content:stretch; }
+    .admin-auth-demo .btn { width:100%; }
     .admin-console-grid { grid-template-columns:minmax(0,1fr); gap:14px; }
     .admin-rail { position:static; padding:12px; }
     .admin-rail .tab-bar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin:12px 0 0; }

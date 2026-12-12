@@ -218,7 +218,11 @@
           class:btn-primary={activeView === 'launchgood'}
           onclick={() => (activeView = 'launchgood')}
         >
-          <LaunchGoodLogo width={82} compact /> ({launchGoodCampaigns.length})
+          <LaunchGoodLogo
+            width={82}
+            compact
+            tone={activeView === 'launchgood' ? 'light' : 'default'}
+          /> ({launchGoodCampaigns.length})
         </button>
       </div>
     </div>
