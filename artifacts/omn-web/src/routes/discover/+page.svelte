@@ -179,7 +179,6 @@
     <div class="discover-top">
       <div>
         <div class="discover-title">
-          <Mascot variant="badge" size={40} />
           <h1>Discover masjids &amp; campaigns</h1>
         </div>
         <p class="muted discover-sub">

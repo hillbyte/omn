@@ -118,6 +118,7 @@ export function registerEventRoutes(app: Hono) {
     }
     const conditions = [eq(events.status, 'active'), ne(masjids.status, 'suspended')]
     if (masjidIdResult?.success) conditions.push(eq(events.masjidId, masjidIdResult.data))
+    if (typeFilter && typeFilter !== 'all') conditions.push(eq(events.type, typeFilter))
 
     const rows = await db
       .select({
@@ -147,13 +148,10 @@ export function registerEventRoutes(app: Hono) {
       .orderBy(desc(events.createdAt))
       .limit(40)
 
-    const filtered =
-      typeFilter && typeFilter !== 'all' ? rows.filter((r) => r.type === typeFilter) : rows
-
-    const funding = await getEventFundingSummaries(filtered.map((row) => row.id))
+    const funding = await getEventFundingSummaries(rows.map((row) => row.id))
     return ok(
       c,
-      filtered.map((row) => ({
+      rows.map((row) => ({
         ...toPublicEvent(row),
         verified: row.masjidVerified === 'verified',
         funding: funding.get(row.id) ?? null,

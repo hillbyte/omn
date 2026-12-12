@@ -72,11 +72,14 @@
 
   let masjids = $state<MasjidRow[]>([])
   let feed = $state<CommunityEventRow[]>([])
+  let ramadanFundraisers = $state<CommunityEventRow[]>([])
   let launchGoodCampaigns = $state<LaunchGoodCampaignRow[]>([])
   let feedFilter = $state<string>('all')
   let loading = $state(true)
   let feedLoading = $state(true)
+  let ramadanLoading = $state(true)
   let feedError = $state('')
+  let ramadanError = $state('')
   let lgError = $state('')
   let error = $state('')
   let query = $state('')
@@ -191,6 +194,29 @@
     feedLoading = false
   }
 
+  async function loadRamadanFundraisers() {
+    ramadanLoading = true
+    ramadanError = ''
+    try {
+      const res = await apiFetch<CommunityEventRow[]>('/v1/events?type=iftar_fund')
+      ramadanFundraisers = res.data.filter((event) => event.type === 'iftar_fund')
+    } catch (err) {
+      ramadanFundraisers = []
+      ramadanError =
+        err instanceof Error ? err.message : 'Could not load Ramadan iftar fundraisers.'
+    } finally {
+      ramadanLoading = false
+    }
+  }
+
+  function scrollToRamadanFundraisers(event: MouseEvent) {
+    event.preventDefault()
+    const section = document.getElementById('ramadan-fundraisers')
+    if (!section) return
+    window.history.replaceState(null, '', '#ramadan-fundraisers')
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
   function handleSearch(e: SubmitEvent) {
     e.preventDefault()
     nearbyMode = null
@@ -246,6 +272,12 @@
   onMount(() => {
     loadMasjids()
     loadDiscovery('all')
+    loadRamadanFundraisers()
+    if (window.location.hash === '#ramadan-fundraisers') {
+      requestAnimationFrame(() =>
+        document.getElementById('ramadan-fundraisers')?.scrollIntoView({ block: 'start' }),
+      )
+    }
   })
 
   const totalTonightShortage = $derived(
@@ -289,8 +321,12 @@
           </span>
         </button>
 
-        <a href="#shortages" class="hero-ghost-link">
-          <span>Cover tonight’s gap</span>
+        <a
+          href="#ramadan-fundraisers"
+          class="hero-ghost-link"
+          onclick={scrollToRamadanFundraisers}
+        >
+          <span>Support Ramadan fundraisers</span>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M5 12h14M13 5l7 7-7 7" />
           </svg>
@@ -504,8 +540,8 @@
                     <div
                       class="progress-track"
                       role="progressbar"
-                      aria-label="{item.funding.fundedPercentage}% of target confirmed"
-                      aria-valuenow={item.funding.fundedPercentage}
+                      aria-label="{Math.min(100, Math.max(0, item.funding.fundedPercentage))}% of target confirmed"
+                      aria-valuenow={Math.min(100, Math.max(0, item.funding.fundedPercentage))}
                       aria-valuemin="0"
                       aria-valuemax="100"
                     >
@@ -630,6 +666,139 @@
           mark are completed on LaunchGood.com and tracked separately from OMN direct masjid claims.
         </p>
       {/if}
+    {/if}
+  </div>
+</section>
+
+<!-- Ramadan-only fundraisers, separate from general needs and events -->
+<section
+  id="ramadan-fundraisers"
+  class="section ramadan-section"
+  aria-labelledby="ramadan-fundraisers-title"
+>
+  <div class="container">
+    <div class="section-top" use:reveal>
+      <div>
+        <span class="section-eyebrow">Ramadan · Direct to masjid</span>
+        <h2 id="ramadan-fundraisers-title">Ramadan iftar fundraisers</h2>
+        <p class="muted section-sub">
+          Dedicated iftar funds from masjids. Only active Ramadan fundraiser posts appear here.
+        </p>
+      </div>
+    </div>
+
+    {#if ramadanLoading}
+      <div class="feed-grid" aria-label="Loading Ramadan fundraisers">
+        {#each [1, 2, 3] as _}
+          <div class="feed-skeleton" aria-hidden="true"></div>
+        {/each}
+      </div>
+    {:else if ramadanError}
+      <div class="notice notice-spaced" role="alert">
+        <strong>Could not load Ramadan fundraisers</strong>
+        <span>{ramadanError}</span>
+        <button class="btn btn-sm btn-pill" type="button" onclick={loadRamadanFundraisers}>Retry</button>
+      </div>
+    {:else if ramadanFundraisers.length === 0}
+      <div class="panel empty-state">
+        <Mascot variant="badge" size={44} />
+        <h3>No active Ramadan fundraisers right now</h3>
+        <p class="muted">Check back when verified masjids post their next iftar funds.</p>
+      </div>
+    {:else}
+      <div class="feed-grid">
+        {#each ramadanFundraisers as item, i (item.id)}
+          <article
+            class="feed-card"
+            data-testid="ramadan-fundraiser-{item.id}"
+            use:reveal={{ delay: (i % 3) * 65 }}
+          >
+            <a href="/events/{item.id}" class="card-image-link" aria-label="View {item.title}">
+              {#if item.imageUrl}
+                <img class="card-image" src={item.imageUrl} alt="" loading="lazy" />
+              {:else}
+                <div class="image-fallback" aria-label="Ramadan fundraiser">
+                  <Mascot variant="badge" size={46} tone="lime" />
+                  <span>Iftar fund</span>
+                </div>
+              {/if}
+              <div class="card-floating-badges">
+                <span class="badge badge-forest">OMN Direct</span>
+                <span class="badge badge-glass">Ramadan iftar</span>
+              </div>
+            </a>
+
+            <div class="card-content">
+              <div class="card-org">
+                <a href="/masjid/{item.masjidSlug}" class="org-link">{item.masjidName}</a>
+                <span class="org-sep" aria-hidden="true">·</span>
+                <span class="muted">{item.masjidCity}</span>
+                {#if item.verified}<span class="badge badge-verified">Verified</span>{/if}
+              </div>
+              <h3><a href="/events/{item.id}">{item.title}</a></h3>
+              {#if item.description}
+                <p class="muted card-description">
+                  {item.description.slice(0, 120)}{item.description.length > 120 ? '…' : ''}
+                </p>
+              {/if}
+
+              <div class="card-bottom">
+                {#if item.funding && item.funding.goalMinor > 0}
+                  <div class="event-funding">
+                    <div class="funding-top-row">
+                      <span class="num card-amount">
+                        {formatMoney(item.funding.confirmedMinor, item.funding.currency)} raised
+                      </span>
+                      <span class="funding-pct num">
+                        {Math.min(100, Math.max(0, item.funding.fundedPercentage))}%
+                      </span>
+                    </div>
+                    <div
+                      class="progress-track"
+                      role="progressbar"
+                      aria-label="{item.funding.fundedPercentage}% of target confirmed"
+                      aria-valuenow={item.funding.fundedPercentage}
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                    >
+                      <div
+                        class="progress-fill"
+                        style="width: {Math.min(100, Math.max(0, item.funding.fundedPercentage))}%;"
+                      ></div>
+                    </div>
+                    <div class="card-metric-row">
+                      <span class="muted card-flow-hint">
+                        Goal {formatMoney(item.funding.goalMinor, item.funding.currency)}
+                      </span>
+                      <span class="muted card-flow-hint">Direct to masjid</span>
+                    </div>
+                    {#if item.funding.pendingMinor > 0}
+                      <p class="pending-funding">
+                        {formatMoney(item.funding.pendingMinor, item.funding.currency)} awaiting masjid confirmation
+                      </p>
+                    {/if}
+                  </div>
+                {:else}
+                  <div class="card-metric-row">
+                    <span class="num card-amount">
+                      {item.goalMinor > 0
+                        ? `Target ${formatMoney(item.goalMinor, item.currency)}`
+                        : 'Open target'}
+                    </span>
+                    <span class="muted card-flow-hint">Direct to masjid</span>
+                  </div>
+                {/if}
+                <a class="btn btn-primary btn-sm btn-pill card-cta" href="/events/{item.id}">
+                  <span>View Ramadan fund</span>
+                  <svg class="cta-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                    <path d="M5 12h14M13 5l7 7-7 7" />
+                  </svg>
+                </a>
+              </div>
+            </div>
+          </article>
+        {/each}
+      </div>
     {/if}
   </div>
 </section>
@@ -1200,6 +1369,14 @@
     margin-top: var(--space-xs);
     font-size: var(--text-sm);
     max-width: 60ch;
+  }
+
+  .ramadan-section {
+    scroll-margin-top: 96px;
+    background:
+      radial-gradient(70% 70% at 50% 0%, rgba(212, 232, 169, 0.22) 0%, transparent 70%),
+      var(--color-paper);
+    border-block: var(--rule-hair) solid var(--color-rule);
   }
 
   .launchgood-inline {
