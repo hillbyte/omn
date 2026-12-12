@@ -323,7 +323,10 @@ export function registerEventRoutes(app: Hono) {
 
   app.post(
     '/v1/events',
-    bodyLimit({ maxSize: MAX_EVENT_IMAGE_BYTES + 128 * 1024 }),
+    bodyLimit({
+      maxSize: MAX_EVENT_IMAGE_BYTES + 128 * 1024,
+      onError: (c) => fail(c, 'FILE_TOO_LARGE', 'Choose an event image up to 3 MB.', 413),
+    }),
     async (c) => {
     const session = await getSession(c, 'web')
     if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in required.', 401)
@@ -435,7 +438,10 @@ export function registerEventRoutes(app: Hono) {
 
   app.patch(
     '/v1/events/:id',
-    bodyLimit({ maxSize: MAX_EVENT_IMAGE_BYTES + 128 * 1024 }),
+    bodyLimit({
+      maxSize: MAX_EVENT_IMAGE_BYTES + 128 * 1024,
+      onError: (c) => fail(c, 'FILE_TOO_LARGE', 'Choose an event image up to 3 MB.', 413),
+    }),
     async (c) => {
       const session = await getSession(c, 'web')
       if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in required.', 401)

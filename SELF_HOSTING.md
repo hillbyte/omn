@@ -66,7 +66,7 @@ For Dokploy, deploy the repository as a Docker Compose project, add the `.env` v
 
 The Compose file sets `NODE_ENV=production` and disables demo seeding. It does not create a production administrator account; arrange a secure initial-admin bootstrap before relying on the admin console. Never enable demo seeding against production data.
 
-For Vercel or another static host, continue building `@workspace/omn-web` as a static SvelteKit artifact and deploy the API separately. Keep the browser's `/api` requests routed to the API through the host's rewrite/proxy configuration.
+For a combined Vercel deployment using Vercel Services, follow [VERCEL_DEPLOYMENT.md](./VERCEL_DEPLOYMENT.md). For another static host, build `@workspace/omn-web` as a static SvelteKit artifact and deploy the API separately; route the browser's `/api` requests to the API through the host's rewrite or proxy configuration.
 
 ## Credential handling
 

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { putPrivateObject } from './object-storage'
 
-export const MAX_EVENT_IMAGE_BYTES = 5 * 1024 * 1024
+export const MAX_EVENT_IMAGE_BYTES = 3 * 1024 * 1024
 
 export type EventImageMime = 'image/jpeg' | 'image/png' | 'image/webp'
 
@@ -49,7 +49,7 @@ function extensionMatchesMime(fileName: string, mimeType: EventImageMime): boole
 export async function storeEventImage(masjidId: string, file: File): Promise<StoredEventImage> {
   if (file.size < 1) throw new EventImageValidationError('Choose a non-empty image file.', 400)
   if (file.size > MAX_EVENT_IMAGE_BYTES) {
-    throw new EventImageValidationError('Event images must be 5 MB or smaller.', 413)
+    throw new EventImageValidationError('Event images must be 3 MB or smaller.', 413)
   }
 
   const bytes = new Uint8Array(await file.arrayBuffer())

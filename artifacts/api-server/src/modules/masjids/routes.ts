@@ -34,6 +34,8 @@ import { sendTransactionalEmail } from '../../lib/email'
 import { toPublicEvent } from '../../lib/event-images'
 import { MAX_MASJID_IMAGE_BYTES, MasjidImageValidationError, storeMasjidImage } from '../../lib/masjid-images'
 
+const MAX_VERIFICATION_DOCUMENT_BYTES = 3 * 1024 * 1024
+
 const e164PhoneSchema = z
   .string()
   .trim()
@@ -599,7 +601,7 @@ export function registerMasjidRoutes(app: Hono) {
     '/v1/masjids/:id/profile-image',
     bodyLimit({
       maxSize: MAX_MASJID_IMAGE_BYTES + 64 * 1024,
-      onError: (c) => fail(c, 'FILE_TOO_LARGE', 'Choose a profile image under 5 MB.', 413),
+      onError: (c) => fail(c, 'FILE_TOO_LARGE', 'Choose a profile image up to 3 MB.', 413),
     }),
     async (c) => {
       const session = await getSession(c, 'web')
@@ -1242,9 +1244,9 @@ export function registerMasjidRoutes(app: Hono) {
   app.post(
     '/v1/masjids/:id/documents',
     bodyLimit({
-      maxSize: 10 * 1024 * 1024 + 64 * 1024,
+      maxSize: MAX_VERIFICATION_DOCUMENT_BYTES + 64 * 1024,
       onError: (c) =>
-        fail(c, 'FILE_TOO_LARGE', 'Choose a PDF, JPG, or PNG file under 10 MB.', 413),
+        fail(c, 'FILE_TOO_LARGE', 'Choose a PDF, JPG, or PNG file up to 3 MB.', 413),
     }),
     async (c) => {
     const session = await getSession(c, 'web')
@@ -1305,8 +1307,8 @@ export function registerMasjidRoutes(app: Hono) {
       )
     }
 
-    if (rawFile.size < 1 || rawFile.size > 10 * 1024 * 1024) {
-      return fail(c, 'FILE_TOO_LARGE', 'Choose a non-empty PDF, JPG, or PNG under 10 MB.', 413)
+    if (rawFile.size < 1 || rawFile.size > MAX_VERIFICATION_DOCUMENT_BYTES) {
+      return fail(c, 'FILE_TOO_LARGE', 'Choose a non-empty PDF, JPG, or PNG up to 3 MB.', 413)
     }
 
     const fileName = rawFile.name.split(/[\\/]/).pop()?.trim() ?? ''

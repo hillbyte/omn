@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { putPrivateObject } from './object-storage'
 
-export const MAX_MASJID_IMAGE_BYTES = 5 * 1024 * 1024
+export const MAX_MASJID_IMAGE_BYTES = 3 * 1024 * 1024
 
 export type MasjidImageMime = 'image/jpeg' | 'image/png' | 'image/webp'
 
@@ -49,7 +49,7 @@ function extensionMatchesMime(fileName: string, mimeType: MasjidImageMime): bool
 export async function storeMasjidImage(masjidId: string, file: File): Promise<StoredMasjidImage> {
   if (file.size < 1) throw new MasjidImageValidationError('Choose a non-empty image file.', 400)
   if (file.size > MAX_MASJID_IMAGE_BYTES) {
-    throw new MasjidImageValidationError('Profile images must be 5 MB or smaller.', 413)
+    throw new MasjidImageValidationError('Profile images must be 3 MB or smaller.', 413)
   }
 
   const bytes = new Uint8Array(await file.arrayBuffer())

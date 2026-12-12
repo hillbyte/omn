@@ -1,17 +1,16 @@
 import { serve } from '@hono/node-server'
-import { and, eq, lt } from 'drizzle-orm'
-import { db, claims } from '@workspace/db'
 import app from './app'
 import { config } from './config'
 import { logger } from './lib/logger'
 import { seedIfEmpty } from './lib/seed'
+import { expireStaleClaims } from './lib/claim-expiration'
 
-async function expireStaleClaims() {
+async function runClaimExpiration() {
   try {
-    await db
-      .update(claims)
-      .set({ status: 'expired' })
-      .where(and(eq(claims.status, 'pledged'), lt(claims.expiresAt, new Date())))
+    const expiredCount = await expireStaleClaims()
+    if (expiredCount > 0) {
+      logger.info({ expiredCount }, 'Expired stale claims')
+    }
   } catch (err) {
     logger.error({ err }, 'Error expiring stale claims')
   }
@@ -22,8 +21,8 @@ async function boot() {
     config.ENABLE_DEMO_SEED === 'true' ||
     (config.NODE_ENV !== 'production' && config.ENABLE_DEMO_SEED !== 'false')
   if (demoSeedEnabled) await seedIfEmpty()
-  await expireStaleClaims()
-  setInterval(expireStaleClaims, 15 * 60 * 1000).unref()
+  await runClaimExpiration()
+  setInterval(runClaimExpiration, 15 * 60 * 1000).unref()
 
   serve(
     {

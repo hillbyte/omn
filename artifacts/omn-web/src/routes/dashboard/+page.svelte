@@ -12,6 +12,8 @@
   } from '$lib/phone'
   import { groupRecords } from '$lib/table-groups'
 
+  const MAX_UPLOAD_SIZE_BYTES = 3 * 1024 * 1024
+
   interface UserInfo {
     id: string
     email: string
@@ -505,8 +507,8 @@
     const input = e.currentTarget as HTMLInputElement
     const file = input.files?.[0]
     if (!file) return
-    if (file.size < 1 || file.size > 10 * 1024 * 1024) {
-      errorMsg = 'Choose a non-empty PDF, JPG, or PNG file under 10 MB.'
+    if (file.size < 1 || file.size > MAX_UPLOAD_SIZE_BYTES) {
+      errorMsg = 'Choose a non-empty PDF, JPG, or PNG file up to 3 MB.'
       input.value = ''
       pickedFile = null
       pickedFileName = ''
@@ -754,9 +756,9 @@
     if (
       !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
       file.size < 1 ||
-      file.size > 5 * 1024 * 1024
+      file.size > MAX_UPLOAD_SIZE_BYTES
     ) {
-      errorMsg = 'Choose a non-empty JPG, PNG, or WebP image (5 MB or smaller).'
+      errorMsg = 'Choose a non-empty JPG, PNG, or WebP image up to 3 MB.'
       input.value = ''
       eventImage = null
       eventImageName = ''
@@ -879,9 +881,9 @@
     if (
       !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
       file.size < 1 ||
-      file.size > 5 * 1024 * 1024
+      file.size > MAX_UPLOAD_SIZE_BYTES
     ) {
-      errorMsg = 'Choose a non-empty JPG, PNG, or WebP image (5 MB or smaller).'
+      errorMsg = 'Choose a non-empty JPG, PNG, or WebP image up to 3 MB.'
       input.value = ''
       profileImageFile = null
       profileImageName = ''
@@ -1424,7 +1426,7 @@
         <section class="panel profile-image-panel" aria-labelledby="profile-image-title">
           <div>
             <h3 id="profile-image-title">Profile image</h3>
-            <p class="muted">Upload a JPG, PNG, or WebP image up to 5 MB. OMN stores it privately and serves it only through the masjid profile image route.</p>
+            <p class="muted">Upload a JPG, PNG, or WebP image up to 3 MB. OMN stores it privately and serves it only through the masjid profile image route.</p>
           </div>
           {#if masjidDetail.masjid.imageUrl}
             <img class="profile-image-preview" src={masjidDetail.masjid.imageUrl} alt="Current masjid profile" />
@@ -1738,7 +1740,7 @@
             <input id="ev-goal" class="input num" type="number" min="0" bind:value={evGoalInr} disabled={!!editingEventId} />
           </div>
           <div class="field">
-            <label class="label" for="ev-image">Post image (optional, JPG, PNG, or WebP up to 5 MB)</label>
+            <label class="label" for="ev-image">Post image (optional, JPG, PNG, or WebP up to 3 MB)</label>
             <input id="ev-image" class="input" type="file" accept="image/jpeg,image/png,image/webp" onchange={pickEventImage} />
           </div>
           {#if editingEventId && currentEventImageUrl && !removeEventImage && !eventImage}
@@ -1883,7 +1885,7 @@
             </select>
           </div>
           <div class="field">
-            <label class="label" for="doc-file">Choose PDF, JPG, or PNG (max 10 MB)</label>
+            <label class="label" for="doc-file">Choose PDF, JPG, or PNG (max 3 MB)</label>
             <input
               id="doc-file"
               class="input"
