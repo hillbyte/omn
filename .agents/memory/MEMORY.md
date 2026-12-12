@@ -1,2 +1,3 @@
 - [Hono response helper typing](hono-response-typing.md) — annotate Hono JSON response helpers with explicit `: Response` return types so `tsc` does not OOM expanding recursive `TypedResponse` unions.
 - [Private event image delivery](event-image-storage.md) — keep public event photos in the private shared bucket and serve them only through event-scoped API routes.
+- [Masjid onboarding consistency](masjid-onboarding.md) — create the masjid, owner membership, verification case, and initial payment method in one transaction.

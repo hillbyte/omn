@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte'
-  import { apiBlob, apiFetch, formatMoney } from '$lib/api'
+  import { ApiRequestError, apiBlob, apiFetch, formatMoney } from '$lib/api'
   import OsmMap from '$lib/components/OsmMap.svelte'
 
   interface UserInfo {
@@ -97,7 +97,94 @@
   let newLng = $state(77.5946)
   let newPhone = $state('')
   let newWhatsapp = $state('')
+  let newMasjidEmail = $state('')
   let newUpi = $state('')
+  let newDescription = $state('')
+  let registerStep = $state(0)
+  let registerIssue = $state('')
+  let registering = $state(false)
+  let authSubmitting = $state(false)
+  let registrationSummary = $state<{ name: string; status: string; submittedAt: string } | null>(null)
+
+  const registerSteps = ['Masjid details', 'Location', 'Contact & payment', 'Review']
+
+  function validateRegisterStep(step = registerStep) {
+    registerIssue = ''
+    if (step === 0 && (newName.trim().length < 3 || newName.trim().length > 200)) {
+      registerIssue = 'Masjid name must be between 3 and 200 characters.'
+    } else if (step === 0 && newDescription.trim().length > 1500) {
+      registerIssue = 'Keep the introduction under 1,500 characters.'
+    } else if (
+      step === 1 &&
+      (newCity.trim().length < 2 ||
+        newCity.trim().length > 120 ||
+        newAddress.trim().length < 5 ||
+        newAddress.trim().length > 500)
+    ) {
+      registerIssue = 'Enter a city and street address with the required length.'
+    } else if (
+      step === 1 &&
+      (!Number.isFinite(newLat) ||
+        !Number.isFinite(newLng) ||
+        newLat < -90 ||
+        newLat > 90 ||
+        newLng < -180 ||
+        newLng > 180)
+    ) {
+      registerIssue = 'Choose a valid location on the map.'
+    } else if (
+      step === 2 &&
+      (newPhone.length > 40 ||
+        newWhatsapp.length > 40 ||
+        newUpi.length > 120 ||
+        newMasjidEmail.length > 255 ||
+        (newMasjidEmail.trim() &&
+          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newMasjidEmail.trim())))
+    ) {
+      registerIssue = 'Check the contact details, email, or UPI ID and try again.'
+    }
+    if (registerIssue) errorMsg = registerIssue
+    else errorMsg = ''
+    return !registerIssue
+  }
+
+  function nextRegisterStep() {
+    if (validateRegisterStep()) {
+      statusMsg = ''
+      registerStep = Math.min(registerStep + 1, registerSteps.length - 1)
+    }
+  }
+
+  function previousRegisterStep() {
+    errorMsg = ''
+    registerIssue = ''
+    registerStep = Math.max(0, registerStep - 1)
+  }
+
+  function clearRegistrationDraft() {
+    newName = ''
+    newCity = 'Bengaluru'
+    newAddress = ''
+    newLat = 12.9716
+    newLng = 77.5946
+    newPhone = ''
+    newWhatsapp = ''
+    newMasjidEmail = ''
+    newUpi = ''
+    newDescription = ''
+  }
+
+  function startMasjidRegistration() {
+    statusMsg = ''
+    errorMsg = ''
+    registerIssue = ''
+    if (registrationSummary) {
+      clearRegistrationDraft()
+      registerStep = 0
+    }
+    registrationSummary = null
+    tab = 'register'
+  }
 
   async function loadSession() {
     loading = true
@@ -107,7 +194,25 @@
       )
       user = res.data.user
       managed = res.data.masjids
-      if (managed.length > 0 && !selectedMasjid) {
+      if (!user) {
+        managed = []
+        selectedMasjid = null
+        masjidDetail = null
+        inbox = []
+        docs = []
+        registrationSummary = null
+        return
+      }
+      if (managed.length === 0) {
+        selectedMasjid = null
+        masjidDetail = null
+        inbox = []
+        docs = []
+        vCaseStatus = 'submitted'
+        tab = 'register'
+        return
+      }
+      if (!selectedMasjid || !managed.some((m) => m.masjidId === selectedMasjid?.masjidId)) {
         selectedMasjid = managed[0]!
       }
       if (selectedMasjid) {
@@ -195,6 +300,7 @@
     e.preventDefault()
     errorMsg = ''
     statusMsg = ''
+    authSubmitting = true
     try {
       if (authMode === 'login') {
         await apiFetch('/v1/auth/login', {
@@ -210,6 +316,8 @@
       await loadSession()
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : 'Authentication failed.'
+    } finally {
+      authSubmitting = false
     }
   }
 
@@ -227,6 +335,14 @@
     selectedMasjid = null
     masjidDetail = null
     inbox = []
+    docs = []
+    vCaseStatus = 'submitted'
+    registrationSummary = null
+    registerStep = 0
+    registerIssue = ''
+    clearRegistrationDraft()
+    errorMsg = ''
+    statusMsg = ''
   }
 
   async function confirmClaim(claimId: string) {
@@ -426,30 +542,73 @@
     e.preventDefault()
     errorMsg = ''
     statusMsg = ''
+    const invalidStep = [0, 1, 2].find((step) => !validateRegisterStep(step))
+    if (invalidStep !== undefined) {
+      registerStep = invalidStep
+      return
+    }
+    registering = true
     try {
-      const res = await apiFetch<{ masjid: { id: string; name: string; slug: string; city: string; status: string } }>(
+      const res = await apiFetch<{
+        masjid: { id: string; name: string; slug: string; city: string; status: string }
+        verificationCase?: { status?: string; submittedAt?: string } | null
+      }>(
         '/v1/masjids',
         {
           method: 'POST',
           body: JSON.stringify({
-            name: newName,
-            city: newCity,
-            address: newAddress,
+            name: newName.trim(),
+            city: newCity.trim(),
+            address: newAddress.trim(),
             lat: newLat,
             lng: newLng,
-            phone: newPhone || undefined,
-            whatsapp: newWhatsapp || undefined,
-            upiId: newUpi || undefined,
+            phone: newPhone.trim() || undefined,
+            whatsapp: newWhatsapp.trim() || undefined,
+            email: newMasjidEmail.trim() || undefined,
+            description: newDescription.trim() || undefined,
+            upiId: newUpi.trim() || undefined,
           }),
         },
       )
-      statusMsg = `Submitted "${res.data.masjid.name}" to the OMN verification queue. Upload its actual files from the Documents tab.`
-      newName = ''
-      newAddress = ''
       await loadSession()
-      tab = 'inbox'
+      const refreshedMasjid = managed.find((m) => m.masjidId === res.data.masjid.id)
+      if (!refreshedMasjid) {
+        throw new Error('The masjid was created, but your manager access did not refresh. Reload the dashboard and check your masjid list.')
+      }
+      selectedMasjid = refreshedMasjid
+      await loadMasjidWorkspace(refreshedMasjid)
+      registrationSummary = {
+        name: res.data.masjid.name,
+        status: res.data.verificationCase?.status ?? res.data.masjid.status ?? 'submitted',
+        submittedAt: res.data.verificationCase?.submittedAt
+          ? new Date(res.data.verificationCase.submittedAt).toLocaleDateString()
+          : new Date().toLocaleDateString(),
+      }
+      tab = 'documents'
+      registerStep = 0
+      statusMsg = `“${res.data.masjid.name}” is registered. Your membership workspace is ready; add real verification files in Documents.`
     } catch (err) {
-      errorMsg = err instanceof Error ? err.message : 'Could not register masjid.'
+      const message = err instanceof Error ? err.message : 'Could not register masjid.'
+      errorMsg = message
+      if (err instanceof ApiRequestError && err.code === 'DUPLICATE_MASJID') {
+        registerStep = 1
+        registerIssue = 'This location may already be registered. Check the map pin and address, then try again.'
+      } else if (err instanceof ApiRequestError && err.code === 'VALIDATION_ERROR') {
+        const fieldErrors =
+          err.details && typeof err.details === 'object' && 'fieldErrors' in err.details
+            ? (err.details as { fieldErrors?: Record<string, unknown> }).fieldErrors ?? {}
+            : {}
+        const fields = Object.keys(fieldErrors)
+        if (fields.some((field) => ['name', 'description'].includes(field))) registerStep = 0
+        else if (fields.some((field) => ['city', 'address', 'lat', 'lng'].includes(field))) registerStep = 1
+        else if (fields.some((field) => ['phone', 'whatsapp', 'email', 'upiId'].includes(field))) registerStep = 2
+        registerIssue = 'Some details need attention. Review this step and try again.'
+      } else if (/location|coordinates|nearby|duplicate|already exists/i.test(message)) {
+        registerStep = 1
+        registerIssue = 'This location may already be registered. Check the map pin and address, then try again.'
+      }
+    } finally {
+      registering = false
     }
   }
 
@@ -476,6 +635,11 @@
     <p class="muted" style="margin-top: 24px;">Loading workspace...</p>
   {:else if !user}
     <div class="panel" style="max-width: 480px; margin-top: 24px;">
+      <p class="auth-intro">
+        {authMode === 'register'
+          ? 'Create your own manager account first. Every person signs in with their own email and password; masjids do not share a login.'
+          : 'Sign in with your personal manager account to open the masjids you manage.'}
+      </p>
       <div style="display: flex; gap: 8px; margin-bottom: 16px;">
         <button
           type="button"
@@ -509,19 +673,19 @@
         {#if authMode === 'register'}
           <div class="field">
             <label class="label" for="reg-name">Full name</label>
-            <input id="reg-name" class="input" bind:value={fullName} required />
+            <input id="reg-name" class="input" bind:value={fullName} autocomplete="name" required />
           </div>
         {/if}
         <div class="field">
           <label class="label" for="auth-email">Email</label>
-          <input id="auth-email" class="input" type="email" bind:value={email} required />
+          <input id="auth-email" class="input" type="email" bind:value={email} autocomplete="email" required />
         </div>
         <div class="field">
           <label class="label" for="auth-pass">Password</label>
-          <input id="auth-pass" class="input" type="password" bind:value={password} required />
+          <input id="auth-pass" class="input" type="password" bind:value={password} autocomplete={authMode === 'login' ? 'current-password' : 'new-password'} required />
         </div>
-        <button type="submit" class="btn btn-primary">
-          {authMode === 'login' ? 'Sign in to dashboard' : 'Register & continue'}
+        <button type="submit" class="btn btn-primary" disabled={authSubmitting}>
+          {authSubmitting ? 'Please wait…' : authMode === 'login' ? 'Sign in to dashboard' : 'Create my account'}
         </button>
       </form>
     </div>
@@ -549,7 +713,7 @@
       <button type="button" class="btn btn-sm" class:btn-primary={tab === 'payments'} onclick={() => (tab = 'payments')}>
         Payment methods
       </button>
-      <button type="button" class="btn btn-sm" class:btn-primary={tab === 'register'} onclick={() => (tab = 'register')}>
+      <button type="button" class="btn btn-sm" class:btn-primary={tab === 'register'} onclick={startMasjidRegistration}>
         + Register masjid
       </button>
     </div>
@@ -723,6 +887,35 @@
           <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
             <h2>Verification documents</h2>
             <span class="badge" class:badge-verified={vCaseStatus === 'approved'}>{vCaseStatus}</span>
+          </div>
+          <div class="case-summary documents-summary" aria-live="polite">
+            <div class="case-summary-top">
+              <div>
+                <p class="eyebrow">{registrationSummary ? 'Your new verification case' : 'Current verification case'}</p>
+                <h3>{registrationSummary?.name ?? selectedMasjid?.name ?? 'Masjid verification'}</h3>
+                {#if registrationSummary}<small class="muted">Submitted {registrationSummary.submittedAt}</small>{/if}
+              </div>
+              <span class="badge" class:badge-verified={vCaseStatus === 'approved'}>{vCaseStatus || registrationSummary?.status || 'submitted'}</span>
+            </div>
+            {#if vCaseStatus === 'needs_info'}
+              <p class="review-next-step">A reviewer requested more information. Contact OMN for the specific request, then add or replace the relevant files below.</p>
+            {:else if vCaseStatus === 'approved'}
+              <p>Your verification case is approved. Keep these files current if the masjid’s registration or payment details change.</p>
+            {:else if vCaseStatus === 'rejected'}
+              <p>The case was not approved. Contact OMN for the next steps before submitting updated files.</p>
+            {:else}
+              <p>Your registration is in the review queue. You can add supporting files while staff checks the details.</p>
+            {/if}
+            {#if registrationSummary}
+              <p>Registration details submitted: masjid name, street address and map pin, contact information{newUpi ? ', and a UPI ID' : ''}.</p>
+            {/if}
+            {#if vCaseStatus !== 'approved'}
+              <div class="recommended-docs">
+                <strong>Helpful files for review</strong>
+                <span>Trust or registration certificate</span><span>Recent utility bill showing the address</span><span>Committee identification or bank proof, where relevant</span>
+              </div>
+              <p class="muted">These are recommendations, not a fixed mandatory checklist. Ask your reviewer for any case-specific requirements.</p>
+            {/if}
           </div>
           <p class="muted" style="font-size: 14px; margin-bottom: 14px;">
             Private and visible to this masjid's owners and managers and OMN staff reviewers. Upload updated certificates or utility bills anytime.
@@ -921,67 +1114,135 @@
         </form>
       </div>
     {:else if tab === 'register'}
-      <form onsubmit={registerMasjid} class="two-col">
-        <div class="panel" style="display: flex; flex-direction: column; gap: 14px;">
-          <h2>Register a masjid for verification</h2>
-          <p class="muted" style="font-size: 14px;">
-            An OMN staff reviewer will check your documents and call to confirm before publishing the
-            verified badge and contact numbers.
-          </p>
-          <div class="field">
-            <label class="label" for="m-name">Masjid name</label>
-            <input id="m-name" class="input" bind:value={newName} required />
+      <section class="registration" aria-labelledby="register-title">
+        <header class="registration-head">
+          <div>
+            <p class="eyebrow">A clear path to verification</p>
+            <h2 id="register-title">Register a masjid</h2>
+            <p class="muted register-lede">Tell us where the masjid is and how a reviewer can reach you. You can add supporting files once the case is created.</p>
           </div>
-          <div class="field">
-            <label class="label" for="m-city">City</label>
-            <input id="m-city" class="input" bind:value={newCity} required />
-          </div>
-          <div class="field">
-            <label class="label" for="m-addr">Full street address</label>
-            <textarea id="m-addr" class="textarea" bind:value={newAddress} required></textarea>
-          </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-            <div class="field">
-              <label class="label" for="m-phone">Phone (hidden until verified)</label>
-              <input id="m-phone" class="input" bind:value={newPhone} placeholder="+91 ..." />
-            </div>
-            <div class="field">
-              <label class="label" for="m-wa">WhatsApp</label>
-              <input id="m-wa" class="input" bind:value={newWhatsapp} placeholder="+91 ..." />
-            </div>
-          </div>
-          <div class="field">
-            <label class="label" for="m-upi">Verified trust UPI ID (optional)</label>
-            <input id="m-upi" class="input" bind:value={newUpi} placeholder="trust@bank" />
-          </div>
-          <p class="muted" style="font-size: 14px;">
-            After registration, upload the actual verification files from the Documents tab.
-          </p>
-          <button type="submit" class="btn btn-primary">Submit verification case</button>
-        </div>
+          <div class="owner-note"><strong>Personal account</strong><span>This registration belongs to {user.email}. Never share a masjid password; each manager uses their own account.</span></div>
+        </header>
 
-        <div>
-          <h3 style="margin-bottom: 10px;">Pin masjid location on OpenStreetMap</h3>
-          <OsmMap
-            picker={true}
-            center={[newLat, newLng]}
-            zoom={12}
-            height="380px"
-            onPick={(c) => {
-              newLat = c.lat
-              newLng = c.lng
-            }}
-          />
-          <p class="num muted" style="font-size: 14px; margin-top: 8px;">
-            Selected coordinates: {newLat}, {newLng}
-          </p>
-        </div>
-      </form>
+        <nav class="stepper" aria-label="Registration steps">
+          {#each registerSteps as stepName, index}
+            <div class="step-item" class:step-active={registerStep === index} class:step-done={registerStep > index} aria-current={registerStep === index ? 'step' : undefined}>
+              <span class="step-number">{registerStep > index ? 'OK' : `0${index + 1}`}</span>
+              <span>{stepName}</span>
+            </div>
+          {/each}
+        </nav>
+
+        {#if registerIssue}
+          <div class="notice" role="alert"><strong>Review this step</strong><span>{registerIssue}</span></div>
+        {/if}
+        {#if registrationSummary}
+          <div class="case-summary">
+            <div class="case-summary-top"><div><p class="eyebrow">Registration submitted · {registrationSummary.submittedAt}</p><h3>{registrationSummary.name}</h3></div><span class="badge">{registrationSummary.status}</span></div>
+            <p>Submitted: masjid name, address and map pin, manager contact details{newUpi ? ', and a UPI ID' : ''}.</p>
+            <div class="recommended-docs">
+              <strong>Useful documents to add for review</strong>
+              <span>Trust or registration certificate</span><span>Recent utility bill for the address</span><span>Committee identification or bank proof, where applicable</span>
+            </div>
+            <p class="muted">These are recommendations to help reviewers understand the case; the system does not require a fixed document set. Upload genuine files only.</p>
+          </div>
+        {/if}
+
+        <form onsubmit={registerMasjid} class="registration-form">
+          {#if registerStep === 0}
+            <div class="registration-stage">
+              <div class="stage-title"><span class="eyebrow">01 / Identity</span><h3>Which masjid are you registering?</h3><p class="muted">Start with the name people in the community recognize.</p></div>
+              <div class="field"><label class="label" for="m-name">Masjid name</label><input id="m-name" class="input" bind:value={newName} autocomplete="organization" required placeholder="e.g. Masjid Al Noor" /></div>
+              <div class="field"><label class="label" for="m-description">A short introduction <span class="muted">(optional)</span></label><textarea id="m-description" class="textarea" bind:value={newDescription} placeholder="A sentence about the masjid and its community"></textarea></div>
+            </div>
+          {:else if registerStep === 1}
+            <div class="registration-stage">
+              <div class="stage-title"><span class="eyebrow">02 / Place</span><h3>Set the address and map pin</h3><p class="muted">Drag the pin or click the map to mark the entrance or main building.</p></div>
+              <div class="field"><label class="label" for="m-city">City</label><input id="m-city" class="input" bind:value={newCity} autocomplete="address-level2" required /></div>
+              <div class="field"><label class="label" for="m-addr">Full street address</label><textarea id="m-addr" class="textarea" bind:value={newAddress} autocomplete="street-address" required placeholder="Street, neighbourhood, postal code"></textarea></div>
+              <div class="location-picker">
+                <OsmMap picker={true} center={[newLat, newLng]} zoom={12} height="340px" onPick={(c) => { newLat = c.lat; newLng = c.lng }} />
+                <p class="num muted coordinate-line">Selected pin · {newLat}, {newLng}</p>
+              </div>
+            </div>
+          {:else if registerStep === 2}
+            <div class="registration-stage">
+              <div class="stage-title"><span class="eyebrow">03 / Reachability</span><h3>How can a reviewer contact you?</h3><p class="muted">Add any masjid contact details you have. Your manager account remains separate from the masjid’s contact information.</p></div>
+              <div class="contact-grid">
+                <div class="field"><label class="label" for="m-phone">Phone</label><input id="m-phone" class="input" type="tel" bind:value={newPhone} autocomplete="tel" placeholder="+91 98…"></div>
+                <div class="field"><label class="label" for="m-wa">WhatsApp <span class="muted">(optional)</span></label><input id="m-wa" class="input" type="tel" bind:value={newWhatsapp} placeholder="+91 98…"></div>
+              </div>
+              <div class="field"><label class="label" for="m-email">Masjid email <span class="muted">(optional)</span></label><input id="m-email" class="input" type="email" bind:value={newMasjidEmail} placeholder="office@masjid.org"></div>
+              <div class="field"><label class="label" for="m-upi">Trust UPI ID <span class="muted">(optional)</span></label><input id="m-upi" class="input" bind:value={newUpi} placeholder="trust@bank"></div>
+              <div class="notice"><strong>Keep it personal</strong><span>Your individual manager account owns this registration. Payment details are optional and do not change verification requirements.</span></div>
+            </div>
+          {:else}
+            <div class="registration-stage">
+              <div class="stage-title"><span class="eyebrow">04 / Final check</span><h3>Review before submitting</h3><p class="muted">You can go back to change any detail. The case is created under your personal manager account.</p></div>
+              <dl class="review-list">
+                <div><dt>Masjid</dt><dd>{newName || 'Not provided'}{#if newDescription}<small>{newDescription}</small>{/if}</dd></div>
+                <div><dt>Address</dt><dd>{newAddress || 'Not provided'}, {newCity || 'City not provided'}<small>Map pin: {newLat}, {newLng}</small></dd></div>
+                <div><dt>Contact</dt><dd>{newPhone || newWhatsapp || 'No phone number provided'}{#if newPhone && newWhatsapp}<small>WhatsApp: {newWhatsapp}</small>{/if}{#if newMasjidEmail}<small>Masjid email: {newMasjidEmail}</small>{:else}<small>Manager email for follow-up: {user.email}</small>{/if}</dd></div>
+                <div><dt>Payment detail</dt><dd>{newUpi || 'Not added'}</dd></div>
+              </dl>
+              <div class="notice"><strong>What happens next</strong><span>We create a verification case for staff review. Then add real supporting files in Documents. Suggested files can help, but no fixed document set is enforced.</span></div>
+            </div>
+          {/if}
+
+          <div class="wizard-actions">
+            {#if registerStep > 0}<button type="button" class="btn" onclick={previousRegisterStep} disabled={registering}>Back</button>{:else}<span class="muted wizard-hint">Your entries stay here if a step needs attention.</span>{/if}
+            {#if registerStep < registerSteps.length - 1}
+              <button type="button" class="btn btn-primary" onclick={nextRegisterStep}>Continue to {registerSteps[registerStep + 1]}</button>
+            {:else}
+              <button type="submit" class="btn btn-primary" disabled={registering}>{registering ? 'Submitting registration…' : 'Submit registration'}</button>
+            {/if}
+          </div>
+        </form>
+      </section>
     {/if}
   {/if}
 </div>
 
 <style>
+  .auth-intro { margin: 0 0 18px; padding: 12px 14px; border-left: 3px solid var(--pine); background: var(--pine-soft); color: var(--ink-muted); font-size: 14px; }
+  .registration { margin: 20px 0 48px; border: 1px solid var(--line-strong); background: var(--paper); }
+  .registration-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; padding: 28px 30px; border-bottom: 1px solid var(--line); }
+  .registration-head h2 { margin-top: 4px; }
+  .register-lede { margin-top: 8px; font-size: 14px; }
+  .eyebrow { color: var(--pine); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+  .owner-note { display: flex; flex-direction: column; gap: 4px; max-width: 290px; padding: 12px 14px; border: 1px solid var(--pine); background: var(--pine-soft); font-size: 12px; line-height: 1.45; }
+  .owner-note strong { color: var(--pine); font-size: 13px; }
+  .stepper { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+  .step-item { display: flex; align-items: center; gap: 9px; padding: 15px 18px; color: var(--ink-subtle); font-size: 13px; border-right: 1px solid var(--line); }
+  .step-item:last-child { border-right: 0; }
+  .step-number { display: grid; place-items: center; width: 26px; height: 26px; flex: 0 0 26px; border: 1px solid var(--line); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .step-active { color: var(--ink); background: var(--pine-soft); font-weight: 600; }
+  .step-active .step-number, .step-done .step-number { border-color: var(--pine); background: var(--pine); color: var(--paper); }
+  .step-done { color: var(--pine); }
+  .registration > .notice { margin: 18px 28px 0; }
+  .registration-form { max-width: 820px; margin: 0 auto; padding: 36px 30px 28px; }
+  .registration-stage { display: flex; flex-direction: column; gap: 18px; min-height: 315px; }
+  .stage-title { margin-bottom: 6px; }
+  .stage-title h3 { margin-top: 5px; font-size: 26px; }
+  .stage-title p { margin-top: 7px; font-size: 14px; }
+  .location-picker { padding-top: 3px; }
+  .coordinate-line { margin-top: 9px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .contact-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .wizard-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 20px; margin-top: 28px; border-top: 1px solid var(--line); }
+  .wizard-hint { font-size: 12px; }
+  .review-list { margin: 0; border-top: 1px solid var(--line); }
+  .review-list > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+  .review-list dt { color: var(--ink-muted); font-size: 13px; }
+  .review-list dd { margin: 0; font-size: 14px; }
+  .review-list small { display: block; margin-top: 4px; color: var(--ink-muted); font-size: 12px; }
+  .case-summary { display: flex; flex-direction: column; gap: 12px; margin: 20px 0; padding: 18px; border: 1px solid var(--pine); background: var(--pine-soft); font-size: 13px; }
+  .case-summary h3 { margin-top: 3px; font-size: 20px; }
+  .case-summary-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  .recommended-docs { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 18px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .recommended-docs strong { grid-column: 1 / -1; }
+  .recommended-docs span { position: relative; padding-left: 14px; color: var(--ink-muted); }
+  .recommended-docs span::before { position: absolute; left: 0; content: '—'; color: var(--pine); }
+  .documents-summary { margin-top: 14px; }
   .tab-bar {
     display: flex;
     gap: 8px;
@@ -1016,5 +1277,19 @@
     .two-col {
       grid-template-columns: 1fr;
     }
+  }
+  @media (max-width: 620px) {
+    .registration-head { align-items: stretch; flex-direction: column; padding: 22px 18px; gap: 16px; }
+    .owner-note { max-width: none; }
+    .stepper { grid-template-columns: 1fr 1fr; }
+    .step-item { padding: 11px 12px; border-bottom: 1px solid var(--line); }
+    .registration-form { padding: 26px 18px 20px; }
+    .registration-stage { min-height: 0; }
+    .contact-grid { grid-template-columns: 1fr; }
+    .wizard-actions { align-items: stretch; flex-direction: column-reverse; }
+    .wizard-actions .btn { width: 100%; }
+    .wizard-hint { text-align: center; }
+    .review-list > div { grid-template-columns: 1fr; gap: 4px; }
+    .recommended-docs { grid-template-columns: 1fr; }
   }
 </style>

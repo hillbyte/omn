@@ -13,6 +13,17 @@ export interface ApiErrorEnvelope {
   }
 }
 
+export class ApiRequestError extends Error {
+  constructor(
+    message: string,
+    readonly code?: string,
+    readonly details?: unknown,
+  ) {
+    super(message)
+    this.name = 'ApiRequestError'
+  }
+}
+
 export async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
@@ -34,9 +45,10 @@ export async function apiFetch<T>(
   const json = (await res.json().catch(() => null)) as ApiEnvelope<T> | ApiErrorEnvelope | null
 
   if (!res.ok || !json || !json.ok) {
-    const message =
-      json && !json.ok ? json.error.message : `Request failed (${res.status})`
-    throw new Error(message)
+    if (json && !json.ok) {
+      throw new ApiRequestError(json.error.message, json.error.code, json.error.details)
+    }
+    throw new ApiRequestError(`Request failed (${res.status})`)
   }
 
   return { data: json.data, meta: json.meta }

@@ -312,50 +312,56 @@ export function registerMasjidRoutes(app: Hono) {
       method: 'Calculated defaults — update jamaat times anytime',
     }
 
-    const [created] = await db
-      .insert(masjids)
-      .values({
-        name: d.name.trim(),
-        slug: toSlug(d.name, d.city),
-        country: d.country.trim(),
-        city: d.city.trim(),
-        address: d.address.trim(),
-        lat: d.lat,
-        lng: d.lng,
-        osmPlaceId: d.osmPlaceId ?? null,
-        status: 'pending',
-        phone: d.phone ?? null,
-        whatsapp: d.whatsapp ?? null,
-        email: d.email ?? session.email,
-        description: d.description ?? null,
-        prayerTimes: defaultPrayers,
-      })
-      .returning()
+    const { created, vCase } = await db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(masjids)
+        .values({
+          name: d.name.trim(),
+          slug: toSlug(d.name, d.city),
+          country: d.country.trim(),
+          city: d.city.trim(),
+          address: d.address.trim(),
+          lat: d.lat,
+          lng: d.lng,
+          osmPlaceId: d.osmPlaceId ?? null,
+          status: 'pending',
+          phone: d.phone ?? null,
+          whatsapp: d.whatsapp ?? null,
+          email: d.email ?? session.email,
+          description: d.description ?? null,
+          prayerTimes: defaultPrayers,
+        })
+        .returning()
+      if (!created) throw new Error('Could not create the masjid.')
 
-    await db.insert(masjidMembers).values({
-      userId: session.userId,
-      masjidId: created.id,
-      role: 'owner',
+      await tx.insert(masjidMembers).values({
+        userId: session.userId,
+        masjidId: created.id,
+        role: 'owner',
+      })
+
+      const [vCase] = await tx
+        .insert(verificationCases)
+        .values({
+          masjidId: created.id,
+          status: 'submitted',
+          submittedAt: new Date(),
+        })
+        .returning()
+      if (!vCase) throw new Error('Could not create the verification case.')
+
+      if (d.upiId) {
+        await tx.insert(paymentMethods).values({
+          masjidId: created.id,
+          type: 'upi',
+          label: 'Primary UPI',
+          details: { upiId: d.upiId.trim(), payeeName: d.name.trim() },
+          status: 'pending',
+        })
+      }
+
+      return { created, vCase }
     })
-
-    const [vCase] = await db
-      .insert(verificationCases)
-      .values({
-        masjidId: created.id,
-        status: 'submitted',
-        submittedAt: new Date(),
-      })
-      .returning()
-
-    if (d.upiId) {
-      await db.insert(paymentMethods).values({
-        masjidId: created.id,
-        type: 'upi',
-        label: 'Primary UPI',
-        details: { upiId: d.upiId.trim(), payeeName: d.name.trim() },
-        status: 'pending',
-      })
-    }
 
     return ok(c, { masjid: created, verificationCase: vCase }, 201)
   })
