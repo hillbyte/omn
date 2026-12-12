@@ -71,15 +71,28 @@
         <a href="/discover" class="nav-link" class:active={currentPath.startsWith('/discover')}>
           Discover
         </a>
-        <a href="/dashboard" class="nav-link" class:active={currentPath.startsWith('/dashboard')}>
-          Manager
-        </a>
-        <a href="/admin" class="nav-link" class:active={currentPath.startsWith('/admin')}>
-          Admin
-        </a>
       </nav>
 
       <div class="header-cta">
+        <details class="workspace-menu">
+          <summary class="workspace-menu-trigger">
+            Workspaces
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <div class="workspace-menu-panel">
+            <span class="workspace-menu-label">TEAM ACCESS</span>
+            <a href="/dashboard" class="workspace-menu-link" class:active={currentPath.startsWith('/dashboard')}>
+              <span>Masjid manager</span>
+              <small>Manage your masjid</small>
+            </a>
+            <a href="/admin" class="workspace-menu-link" class:active={currentPath.startsWith('/admin')}>
+              <span>Staff admin</span>
+              <small>OMN operations</small>
+            </a>
+          </div>
+        </details>
         <a
           href="/dashboard"
           class="btn btn-primary btn-sm btn-pill header-register-btn"
@@ -127,9 +140,12 @@
           <div class="mobile-links">
             <a href="/" class="mobile-link" class:active={currentPath === '/'} onclick={closeMenu}>Home</a>
             <a href="/discover" class="mobile-link" class:active={currentPath.startsWith('/discover')} onclick={closeMenu}>Discover map &amp; campaigns</a>
+            <a href="/legal" class="mobile-link" class:active={currentPath.startsWith('/legal')} onclick={closeMenu}>Trust &amp; privacy</a>
+          </div>
+          <div class="mobile-workspaces" aria-label="Workspaces">
+            <span class="mobile-workspaces-label">Workspaces</span>
             <a href="/dashboard" class="mobile-link" class:active={currentPath.startsWith('/dashboard')} onclick={closeMenu}>Masjid manager</a>
             <a href="/admin" class="mobile-link" class:active={currentPath.startsWith('/admin')} onclick={closeMenu}>Staff admin</a>
-            <a href="/legal" class="mobile-link" class:active={currentPath.startsWith('/legal')} onclick={closeMenu}>Trust &amp; privacy</a>
           </div>
           <a href="/dashboard" class="btn btn-lime btn-pill mobile-register-cta" onclick={closeMenu}>
             Register masjid
@@ -318,6 +334,70 @@
     font-weight: 600;
   }
 
+  .workspace-menu {
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .workspace-menu-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 7px 12px;
+    border: 1px solid var(--color-lime-line);
+    border-radius: var(--radius-pill);
+    background: var(--color-lime-soft);
+    color: var(--color-forest);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    cursor: pointer;
+    list-style: none;
+    transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+  }
+
+  .workspace-menu-trigger::-webkit-details-marker { display: none; }
+  .workspace-menu-trigger:hover { background: var(--color-lime); border-color: var(--color-lime-line); }
+  .workspace-menu[open] .workspace-menu-trigger { background: var(--color-forest); color: var(--color-lime); border-color: var(--color-forest); }
+
+  .workspace-menu-panel {
+    position: absolute;
+    z-index: var(--z-dropdown);
+    top: calc(100% + 10px);
+    right: 0;
+    display: grid;
+    width: 236px;
+    padding: 10px;
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-md);
+  }
+
+  .workspace-menu-label {
+    padding: 7px 10px 8px;
+    color: var(--color-subtle);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+  }
+
+  .workspace-menu-link {
+    display: grid;
+    gap: 3px;
+    padding: 10px;
+    border-radius: var(--radius-sm);
+    color: var(--color-forest);
+    text-decoration: none;
+    transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+  }
+
+  .workspace-menu-link:hover,
+  .workspace-menu-link.active { background: var(--color-lime-soft); text-decoration: none; }
+  .workspace-menu-link:hover { transform: translateX(2px); }
+  .workspace-menu-link > span { font-size: var(--text-sm); font-weight: 700; }
+  .workspace-menu-link > small { color: var(--color-muted); font-size: var(--text-xs); }
+
   .header-cta {
     display: flex;
     align-items: center;
@@ -383,6 +463,22 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2xs);
+  }
+
+  .mobile-workspaces {
+    display: grid;
+    gap: var(--space-2xs);
+    padding-top: var(--space-sm);
+    border-top: 1px solid var(--color-rule);
+  }
+
+  .mobile-workspaces-label {
+    padding: 0 var(--space-sm);
+    color: var(--color-subtle);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
   }
 
   .mobile-link {
@@ -527,6 +623,7 @@
     .nav {
       display: none;
     }
+    .workspace-menu { display: none; }
     .menu-toggle {
       display: inline-flex;
     }
