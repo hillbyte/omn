@@ -117,8 +117,7 @@ export function registerAuthRoutes(app: Hono) {
     }
 
     const [user] = await db.select().from(users).where(eq(users.id, session.userId)).limit(1)
-    const expected = user?.mfaCode ?? '482910'
-    if (parsed.data.code.trim() !== expected) {
+    if (!user?.mfaCode || parsed.data.code.trim() !== user.mfaCode) {
       return fail(c, 'INVALID_MFA', 'Verification code did not match.', 401)
     }
 

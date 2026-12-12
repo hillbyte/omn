@@ -31,6 +31,7 @@ COPY --from=build /workspace/artifacts/api-server/package.json ./artifacts/api-s
 COPY --from=build /workspace/artifacts/api-server/src ./artifacts/api-server/src
 COPY --from=build /workspace/artifacts/api-server/dist ./artifacts/api-server/dist
 COPY --from=build /workspace/artifacts/omn-web/package.json ./artifacts/omn-web/package.json
+COPY --from=build /workspace/artifacts/omn-web/static/images ./artifacts/omn-web/static/images
 COPY --from=build /workspace/artifacts/mockup-sandbox/package.json ./artifacts/mockup-sandbox/package.json
 COPY --from=build /workspace/lib/api-client-react/package.json ./lib/api-client-react/package.json
 COPY --from=build /workspace/lib/api-spec/package.json ./lib/api-spec/package.json

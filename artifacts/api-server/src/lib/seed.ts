@@ -1,4 +1,6 @@
-import { count } from 'drizzle-orm'
+import { count, eq } from 'drizzle-orm'
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import {
   db,
   users,
@@ -17,6 +19,7 @@ import {
 import { hashPassword } from './auth'
 import { todayIsoDate, addDaysIso } from './geo'
 import { logger } from './logger'
+import { putPrivateObject } from './object-storage'
 
 const defaultPrayerTimes = (offsetMin = 0): PrayerTimesConfig => ({
   fajr: { adhan: '05:12', jamaat: offsetMin ? '05:40' : '05:35' },
@@ -28,9 +31,165 @@ const defaultPrayerTimes = (offsetMin = 0): PrayerTimesConfig => ({
   method: 'Karachi / Hanafi (calculated defaults + masjid jamaat)',
 })
 
-export async function seedIfEmpty() {
-  const [{ value }] = await db.select({ value: count() }).from(masjids)
-  if (Number(value) > 0) return
+const demoMasjidImageBySlug: Record<string, string> = {
+  'masjid-e-bilal-bengaluru': 'hero-arch-2.jpg',
+  'masjid-e-azizia-hyderabad': 'hero-arch-5.jpg',
+  'minara-masjid-mumbai': 'hero-arch-2.jpg',
+  'masjid-fatehpuri-delhi': 'hero-arch-5.jpg',
+  'masjid-e-noor-lucknow': 'home-banner.jpg',
+}
+
+const demoEventImageBySlug: Record<string, { iftar: string; community: string }> = {
+  'masjid-e-bilal-bengaluru': { iftar: 'home-banner.jpg', community: 'hero-arch-4.jpg' },
+  'masjid-e-azizia-hyderabad': { iftar: 'home-banner.jpg', community: 'hero-arch-1.jpg' },
+  'minara-masjid-mumbai': { iftar: 'home-banner.jpg', community: 'hero-arch-4.jpg' },
+  'masjid-fatehpuri-delhi': { iftar: 'home-banner.jpg', community: 'hero-arch-1.jpg' },
+}
+
+async function storeDemoImage(key: string, fileName: string) {
+  const imageRoots = [
+    resolve(process.cwd(), 'artifacts/omn-web/static/images'),
+    resolve(process.cwd(), '../omn-web/static/images'),
+  ]
+  let bytes: Buffer | undefined
+
+  for (const imageRoot of imageRoots) {
+    try {
+      bytes = await readFile(resolve(imageRoot, fileName))
+      break
+    } catch (error) {
+      if (!(error instanceof Error) || !('code' in error) || error.code !== 'ENOENT') throw error
+    }
+  }
+
+  if (!bytes) throw new Error(`Demo image asset is missing: ${fileName}`)
+  await putPrivateObject({ key, body: bytes, contentType: 'image/jpeg' })
+  return {
+    key,
+    mimeType: 'image/jpeg',
+    sizeBytes: bytes.byteLength,
+    updatedAt: new Date(),
+  }
+}
+
+async function enrichKnownDemoData(): Promise<boolean> {
+  const [demoMasjid] = await db
+    .select()
+    .from(masjids)
+    .where(eq(masjids.slug, 'masjid-e-bilal-bengaluru'))
+    .limit(1)
+  const [owner] = await db
+    .select()
+    .from(users)
+    .where(eq(users.email, 'manager@masjidebilal.org'))
+    .limit(1)
+
+  if (!demoMasjid || !owner) return false
+
+  let [volunteer] = await db
+    .select()
+    .from(users)
+    .where(eq(users.email, 'volunteer@openmasjid.org'))
+    .limit(1)
+
+  if (!volunteer) {
+    ;[volunteer] = await db
+      .insert(users)
+      .values({
+        email: 'volunteer@openmasjid.org',
+        name: 'Amina Rahman',
+        passwordHash: hashPassword('OmnVolunteer2026!'),
+        role: 'member',
+        emailVerifiedAt: new Date(),
+      })
+      .returning()
+  }
+
+  const sampleMasjids = await db.select().from(masjids)
+  const memberships = await db
+    .select()
+    .from(masjidMembers)
+    .where(eq(masjidMembers.userId, volunteer.id))
+
+  for (const sample of sampleMasjids) {
+    const profileImage = demoMasjidImageBySlug[sample.slug]
+    if (!profileImage) continue
+
+    if (!sample.profileImageKey) {
+      const storedImage = await storeDemoImage(
+        `masjid-images/${sample.id}/demo-profile.jpg`,
+        profileImage,
+      )
+      await db
+        .update(masjids)
+        .set({
+          profileImageKey: storedImage.key,
+          profileImageMimeType: storedImage.mimeType,
+          profileImageSizeBytes: storedImage.sizeBytes,
+          profileImageUpdatedAt: storedImage.updatedAt,
+        })
+        .where(eq(masjids.id, sample.id))
+    }
+
+    if (
+      sample.slug === 'masjid-e-bilal-bengaluru' ||
+      sample.slug === 'masjid-e-azizia-hyderabad'
+    ) {
+      if (!memberships.some((membership) => membership.masjidId === sample.id)) {
+        await db.insert(masjidMembers).values({
+          userId: volunteer.id,
+          masjidId: sample.id,
+          role: 'manager',
+        })
+      }
+    }
+
+    const eventImages = demoEventImageBySlug[sample.slug]
+    if (!eventImages) continue
+
+    const sampleEvents = await db.select().from(events).where(eq(events.masjidId, sample.id))
+    for (const [eventIndex, event] of sampleEvents.entries()) {
+      if (event.imageKey) continue
+
+      const fileName =
+        event.type === 'iftar_fund'
+          ? eventImages.iftar
+          : eventIndex % 2 === 0
+            ? eventImages.community
+            : 'hero-arch-4.jpg'
+      const storedImage = await storeDemoImage(
+        `events/${sample.id}/demo-${event.id}.jpg`,
+        fileName,
+      )
+      await db
+        .update(events)
+        .set({
+          imageKey: storedImage.key,
+          imageMimeType: storedImage.mimeType,
+          imageSizeBytes: storedImage.sizeBytes,
+          imageUpdatedAt: storedImage.updatedAt,
+        })
+        .where(eq(events.id, event.id))
+    }
+  }
+
+  return true
+}
+
+export async function seedIfEmpty(): Promise<'seeded' | 'updated' | 'skipped'> {
+  const [[{ value: masjidCount }], [{ value: userCount }]] = await Promise.all([
+    db.select({ value: count() }).from(masjids),
+    db.select({ value: count() }).from(users),
+  ])
+  if (Number(masjidCount) > 0 || Number(userCount) > 0) {
+    if (await enrichKnownDemoData()) {
+      logger.info('Updated existing OMN demo accounts and images.')
+      return 'updated'
+    } else {
+      logger.info('Demo seed skipped because existing OMN data was found.')
+      return 'skipped'
+    }
+  }
 
   logger.info('Seeding Open Masjid Network initial dataset...')
 
@@ -506,5 +665,7 @@ export async function seedIfEmpty() {
     },
   ])
 
-  logger.info('Seed complete: 4 verified masjids + 1 pending verification case.')
+  await enrichKnownDemoData()
+  logger.info('Seed complete: 5 masjids, 8 events, and private demo images.')
+  return 'seeded'
 }

@@ -15,13 +15,14 @@ Set these values in the environment that runs the API server:
 | `S3_REGION`                | Yes for uploads   | S3 region; Cloudflare R2 uses `auto`.                                                                                           |
 | `S3_ACCESS_KEY`            | Yes for uploads   | S3-compatible access key.                                                                                                       |
 | `S3_SECRET_KEY`            | Yes for uploads   | S3-compatible secret key.                                                                                                       |
-| `S3_PUBLIC_URL`            | Optional          | Public base URL for public assets only. Never use it to serve verification documents.                                           |
+| `S3_PUBLIC_URL`            | Leave blank       | OMN keeps this shared bucket private and serves images through the API.                                                         |
 | `RESEND_API_KEY`           | Yes for email     | Resend API key.                                                                                                                 |
 | `EMAIL_FROM`               | Yes for email     | Verified sender address in Resend.                                                                                              |
 | `PORT`                     | No                | API listen port; defaults to `8080`.                                                                                            |
 | `NODE_ENV`                 | No                | Runtime mode; defaults to `development`.                                                                                        |
 | `CORS_ORIGINS`             | No                | Comma-separated browser origins allowed to call the API cross-origin. Same-origin proxy deployments can leave it empty.         |
-| `ENABLE_DEMO_SEED`         | No                | Set to `true` only for local/demo databases. Production does not seed demo accounts by default.                                 |
+| `ENABLE_DEMO_SEED`         | No                | Defaults to `false` in every environment. Set to `true` only for a dedicated demo database.                                     |
+| `VITE_DEMO_MODE`           | No                | Frontend build flag that exposes public demo sign-in shortcuts; defaults to `false`.                                            |
 | `LAUNCHGOOD_CLIENT_ID`     | Optional          | LaunchGood OAuth client ID for the server-side campaign integration.                                                            |
 | `LAUNCHGOOD_CLIENT_SECRET` | Optional          | LaunchGood OAuth client secret. Keep it server-side.                                                                            |
 | `LAUNCHGOOD_API_BASE_URL`  | No                | LaunchGood API URL; defaults to `https://api2.launchgood.com`.                                                                  |
@@ -41,12 +42,12 @@ pnpm --filter @workspace/db run push
 
 ## Docker Compose and Dokploy
 
-The Compose setup runs the static SvelteKit site behind Nginx, the Hono API, and PostgreSQL. The API stays on the private Compose network; Nginx forwards `/api/*` requests to it. The web app remains a static build, so the existing Vercel and other static-hosting paths are unchanged.
+The Compose setup runs the static SvelteKit site behind Nginx and the Hono API. PostgreSQL is external: Compose does not create a database container or volume. The API stays on the private Compose network; Nginx forwards `/api/*` requests to it. The web app remains a static build, so the existing Vercel and other static-hosting paths are unchanged.
 
 1. Copy `.env.example` to `.env`.
-2. Replace the PostgreSQL password and session secret. Use the same URL-safe PostgreSQL password in `POSTGRES_PASSWORD` and `DATABASE_URL`; generate the session secret with `openssl rand -hex 32`.
+2. Set `DATABASE_URL` to the connection string from your PostgreSQL provider. Keep its SSL parameters and URL-encode special characters in credentials when required. Generate the session secret with `openssl rand -hex 32`.
 3. Set `CORS_ORIGINS` to the public site origin, or leave it empty when all browser requests go through the same-origin Nginx proxy.
-4. Configure the S3-compatible variables before relying on image and document uploads. Email and LaunchGood variables are optional unless those integrations are used.
+4. Configure the S3-compatible variables before relying on image and document uploads. Leave `S3_PUBLIC_URL` blank so verification documents and event images remain in the private bucket. Email and LaunchGood variables are optional unless those integrations are used.
 5. Apply the schema once before serving traffic:
 
    ```sh
@@ -60,11 +61,29 @@ The Compose setup runs the static SvelteKit site behind Nginx, the Hono API, and
    docker compose ps
    ```
 
-For Dokploy, deploy the repository as a Docker Compose project, add the `.env` values through Dokploy's environment settings (or use a private `.env` file), and route the public domain to the `web` service on container port `80`. Run the one-time migration command from the project's server terminal before normal traffic. Do not expose the `api` or `db` services directly.
+For Dokploy, deploy the repository as a Docker Compose project, add the `.env` values through Dokploy's environment settings (or use a private `.env` file), and route the public domain to the `web` service on container port `80`. Run the one-time migration command from the project's server terminal before normal traffic. Do not expose the `api` service directly. Replit Secrets do not automatically transfer to Dokploy; add the same variable names and values in Dokploy's environment settings.
 
-`docker-compose.yml` publishes the web container on host port `8080` by default; change `WEB_PORT` if that port is already in use. PostgreSQL data persists in the `omn-postgres-data` volume. Back it up independently before upgrades or schema changes. Review any schema changes before applying them to a production database.
+`docker-compose.yml` publishes the web container on host port `8080` by default; change `WEB_PORT` if that port is already in use. Back up the external PostgreSQL database independently before schema changes. Review schema changes before applying them to a production database.
 
-The Compose file sets `NODE_ENV=production` and disables demo seeding. It does not create a production administrator account; arrange a secure initial-admin bootstrap before relying on the admin console. Never enable demo seeding against production data.
+The Compose file sets `NODE_ENV=production` and disables demo seeding by default. For an isolated judge demo only, set `ENABLE_DEMO_SEED=true` and `VITE_DEMO_MODE=true`, then rebuild and deploy. The seed creates five sample masjids, eight events, an admin account, a masjid-owner account, a volunteer account, and image examples. It only seeds a fresh OMN database or enriches the known OMN demo records; it never clears existing data. Do not enable these demo flags on a real production database.
+
+Demo sign-in shortcuts appear only when `VITE_DEMO_MODE=true`:
+
+| Demo role | Email | Password | Additional step |
+| --- | --- | --- | --- |
+| Admin | `admin@openmasjid.org` | `OmnAdmin2026!` | MFA code `482910` |
+| Masjid owner | `manager@masjidebilal.org` | `OmnManager2026!` | None |
+| Volunteer | `volunteer@openmasjid.org` | `OmnVolunteer2026!` | None |
+
+The volunteer is attached to multiple sample masjids. The demo credentials are public by design and must only be enabled on an isolated judge/demo deployment. They are not production administrator credentials.
+
+To seed directly from the project shell after setting `DATABASE_URL` and the R2 variables:
+
+```sh
+ENABLE_DEMO_SEED=true pnpm --filter @workspace/api-server run seed:demo
+```
+
+The seed command does not delete existing data. It skips databases that contain unrelated users/masjids and only adds missing demo images or the volunteer account when it recognizes the known demo dataset.
 
 For a combined Vercel deployment using Vercel Services, follow [VERCEL_DEPLOYMENT.md](./VERCEL_DEPLOYMENT.md). For another static host, build `@workspace/omn-web` as a static SvelteKit artifact and deploy the API separately; route the browser's `/api` requests to the API through the host's rewrite or proxy configuration.
 

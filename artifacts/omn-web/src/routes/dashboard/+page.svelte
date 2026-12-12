@@ -4,6 +4,7 @@
   import OsmMap from '$lib/components/OsmMap.svelte'
   import OmnLogo from '$lib/components/OmnLogo.svelte'
   import PhoneNumberField from '$lib/components/PhoneNumberField.svelte'
+  import { demoShortcuts } from '$lib/demo-shortcuts'
   import {
     defaultPhoneCountryCode,
     normalizePhoneNumber,
@@ -587,10 +588,20 @@
     }
   }
 
-  function fillDemoManager() {
+  function fillDemoOwner() {
+    if (!demoShortcuts) return
     authMode = 'login'
-    email = 'manager@masjidebilal.org'
-    password = 'OmnManager2026!'
+    accessPath = 'owner'
+    email = demoShortcuts.owner.email
+    password = demoShortcuts.owner.password
+  }
+
+  function fillDemoVolunteer() {
+    if (!demoShortcuts) return
+    authMode = 'login'
+    accessPath = 'volunteer'
+    email = demoShortcuts.volunteer.email
+    password = demoShortcuts.volunteer.password
   }
 
   async function signOut() {
@@ -1130,10 +1141,26 @@
           >
             Create account
           </button>
-          <button type="button" class="btn btn-sm auth-demo-button" onclick={fillDemoManager}>
-            Fill demo account
-          </button>
         </div>
+
+        {#if demoShortcuts}
+          <div class="auth-demo-shortcuts" aria-label="Judge demo accounts">
+            <div class="auth-demo-heading">
+              <strong>Try the demo</strong>
+              <span>Public sample accounts. Click once to fill each login.</span>
+            </div>
+            <div class="auth-demo-options">
+              <button type="button" class="auth-demo-option" onclick={fillDemoOwner}>
+                <span><strong>Masjid owner</strong><small>{demoShortcuts.owner.email}</small></span>
+                <span class="auth-demo-fill">Fill login</span>
+              </button>
+              <button type="button" class="auth-demo-option" onclick={fillDemoVolunteer}>
+                <span><strong>Volunteer</strong><small>{demoShortcuts.volunteer.email}</small></span>
+                <span class="auth-demo-fill">Fill login</span>
+              </button>
+            </div>
+          </div>
+        {/if}
 
         {#if errorMsg}
           <div class="notice" role="alert">
@@ -2342,11 +2369,20 @@
   .manager-auth-form .input { width:100%; min-height:46px; }
   .manager-auth-form > .btn { width:100%; min-height:48px; }
   .auth-mode-switcher { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
-  .auth-demo-button { margin-left:auto; }
+  .auth-demo-shortcuts { display:grid; gap:10px; margin:0 0 16px; padding:14px; border:1px solid var(--color-lime-line); border-radius:15px; background:var(--color-lime-soft); }
+  .auth-demo-heading { display:grid; gap:3px; }
+  .auth-demo-heading strong { color:var(--color-forest); font-size:14px; }
+  .auth-demo-heading span, .auth-demo-option small { color:var(--color-muted); font-size:12px; line-height:1.4; }
+  .auth-demo-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .auth-demo-option { display:flex; min-width:0; align-items:center; justify-content:space-between; gap:10px; padding:11px 12px; border:1px solid var(--color-lime-line); border-radius:12px; background:var(--color-surface); color:var(--color-ink); text-align:left; cursor:pointer; }
+  .auth-demo-option > span:first-child { display:grid; min-width:0; gap:3px; }
+  .auth-demo-option strong { font-size:13px; }
+  .auth-demo-option small { overflow-wrap:anywhere; }
+  .auth-demo-fill { flex:0 0 auto; color:var(--color-forest); font-size:12px; font-weight:700; }
   @media (max-width:720px) {
     .auth-mode-switcher { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
     .auth-mode-switcher .btn { width:100%; min-width:0; }
-    .auth-mode-switcher .auth-demo-button { grid-column:1 / -1; margin-left:0; }
+    .auth-demo-options { grid-template-columns:minmax(0,1fr); }
   }
   .registration { margin: var(--space-lg) 0 var(--space-xl); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-md); background: var(--color-surface); overflow: hidden; }
   .registration-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-lg); padding: var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); }

@@ -4,6 +4,7 @@
   import OmnLogo from '$lib/components/OmnLogo.svelte'
   import LaunchGoodLogo from '$lib/components/LaunchGoodLogo.svelte'
   import { groupRecords } from '$lib/table-groups'
+  import { demoShortcuts } from '$lib/demo-shortcuts'
 
   interface LaunchGoodStatus {
     configured: boolean
@@ -301,8 +302,10 @@
   }
 
   function fillDemoAdmin() {
-    email = 'admin@openmasjid.org'
-    password = 'OmnAdmin2026!'
+    if (!demoShortcuts) return
+    email = demoShortcuts.admin.email
+    password = demoShortcuts.admin.password
+    mfaCode = demoShortcuts.admin.mfaCode
   }
 
   async function loginAdmin(e: SubmitEvent) {
@@ -455,9 +458,15 @@
           <h2 id="admin-login-title">Staff sign in</h2>
           <p>Use your staff account, then verify with your authenticator.</p>
         </div>
-        <div class="admin-auth-demo">
-          <button type="button" class="btn btn-sm btn-pill" onclick={fillDemoAdmin}>Fill demo admin</button>
-        </div>
+        {#if demoShortcuts}
+          <div class="admin-auth-demo">
+            <div>
+              <strong>Judge demo admin</strong>
+              <small>{demoShortcuts.admin.email} · MFA is filled too</small>
+            </div>
+            <button type="button" class="btn btn-sm btn-pill" onclick={fillDemoAdmin}>Fill admin login</button>
+          </div>
+        {/if}
         {#if errorMsg}
           <div class="notice" role="alert"><strong>!</strong><span>{errorMsg}</span></div>
         {/if}
@@ -487,7 +496,11 @@
         <div class="admin-auth-copy">
           <span class="admin-auth-kicker">SECOND STEP</span>
           <h2 id="admin-mfa-title">Multi-factor verification</h2>
-          <p>Enter your 6-digit staff authenticator code. (Demo code: <strong class="num">482910</strong>)</p>
+          {#if demoShortcuts}
+            <p>Enter the 6-digit code. The demo login shortcut has already filled it.</p>
+          {:else}
+            <p>Enter your 6-digit staff authenticator code.</p>
+          {/if}
         </div>
         {#if errorMsg}
           <div class="notice" role="alert"><strong>!</strong><span>{errorMsg}</span></div>
@@ -495,11 +508,10 @@
         <form onsubmit={verifyMfa} class="admin-auth-form">
           <div class="field">
             <label class="label" for="mfa-input">6-digit code</label>
-            <input id="mfa-input" class="input num" bind:value={mfaCode} autocomplete="one-time-code" inputmode="numeric" placeholder="482910" required />
+            <input id="mfa-input" class="input num" bind:value={mfaCode} autocomplete="one-time-code" inputmode="numeric" placeholder="••••••" required />
           </div>
           <div class="admin-auth-actions">
             <button type="submit" class="btn btn-primary btn-pill">Verify MFA</button>
-            <button type="button" class="btn btn-pill" onclick={() => (mfaCode = '482910')}>Fill code</button>
           </div>
         </form>
       </div>
@@ -1132,7 +1144,10 @@
   .admin-auth-kicker { color:var(--color-accent); font-size:10px; font-weight:800; letter-spacing:.14em; }
   .admin-auth-copy h2 { color:var(--color-forest); font-size:clamp(1.45rem,3vw,1.8rem); letter-spacing:-.035em; }
   .admin-auth-copy p { color:var(--color-muted); font-size:14px; line-height:1.55; }
-  .admin-auth-demo { display:flex; justify-content:flex-end; }
+   .admin-auth-demo { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px; border:1px solid var(--color-lime-line); border-radius:13px; background:var(--color-lime-soft); }
+   .admin-auth-demo > div { display:grid; gap:3px; min-width:0; }
+   .admin-auth-demo strong { color:var(--color-forest); font-size:13px; }
+   .admin-auth-demo small { color:var(--color-muted); font-size:12px; overflow-wrap:anywhere; }
   .admin-auth-form { display:grid; gap:14px; }
   .admin-auth-form .input { width:100%; min-height:46px; }
   .admin-auth-form > .btn { width:100%; min-height:48px; }
@@ -1303,7 +1318,7 @@
     .admin-auth-stage { margin-top:20px; }
     .admin-auth-card { padding:20px; border-radius:20px; }
     .admin-auth-actions > .btn { flex:1 1 150px; }
-    .admin-auth-demo { justify-content:stretch; }
+    .admin-auth-demo { align-items:stretch; flex-direction:column; }
     .admin-auth-demo .btn { width:100%; }
     .admin-console-grid { grid-template-columns:minmax(0,1fr); gap:14px; }
     .admin-rail { position:static; padding:12px; }

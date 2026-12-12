@@ -17,10 +17,7 @@ async function runClaimExpiration() {
 }
 
 async function boot() {
-  const demoSeedEnabled =
-    config.ENABLE_DEMO_SEED === 'true' ||
-    (config.NODE_ENV !== 'production' && config.ENABLE_DEMO_SEED !== 'false')
-  if (demoSeedEnabled) await seedIfEmpty()
+  if (config.ENABLE_DEMO_SEED === 'true') await seedIfEmpty()
   await runClaimExpiration()
   setInterval(runClaimExpiration, 15 * 60 * 1000).unref()
 

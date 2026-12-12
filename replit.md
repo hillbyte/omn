@@ -40,6 +40,7 @@ Set these on the API server via Replit Secrets (in development) or your own secr
 ## Architecture decisions
 
 - Uses OpenStreetMap (Leaflet) instead of Google Maps for zero-key map display and pin picking.
+- PostgreSQL is externally managed through `DATABASE_URL`; do not migrate this project to or rely on a Replit-managed database.
 - Atomic claims lock `fund_days` rows (`SELECT ... FOR UPDATE`) inside PostgreSQL transactions so claims never overbook.
 - A gap is marked covered only after the masjid confirms receipt; pledged/paid claims display as funded (hatched).
 - Masjid phone/WhatsApp remain hidden publicly until verified; changing payment methods pauses public payments until admin re-approval.
