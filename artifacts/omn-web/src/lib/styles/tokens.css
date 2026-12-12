@@ -55,7 +55,7 @@
    * 60 / 30 / 10 COLOR ARCHITECTURE — "Noor & Canopy"
    * 60% Dominant: Warm Alabaster & Crisp White Surfaces
    * 30% Secondary: Deep Sanctuary Forest Green (#083329)
-   * 10% Accent: Electric Luminous Lime (#C4F662)
+   * 10% Accent: Soft Moss Lime (#D4E8A9)
    * ========================================================================= */
 
   /* 60% — Dominant light ground & crisp elevated cards */
@@ -72,7 +72,7 @@
   --color-forest-deep: #05231c;
   --color-forest-ink: #f7fbf8;
   --color-forest-muted: rgba(232, 245, 238, 0.78);
-  --color-forest-line: rgba(196, 246, 98, 0.22);
+  --color-forest-line: rgba(212, 232, 169, 0.26);
 
   --color-ink: #07221b;
   --color-ink-2: #1c3d34;
@@ -83,10 +83,10 @@
   --color-rule-2: #c5d4c7;
 
   /* 10% — Luminous lime accent (primary CTA pills, hero highlights, active states) */
-  --color-lime: #c4f662;
-  --color-lime-hover: #b4ee44;
-  --color-lime-soft: #ecfed1;
-  --color-lime-line: #9dd934;
+  --color-lime: #d4e8a9;
+  --color-lime-hover: #c6df91;
+  --color-lime-soft: #f0f6e4;
+  --color-lime-line: #b9ce8c;
   --color-lime-ink: #06251d;
 
   /* Primary interactive forest accent (AAA text & links on light surfaces) */
@@ -137,7 +137,7 @@
   --shadow-sm: 0 4px 16px -4px rgba(7, 34, 27, 0.07), 0 1px 3px rgba(7, 34, 27, 0.04);
   --shadow-md: 0 16px 36px -12px rgba(7, 34, 27, 0.14), 0 4px 12px -4px rgba(7, 34, 27, 0.06);
   --shadow-lg: 0 28px 60px -18px rgba(5, 35, 28, 0.28);
-  --shadow-lime: 0 10px 28px -8px rgba(196, 246, 98, 0.55);
+  --shadow-lime: 0 10px 28px -8px rgba(212, 232, 169, 0.42);
   --shadow-card: var(--shadow-sm);
 
   /* Legacy OMN semantic aliases (so all routes & components stay cohesive) */

@@ -254,18 +254,13 @@
   const totalVisibleCampaigns = $derived(feed.length + launchGoodCampaigns.length)
 </script>
 
-<!-- Kindred-Inspired Deep Forest Sanctuary Hero with 5 Stepped Arches & Luminous Lime Accents -->
+<!-- Soft Moss Lime Hero with Forest-Frame Masjid Photography -->
 <section class="hero-sanctuary">
   <div class="hero-ambient" aria-hidden="true"></div>
   <div class="hero-chevron-bg" aria-hidden="true"></div>
 
   <div class="container hero-stage">
     <div class="hero-copy-center">
-      <div class="hero-live-pill">
-        <span class="live-dot" aria-hidden="true"></span>
-        <span>Live masjid &amp; Ramadan giving · Direct to verified trusts</span>
-      </div>
-
       <h1>
         Support local and global masjids and
         <em class="hero-serif-lime">trusted campaigns.</em>
@@ -807,13 +802,13 @@
 
 <style>
   /* =========================================================================
-   * HERO SANCTUARY — Kindred-inspired Deep Forest + Lime Serif + 5 Arches
+   * HERO SANCTUARY — Soft Moss Lime + Forest Typography + 5 Arched Photos
    * ========================================================================= */
   .hero-sanctuary {
     position: relative;
-    background: var(--color-forest);
-    color: var(--color-forest-ink);
-    padding-top: clamp(32px, 4.5vw, 56px);
+    background: linear-gradient(142deg, #f0f6e4 0%, #e7f1d3 52%, #f4f8ec 100%);
+    color: var(--color-forest);
+    padding-top: clamp(34px, 4.8vw, 62px);
     padding-bottom: 0;
     overflow: hidden;
   }
@@ -823,19 +818,19 @@
     inset: 0;
     pointer-events: none;
     background:
-      radial-gradient(56% 42% at 50% 0%, rgba(196, 246, 98, 0.14) 0%, rgba(196, 246, 98, 0) 70%),
-      radial-gradient(40% 50% at 10% 85%, rgba(25, 122, 94, 0.35) 0%, rgba(8, 51, 41, 0) 70%),
-      radial-gradient(40% 50% at 90% 85%, rgba(196, 246, 98, 0.12) 0%, rgba(8, 51, 41, 0) 70%);
+      radial-gradient(56% 42% at 50% 0%, rgba(255, 255, 255, 0.68) 0%, rgba(255, 255, 255, 0) 70%),
+      radial-gradient(40% 50% at 10% 85%, rgba(11, 74, 59, 0.055) 0%, rgba(8, 51, 41, 0) 70%),
+      radial-gradient(40% 50% at 90% 85%, rgba(185, 206, 140, 0.28) 0%, rgba(8, 51, 41, 0) 70%);
   }
 
   .hero-chevron-bg {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    opacity: 0.055;
+    opacity: 0.14;
     background-image:
-      linear-gradient(135deg, var(--color-lime) 1px, transparent 1px),
-      linear-gradient(225deg, var(--color-lime) 1px, transparent 1px);
+      linear-gradient(135deg, var(--color-forest) 1px, transparent 1px),
+      linear-gradient(225deg, var(--color-forest) 1px, transparent 1px);
     background-size: 64px 64px;
     mask-image: radial-gradient(75% 75% at 50% 40%, #000 0%, transparent 100%);
   }
@@ -857,32 +852,8 @@
     animation: heroFadeUp 680ms var(--ease-out) both;
   }
 
-  .hero-live-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    padding: 7px 16px;
-    border-radius: var(--radius-pill);
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(196, 246, 98, 0.25);
-    color: var(--color-forest-muted);
-    font-size: var(--text-xs);
-    font-weight: 500;
-    backdrop-filter: blur(8px);
-    margin-bottom: var(--space-lg);
-  }
-
-  .live-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--color-lime);
-    box-shadow: 0 0 0 4px rgba(196, 246, 98, 0.25);
-    flex-shrink: 0;
-  }
-
   .hero-copy-center h1 {
-    color: var(--color-forest-ink);
+    color: var(--color-forest);
     font-size: var(--text-display);
     font-weight: 800;
     line-height: 1.05;
@@ -894,16 +865,20 @@
     font-family: var(--font-serif-accent);
     font-style: italic;
     font-weight: 400;
-    color: var(--color-lime);
+    color: var(--color-forest-2);
     letter-spacing: -0.01em;
     font-size: 1.08em;
+    text-decoration: underline;
+    text-decoration-color: var(--color-lime-line);
+    text-decoration-thickness: 3px;
+    text-underline-offset: 8px;
   }
 
   .hero-lead {
     margin-top: var(--space-md);
     font-size: var(--text-lead);
     line-height: 1.55;
-    color: var(--color-forest-muted);
+    color: var(--color-muted);
     max-width: 54ch;
   }
 
@@ -929,11 +904,11 @@
     gap: 8px;
     padding: 12px 18px;
     border-radius: var(--radius-pill);
-    color: var(--color-forest-ink);
+    color: var(--color-forest);
     font-size: var(--text-sm);
     font-weight: 600;
     text-decoration: none;
-    border: 1px solid rgba(255, 255, 255, 0.24);
+    border: 1px solid rgba(8, 51, 41, 0.22);
     transition:
       background-color var(--dur-short) var(--ease-out),
       border-color var(--dur-short) var(--ease-out),
@@ -941,7 +916,7 @@
   }
 
   .hero-ghost-link:hover {
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--color-forest);
     border-color: var(--color-lime);
     color: var(--color-lime);
     text-decoration: none;
@@ -967,7 +942,7 @@
     margin: 0;
     overflow: hidden;
     border-radius: 999px 999px 0 0;
-    border: 1px solid rgba(196, 246, 98, 0.22);
+    border: 3px solid var(--color-forest);
     border-bottom: none;
     background: var(--color-forest-2);
     box-shadow: 0 -10px 32px rgba(5, 35, 28, 0.35);
@@ -977,7 +952,7 @@
 
   .arch-card:hover {
     transform: translateY(-6px);
-    border-color: rgba(196, 246, 98, 0.65);
+    border-color: var(--color-lime-line);
   }
 
   .arch-card img {
@@ -1027,8 +1002,9 @@
   .float-pill-lime {
     top: 48px;
     left: 2%;
-    background: var(--color-lime);
-    color: var(--color-lime-ink);
+    background: var(--color-forest);
+    border: 1px solid var(--color-forest-2);
+    color: var(--color-forest-ink);
   }
 
   .float-pill-icon {
@@ -1038,8 +1014,8 @@
     width: 30px;
     height: 30px;
     border-radius: 50%;
-    background: var(--color-forest);
-    color: var(--color-lime);
+    background: var(--color-lime);
+    color: var(--color-forest);
     flex-shrink: 0;
   }
 
@@ -1542,7 +1518,7 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: radial-gradient(50% 60% at 95% 5%, rgba(196, 246, 98, 0.14) 0%, transparent 70%);
+    background: radial-gradient(50% 60% at 95% 5%, rgba(212, 232, 169, 0.18) 0%, transparent 70%);
   }
 
   .trust-sanctuary-header {
@@ -1602,13 +1578,13 @@
     padding: 24px;
     border-radius: var(--radius-lg);
     background: var(--color-forest-2);
-    border: 1px solid rgba(196, 246, 98, 0.16);
+    border: 1px solid rgba(212, 232, 169, 0.18);
     transition: transform var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
   }
 
   .trust-card:hover {
     transform: translateY(-4px);
-    border-color: rgba(196, 246, 98, 0.45);
+    border-color: rgba(212, 232, 169, 0.55);
   }
 
   .trust-num {

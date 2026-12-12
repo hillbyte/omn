@@ -1,5 +1,5 @@
 /* Open Masjid Network — "Noor & Canopy" 60/30/10 Editorial Design System
- * 60% Warm Alabaster (#F7F9F5 / #FFFFFF) · 30% Deep Sanctuary Forest (#083329) · 10% Luminous Lime (#C4F662)
+ * 60% Warm Alabaster (#F7F9F5 / #FFFFFF) · 30% Deep Sanctuary Forest (#083329) · 10% Soft Moss Lime (#D4E8A9)
  * Display: Plus Jakarta Sans + Instrument Serif italic · Body: Inter */
 @import url("./tokens.css");
 @import url("./base.css");
@@ -116,7 +116,7 @@ a:hover {
   border-color: var(--color-lime-hover);
   color: var(--color-lime-ink);
   transform: translateY(-2px);
-  box-shadow: 0 14px 32px -8px rgba(196, 246, 98, 0.65);
+  box-shadow: 0 14px 32px -8px rgba(212, 232, 169, 0.56);
 }
 
 .btn-arrow-circle {
@@ -168,7 +168,7 @@ a:hover {
 .textarea:focus {
   outline: none;
   border-color: var(--color-forest);
-  box-shadow: 0 0 0 3px rgba(196, 246, 98, 0.35);
+  box-shadow: 0 0 0 3px rgba(212, 232, 169, 0.48);
 }
 
 .input:disabled,

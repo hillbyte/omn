@@ -82,8 +82,8 @@
     display: inline-flex;
     padding: 4px 12px;
     border-radius: var(--radius-pill);
-    background: rgba(196, 246, 98, 0.14);
-    border: 1px solid rgba(196, 246, 98, 0.3);
+    background: rgba(212, 232, 169, 0.17);
+    border: 1px solid rgba(212, 232, 169, 0.34);
     color: var(--color-lime);
     font-size: var(--text-xs);
     font-weight: 700;

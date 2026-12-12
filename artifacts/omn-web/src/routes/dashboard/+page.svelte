@@ -1945,7 +1945,7 @@
   .manager-workspace :global(.managed-masjids), .manager-workspace :global(.invitation-inbox) { margin-top:14px; }
   .manager-workspace :global(.managed-masjids li), .manager-workspace :global(.invitation-inbox li) { border-color:var(--color-rule); }
   .manager-workspace :global(.input:focus), .manager-workspace :global(.select:focus), .manager-workspace :global(.textarea:focus) {
-    outline:none; box-shadow:0 0 0 3px rgba(196,246,98,0.35); border-color:var(--color-forest);
+    outline:none; box-shadow:0 0 0 3px rgba(212,232,169,0.48); border-color:var(--color-forest);
   }
   .manager-workspace :global(.badge-verified) { background:var(--color-lime-soft); color:var(--color-forest); border-color:var(--color-lime-line); }
   .manager-workspace :global(.notice-pine) { background:var(--color-lime-soft); border-color:var(--color-lime-line); }

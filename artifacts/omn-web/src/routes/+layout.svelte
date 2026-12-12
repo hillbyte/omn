@@ -7,7 +7,6 @@
 
   let { children } = $props()
   const currentPath = $derived($page.url.pathname)
-  const isHome = $derived(currentPath === '/')
   const isWorkspace = $derived(
     currentPath === '/dashboard' ||
       currentPath.startsWith('/dashboard/') ||
@@ -18,8 +17,6 @@
   let headerSearch = $state('')
   let mobileMenuOpen = $state(false)
   let scrolled = $state(false)
-
-  const darkHeader = $derived(isHome && !scrolled && !mobileMenuOpen)
 
   function submitHeaderSearch(e: SubmitEvent) {
     e.preventDefault()
@@ -48,10 +45,10 @@
 
 <div class="app-shell" class:workspace-shell={isWorkspace}>
   {#if !isWorkspace}
-  <header class="site-header" class:header-dark={darkHeader} class:header-scrolled={scrolled}>
+  <header class="site-header" class:header-scrolled={scrolled}>
     <div class="container header-inner">
       <a href="/" class="brand" onclick={closeMenu}>
-        <Mascot variant="mark" size={34} tone={darkHeader ? 'lime' : 'forest'} />
+        <Mascot variant="mark" size={34} tone="forest" />
         <span class="brand-name">Open Masjid</span>
       </a>
 
@@ -84,9 +81,7 @@
       <div class="header-cta">
         <a
           href="/dashboard"
-          class="btn btn-sm btn-pill header-register-btn"
-          class:btn-lime={darkHeader}
-          class:btn-primary={!darkHeader}
+          class="btn btn-primary btn-sm btn-pill header-register-btn"
         >
           <span>Register masjid</span>
           <span class="header-cta-dot" aria-hidden="true">
@@ -215,12 +210,6 @@
     box-shadow: var(--shadow-sm);
   }
 
-  .site-header.header-dark {
-    background: var(--color-forest);
-    border-bottom-color: rgba(196, 246, 98, 0.14);
-    box-shadow: none;
-  }
-
   .header-inner {
     display: flex;
     align-items: center;
@@ -253,10 +242,6 @@
     transition: color var(--dur-short) var(--ease-out);
   }
 
-  .header-dark .brand-name {
-    color: var(--color-forest-ink);
-  }
-
   .header-search {
     flex: 1;
     max-width: 360px;
@@ -273,29 +258,14 @@
       box-shadow var(--dur-micro) var(--ease-out);
   }
 
-  .header-dark .header-search {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.16);
-  }
-
   .header-search:focus-within {
     border-color: var(--color-forest);
-    box-shadow: 0 0 0 3px rgba(196, 246, 98, 0.35);
-  }
-
-  .header-dark .header-search:focus-within {
-    background: rgba(255, 255, 255, 0.14);
-    border-color: var(--color-lime);
-    box-shadow: 0 0 0 3px rgba(196, 246, 98, 0.22);
+    box-shadow: 0 0 0 3px rgba(212, 232, 169, 0.48);
   }
 
   .search-icon {
     color: var(--color-muted);
     flex-shrink: 0;
-  }
-
-  .header-dark .search-icon {
-    color: var(--color-forest-muted);
   }
 
   .header-search input {
@@ -310,16 +280,8 @@
     outline: none;
   }
 
-  .header-dark .header-search input {
-    color: var(--color-forest-ink);
-  }
-
   .header-search input::placeholder {
     color: var(--color-subtle);
-  }
-
-  .header-dark .header-search input::placeholder {
-    color: rgba(232, 245, 238, 0.58);
   }
 
   .nav {
@@ -353,20 +315,6 @@
     font-weight: 600;
   }
 
-  .header-dark .nav-link {
-    color: var(--color-forest-muted);
-  }
-
-  .header-dark .nav-link:hover {
-    color: var(--color-forest-ink);
-    background: rgba(255, 255, 255, 0.08);
-  }
-
-  .header-dark .nav-link.active {
-    color: var(--color-lime);
-    background: rgba(196, 246, 98, 0.14);
-  }
-
   .header-cta {
     display: flex;
     align-items: center;
@@ -392,11 +340,6 @@
     transition: transform var(--dur-short) var(--ease-out);
   }
 
-  .header-dark .header-cta-dot {
-    background: var(--color-forest);
-    color: var(--color-lime);
-  }
-
   .header-register-btn:hover .header-cta-dot {
     transform: translateX(2px);
   }
@@ -413,12 +356,6 @@
     color: var(--color-forest);
     cursor: pointer;
     white-space: nowrap;
-  }
-
-  .header-dark .menu-toggle {
-    background: rgba(255, 255, 255, 0.1);
-    border-color: rgba(255, 255, 255, 0.22);
-    color: var(--color-forest-ink);
   }
 
   .mobile-drawer {
@@ -524,8 +461,8 @@
     border-radius: var(--radius-pill);
     font-size: var(--text-xs);
     font-weight: 600;
-    background: rgba(196, 246, 98, 0.14);
-    border: 1px solid rgba(196, 246, 98, 0.28);
+    background: rgba(212, 232, 169, 0.17);
+    border: 1px solid rgba(212, 232, 169, 0.34);
     color: var(--color-lime);
   }
 
