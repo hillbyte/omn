@@ -1,0 +1,23 @@
+FROM node:24-bookworm-slim AS build
+
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
+
+WORKDIR /workspace
+
+RUN corepack enable && corepack prepare pnpm@10.26.1 --activate
+
+COPY . .
+
+RUN pnpm install --frozen-lockfile
+RUN PORT=23598 BASE_PATH=/ pnpm --filter @workspace/omn-web run build
+
+FROM nginx:1.27-alpine AS runtime
+
+COPY docker/omn-web.nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /workspace/artifacts/omn-web/dist/public /usr/share/nginx/html
+
+EXPOSE 80
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1/ || exit 1

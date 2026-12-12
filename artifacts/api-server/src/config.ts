@@ -1,22 +1,33 @@
 import { z } from 'zod'
 
+const optionalText = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z.string().min(1).optional(),
+)
+const optionalUrl = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z.string().url().optional(),
+)
+
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(8080),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   DATABASE_URL: z.string().min(1),
   SESSION_SECRET: z.string().min(8).default('omn-dev-session-secret-change-in-prod'),
-  S3_ENDPOINT: z.string().url().optional(),
-  S3_BUCKET: z.string().min(1).optional(),
+  ENABLE_DEMO_SEED: z.enum(['true', 'false']).optional(),
+  CORS_ORIGINS: z.string().optional(),
+  S3_ENDPOINT: optionalUrl,
+  S3_BUCKET: optionalText,
   S3_REGION: z.string().min(1).default('auto'),
-  S3_ACCESS_KEY: z.string().min(1).optional(),
-  S3_SECRET_KEY: z.string().min(1).optional(),
-  S3_PUBLIC_URL: z.string().url().optional(),
-  RESEND_API_KEY: z.string().min(1).optional(),
-  EMAIL_FROM: z.string().min(1).optional(),
-  LAUNCHGOOD_CLIENT_ID: z.string().min(1).optional(),
-  LAUNCHGOOD_CLIENT_SECRET: z.string().min(1).optional(),
+  S3_ACCESS_KEY: optionalText,
+  S3_SECRET_KEY: optionalText,
+  S3_PUBLIC_URL: optionalUrl,
+  RESEND_API_KEY: optionalText,
+  EMAIL_FROM: optionalText,
+  LAUNCHGOOD_CLIENT_ID: optionalText,
+  LAUNCHGOOD_CLIENT_SECRET: optionalText,
   LAUNCHGOOD_API_BASE_URL: z.string().url().default('https://api2.launchgood.com'),
-  LAUNCHGOOD_SCOPES: z.string().min(1).optional(),
+  LAUNCHGOOD_SCOPES: optionalText,
 })
 
 export const config = envSchema.parse({
@@ -24,6 +35,8 @@ export const config = envSchema.parse({
   NODE_ENV: process.env['NODE_ENV'],
   DATABASE_URL: process.env['DATABASE_URL'],
   SESSION_SECRET: process.env['SESSION_SECRET'],
+  ENABLE_DEMO_SEED: process.env['ENABLE_DEMO_SEED'],
+  CORS_ORIGINS: process.env['CORS_ORIGINS'],
   S3_ENDPOINT: process.env['S3_ENDPOINT'],
   S3_BUCKET: process.env['S3_BUCKET'],
   S3_REGION: process.env['S3_REGION'],

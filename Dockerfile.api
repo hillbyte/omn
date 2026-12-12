@@ -1,0 +1,53 @@
+FROM node:24-bookworm-slim AS build
+
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
+
+WORKDIR /workspace
+
+RUN corepack enable && corepack prepare pnpm@10.26.1 --activate
+
+COPY . .
+
+RUN pnpm install --frozen-lockfile
+RUN pnpm --filter @workspace/api-server run build
+
+FROM node:24-bookworm-slim AS runtime
+
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
+ENV NODE_ENV=production
+ENV PORT=8080
+
+WORKDIR /workspace
+
+RUN corepack enable && corepack prepare pnpm@10.26.1 --activate
+
+COPY --from=build /workspace/package.json ./package.json
+COPY --from=build /workspace/pnpm-lock.yaml ./pnpm-lock.yaml
+COPY --from=build /workspace/pnpm-workspace.yaml ./pnpm-workspace.yaml
+COPY --from=build /workspace/tsconfig.base.json ./tsconfig.base.json
+COPY --from=build /workspace/artifacts/api-server/package.json ./artifacts/api-server/package.json
+COPY --from=build /workspace/artifacts/api-server/src ./artifacts/api-server/src
+COPY --from=build /workspace/artifacts/api-server/dist ./artifacts/api-server/dist
+COPY --from=build /workspace/artifacts/omn-web/package.json ./artifacts/omn-web/package.json
+COPY --from=build /workspace/artifacts/mockup-sandbox/package.json ./artifacts/mockup-sandbox/package.json
+COPY --from=build /workspace/lib/api-client-react/package.json ./lib/api-client-react/package.json
+COPY --from=build /workspace/lib/api-spec/package.json ./lib/api-spec/package.json
+COPY --from=build /workspace/lib/api-zod/package.json ./lib/api-zod/package.json
+COPY --from=build /workspace/lib/api-zod/src ./lib/api-zod/src
+COPY --from=build /workspace/lib/db/package.json ./lib/db/package.json
+COPY --from=build /workspace/lib/db/src ./lib/db/src
+COPY --from=build /workspace/lib/db/drizzle.config.ts ./lib/db/drizzle.config.ts
+COPY --from=build /workspace/scripts/package.json ./scripts/package.json
+
+RUN pnpm install --prod --filter @workspace/api-server... --frozen-lockfile
+
+USER node
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:8080/api/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+
+CMD ["node", "--enable-source-maps", "artifacts/api-server/dist/index.mjs"]

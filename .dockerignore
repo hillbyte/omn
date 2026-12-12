@@ -1,0 +1,15 @@
+.git
+.cache
+.local
+.agents
+attached_assets
+node_modules
+**/node_modules
+**/.svelte-kit
+**/dist
+.env
+.env.*
+!.env.example
+.vercel
+coverage
+*.tsbuildinfo

@@ -6,20 +6,26 @@ The API uses standard PostgreSQL, S3-compatible object storage, and Resend's HTT
 
 Set these values in the environment that runs the API server:
 
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `DATABASE_URL` | Yes | PostgreSQL connection string. The same URL format works with managed PostgreSQL providers and self-hosted PostgreSQL. |
-| `SESSION_SECRET` | Yes in production | Secret used to sign and verify session tokens. Production startup rejects missing values and values shorter than 32 characters. |
-| `S3_ENDPOINT` | Yes for uploads | S3-compatible endpoint, such as the account endpoint for Cloudflare R2. |
-| `S3_BUCKET` | Yes for uploads | Bucket name. |
-| `S3_REGION` | Yes for uploads | S3 region; Cloudflare R2 uses `auto`. |
-| `S3_ACCESS_KEY` | Yes for uploads | S3-compatible access key. |
-| `S3_SECRET_KEY` | Yes for uploads | S3-compatible secret key. |
-| `S3_PUBLIC_URL` | Optional | Public base URL for public assets only. Never use it to serve verification documents. |
-| `RESEND_API_KEY` | Yes for email | Resend API key. |
-| `EMAIL_FROM` | Yes for email | Verified sender address in Resend. |
-| `PORT` | No | API listen port; defaults to `8080`. |
-| `NODE_ENV` | No | Runtime mode; defaults to `development`. |
+| Variable                   | Required          | Purpose                                                                                                                         |
+| -------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`             | Yes               | PostgreSQL connection string. The same URL format works with managed PostgreSQL providers and self-hosted PostgreSQL.           |
+| `SESSION_SECRET`           | Yes in production | Secret used to sign and verify session tokens. Production startup rejects missing values and values shorter than 32 characters. |
+| `S3_ENDPOINT`              | Yes for uploads   | S3-compatible endpoint, such as the account endpoint for Cloudflare R2.                                                         |
+| `S3_BUCKET`                | Yes for uploads   | Bucket name.                                                                                                                    |
+| `S3_REGION`                | Yes for uploads   | S3 region; Cloudflare R2 uses `auto`.                                                                                           |
+| `S3_ACCESS_KEY`            | Yes for uploads   | S3-compatible access key.                                                                                                       |
+| `S3_SECRET_KEY`            | Yes for uploads   | S3-compatible secret key.                                                                                                       |
+| `S3_PUBLIC_URL`            | Optional          | Public base URL for public assets only. Never use it to serve verification documents.                                           |
+| `RESEND_API_KEY`           | Yes for email     | Resend API key.                                                                                                                 |
+| `EMAIL_FROM`               | Yes for email     | Verified sender address in Resend.                                                                                              |
+| `PORT`                     | No                | API listen port; defaults to `8080`.                                                                                            |
+| `NODE_ENV`                 | No                | Runtime mode; defaults to `development`.                                                                                        |
+| `CORS_ORIGINS`             | No                | Comma-separated browser origins allowed to call the API cross-origin. Same-origin proxy deployments can leave it empty.         |
+| `ENABLE_DEMO_SEED`         | No                | Set to `true` only for local/demo databases. Production does not seed demo accounts by default.                                 |
+| `LAUNCHGOOD_CLIENT_ID`     | Optional          | LaunchGood OAuth client ID for the server-side campaign integration.                                                            |
+| `LAUNCHGOOD_CLIENT_SECRET` | Optional          | LaunchGood OAuth client secret. Keep it server-side.                                                                            |
+| `LAUNCHGOOD_API_BASE_URL`  | No                | LaunchGood API URL; defaults to `https://api2.launchgood.com`.                                                                  |
+| `LAUNCHGOOD_SCOPES`        | No                | Optional read-only LaunchGood scopes.                                                                                           |
 
 The S3 client uses the configured endpoint and credentials directly. Keep the R2 bucket private. Verification documents and event images are stored under private object keys; the database keeps the object key and file metadata, not the bytes. Authorized manager and MFA-verified admin sessions retrieve verification files through the API, which checks access before reading from storage. Public event images are served through an event-specific API route that only reads the image currently attached to an active event; do not expose the bucket's public URL for this bucket.
 
@@ -33,7 +39,34 @@ Configure `DATABASE_URL` for the PostgreSQL provider on the target infrastructur
 pnpm --filter @workspace/db run push
 ```
 
-For deployment outside Replit, start the API with `PORT` set by the host and run the web artifact as a static SvelteKit build. The app's database driver and S3 client do not require Replit-specific services.
+## Docker Compose and Dokploy
+
+The Compose setup runs the static SvelteKit site behind Nginx, the Hono API, and PostgreSQL. The API stays on the private Compose network; Nginx forwards `/api/*` requests to it. The web app remains a static build, so the existing Vercel and other static-hosting paths are unchanged.
+
+1. Copy `.env.example` to `.env`.
+2. Replace the PostgreSQL password and session secret. Use the same URL-safe PostgreSQL password in `POSTGRES_PASSWORD` and `DATABASE_URL`; generate the session secret with `openssl rand -hex 32`.
+3. Set `CORS_ORIGINS` to the public site origin, or leave it empty when all browser requests go through the same-origin Nginx proxy.
+4. Configure the S3-compatible variables before relying on image and document uploads. Email and LaunchGood variables are optional unless those integrations are used.
+5. Apply the schema once before serving traffic:
+
+   ```sh
+   docker compose --profile tools run --rm migrate
+   ```
+
+6. Build and start the app:
+
+   ```sh
+   docker compose up -d --build
+   docker compose ps
+   ```
+
+For Dokploy, deploy the repository as a Docker Compose project, add the `.env` values through Dokploy's environment settings (or use a private `.env` file), and route the public domain to the `web` service on container port `80`. Run the one-time migration command from the project's server terminal before normal traffic. Do not expose the `api` or `db` services directly.
+
+`docker-compose.yml` publishes the web container on host port `8080` by default; change `WEB_PORT` if that port is already in use. PostgreSQL data persists in the `omn-postgres-data` volume. Back it up independently before upgrades or schema changes. Review any schema changes before applying them to a production database.
+
+The Compose file sets `NODE_ENV=production` and disables demo seeding. It does not create a production administrator account; arrange a secure initial-admin bootstrap before relying on the admin console. Never enable demo seeding against production data.
+
+For Vercel or another static host, continue building `@workspace/omn-web` as a static SvelteKit artifact and deploy the API separately. Keep the browser's `/api` requests routed to the API through the host's rewrite/proxy configuration.
 
 ## Credential handling
 

@@ -18,7 +18,10 @@ async function expireStaleClaims() {
 }
 
 async function boot() {
-  await seedIfEmpty()
+  const demoSeedEnabled =
+    config.ENABLE_DEMO_SEED === 'true' ||
+    (config.NODE_ENV !== 'production' && config.ENABLE_DEMO_SEED !== 'false')
+  if (demoSeedEnabled) await seedIfEmpty()
   await expireStaleClaims()
   setInterval(expireStaleClaims, 15 * 60 * 1000).unref()
 

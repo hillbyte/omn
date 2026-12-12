@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
+import { config } from './config'
 import { logger } from './lib/logger'
 import { ok, fail } from './lib/response'
 import { openApiSpec, scalarDocsHtml } from './lib/openapi'
@@ -11,11 +12,17 @@ import { registerAdminAndReportRoutes } from './modules/admin/routes'
 import { registerLaunchGoodRoutes } from './modules/launchgood/routes'
 
 const root = new Hono()
+const allowedOrigins = new Set(
+  (config.CORS_ORIGINS ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+)
 
 root.use(
   '*',
   cors({
-    origin: (origin) => origin || '*',
+    origin: (origin) => (allowedOrigins.has(origin) ? origin : ''),
     credentials: true,
     allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization'],
