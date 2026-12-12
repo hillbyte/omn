@@ -17,6 +17,10 @@ out-tsc
 # dependencies
 node_modules
 
+# local credentials
+.env
+.env.*
+
 # IDEs and editors
 /.idea
 .project

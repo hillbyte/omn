@@ -14,6 +14,11 @@ import {
 import { ok, fail } from '../../lib/response'
 import { getSession, type AuthSession } from '../../lib/auth'
 import { writeAuditLog } from '../../lib/audit'
+import { logger } from '../../lib/logger'
+import {
+  deletePrivateObject,
+  ObjectStorageConfigurationError,
+} from '../../lib/object-storage'
 
 const caseDecisionSchema = z.object({
   decision: z.enum(['approved', 'rejected', 'needs_info', 'in_review']),
@@ -48,6 +53,10 @@ async function requireAdmin(c: Context): Promise<AuthSession | null> {
     return null
   }
   return session
+}
+
+function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : 'UnknownError'
 }
 
 export function registerAdminAndReportRoutes(app: Hono) {
@@ -129,7 +138,9 @@ export function registerAdminAndReportRoutes(app: Hono) {
               lng: m.lng,
             }
           : null,
-        documents: docsByCase.get(vc.id) ?? [],
+        documents: (docsByCase.get(vc.id) ?? []).map(
+          ({ storageKey: _storageKey, ...document }) => document,
+        ),
       }
     })
 
@@ -171,6 +182,30 @@ export function registerAdminAndReportRoutes(app: Hono) {
       .limit(1)
     if (!existing) return fail(c, 'NOT_FOUND', 'Verification case not found.', 404)
 
+    const rejectedDocuments =
+      parsed.data.decision === 'rejected'
+        ? await db
+            .select()
+            .from(verificationDocuments)
+            .where(eq(verificationDocuments.caseId, id))
+        : []
+    if (parsed.data.decision === 'rejected') {
+      try {
+        for (const document of rejectedDocuments) {
+          await deletePrivateObject(document.storageKey)
+        }
+      } catch (error) {
+        if (error instanceof ObjectStorageConfigurationError) {
+          return fail(c, 'STORAGE_NOT_CONFIGURED', error.message, 503)
+        }
+        logger.error(
+          { errorName: errorName(error), caseId: id },
+          'Rejected verification files could not be removed',
+        )
+        return fail(c, 'STORAGE_ERROR', 'Could not securely remove rejected verification files.', 502)
+      }
+    }
+
     const [updatedCase] = await db
       .update(verificationCases)
       .set({
@@ -190,7 +225,7 @@ export function registerAdminAndReportRoutes(app: Hono) {
         .set({ status: 'verified', updatedAt: new Date() })
         .where(eq(masjids.id, existing.masjidId))
     } else if (parsed.data.decision === 'rejected') {
-      // Security rule: delete private verification document metadata when rejected
+      // Preserve the existing retention rule and remove both private files and their metadata.
       await db.delete(verificationDocuments).where(eq(verificationDocuments.caseId, id))
     }
 

@@ -1,5 +1,7 @@
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
+import { randomUUID } from 'node:crypto'
 import { and, desc, eq, ne } from 'drizzle-orm'
 import {
   db,
@@ -16,6 +18,14 @@ import { getSession } from '../../lib/auth'
 import { haversineKm } from '../../lib/geo'
 import { getProgramNightStrips } from '../../lib/fund-summary'
 import { writeAuditLog } from '../../lib/audit'
+import { logger } from '../../lib/logger'
+import {
+  deletePrivateObject,
+  getPrivateObject,
+  ObjectStorageConfigurationError,
+  putPrivateObject,
+} from '../../lib/object-storage'
+import { sendTransactionalEmail } from '../../lib/email'
 
 const createMasjidSchema = z.object({
   name: z.string().min(3).max(200),
@@ -29,8 +39,6 @@ const createMasjidSchema = z.object({
   whatsapp: z.string().max(40).optional(),
   email: z.string().email().optional(),
   description: z.string().max(1500).optional(),
-  docType: z.string().max(64).default('trust_registration'),
-  docFileName: z.string().max(255).default('trust-registration.pdf'),
   upiId: z.string().max(120).optional(),
 })
 
@@ -66,6 +74,28 @@ function toSlug(name: string, city: string): string {
     .replace(/^-|-$/g, '')
     .slice(0, 140)
   return `${base}-${Math.random().toString(36).slice(2, 6)}`
+}
+
+function detectDocumentMime(bytes: Uint8Array): 'application/pdf' | 'image/jpeg' | 'image/png' | null {
+  if (Buffer.from(bytes.subarray(0, 5)).toString('ascii') === '%PDF-') return 'application/pdf'
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg'
+  const pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+  if (pngSignature.every((value, index) => bytes[index] === value)) return 'image/png'
+  return null
+}
+
+function extensionMatchesMime(
+  fileName: string,
+  mimeType: 'application/pdf' | 'image/jpeg' | 'image/png',
+): boolean {
+  const extension = fileName.toLowerCase().split('.').pop()
+  if (mimeType === 'application/pdf') return extension === 'pdf'
+  if (mimeType === 'image/jpeg') return extension === 'jpg' || extension === 'jpeg'
+  return extension === 'png'
+}
+
+function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : 'UnknownError'
 }
 
 export function registerMasjidRoutes(app: Hono) {
@@ -315,15 +345,6 @@ export function registerMasjidRoutes(app: Hono) {
       })
       .returning()
 
-    await db.insert(verificationDocuments).values({
-      caseId: vCase.id,
-      docType: d.docType,
-      fileName: d.docFileName,
-      storageKey: `private/verification/${created.id}/${d.docFileName}`,
-      mimeType: d.docFileName.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg',
-      sizeBytes: 128000,
-    })
-
     if (d.upiId) {
       await db.insert(paymentMethods).values({
         masjidId: created.id,
@@ -422,7 +443,9 @@ export function registerMasjidRoutes(app: Hono) {
       .from(masjidMembers)
       .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, masjidId)))
       .limit(1)
-    if (!member) return fail(c, 'FORBIDDEN', 'Masjid membership required.', 403)
+    if (!member || member.role === 'volunteer') {
+      return fail(c, 'FORBIDDEN', 'Manager or owner role required.', 403)
+    }
 
     const [vCase] = await db
       .select()
@@ -441,11 +464,89 @@ export function registerMasjidRoutes(app: Hono) {
       .where(eq(verificationDocuments.caseId, vCase.id))
       .orderBy(desc(verificationDocuments.uploadedAt))
 
-    return ok(c, { verificationCase: vCase, documents: docs })
+    return ok(c, {
+      verificationCase: vCase,
+      documents: docs.map(({ storageKey: _storageKey, ...document }) => document),
+    })
   })
 
-  // Upload or update a verification document (owner/manager)
-  app.post('/v1/masjids/:id/documents', async (c) => {
+  // Stream a private verification document to an authorized manager or MFA-verified reviewer.
+  app.get('/v1/masjids/:id/documents/:docId/file', async (c) => {
+    const adminSession = await getSession(c, 'admin')
+    const isAdmin = adminSession?.role === 'admin' && adminSession.mfaVerified
+    const webSession = isAdmin ? null : await getSession(c, 'web')
+    if (!isAdmin && !webSession) return fail(c, 'UNAUTHORIZED', 'Sign in required.', 401)
+
+    const masjidId = c.req.param('id')
+    const docId = c.req.param('docId')
+    const [row] = await db
+      .select({
+        id: verificationDocuments.id,
+        fileName: verificationDocuments.fileName,
+        mimeType: verificationDocuments.mimeType,
+        storageKey: verificationDocuments.storageKey,
+        masjidId: verificationCases.masjidId,
+      })
+      .from(verificationDocuments)
+      .innerJoin(verificationCases, eq(verificationDocuments.caseId, verificationCases.id))
+      .where(and(eq(verificationDocuments.id, docId), eq(verificationCases.masjidId, masjidId)))
+      .limit(1)
+
+    if (!row) return fail(c, 'NOT_FOUND', 'Verification document not found.', 404)
+
+    if (!isAdmin && webSession) {
+      const [member] = await db
+        .select()
+        .from(masjidMembers)
+        .where(and(eq(masjidMembers.userId, webSession.userId), eq(masjidMembers.masjidId, masjidId)))
+        .limit(1)
+      if (!member || member.role === 'volunteer') {
+        return fail(c, 'FORBIDDEN', 'Manager or owner role required.', 403)
+      }
+    }
+
+    if (!['application/pdf', 'image/jpeg', 'image/png'].includes(row.mimeType)) {
+      return fail(c, 'INVALID_DOCUMENT', 'This document has an unsupported file type.', 415)
+    }
+
+    try {
+      const bytes = await getPrivateObject(row.storageKey)
+      const safeName = row.fileName.replace(/[\r\n"\\]/g, '_')
+      return c.body(Buffer.from(bytes), 200, {
+        'Content-Type': row.mimeType,
+        'Content-Length': String(bytes.byteLength),
+        'Content-Disposition': `inline; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(row.fileName)}`,
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Cross-Origin-Resource-Policy': 'same-origin',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+      })
+    } catch (error) {
+      if (error instanceof ObjectStorageConfigurationError) {
+        return fail(c, 'STORAGE_NOT_CONFIGURED', error.message, 503)
+      }
+      if (
+        error &&
+        typeof error === 'object' &&
+        'name' in error &&
+        (error.name === 'NoSuchKey' || error.name === 'NotFound')
+      ) {
+        return fail(c, 'DOCUMENT_FILE_MISSING', 'The stored document file was not found.', 404)
+      }
+      logger.error({ errorName: errorName(error), docId }, 'Private verification document could not be read')
+      return fail(c, 'STORAGE_ERROR', 'Could not retrieve the private document.', 502)
+    }
+  })
+
+  // Upload or replace a verification document; bytes are sent to private S3-compatible storage.
+  app.post(
+    '/v1/masjids/:id/documents',
+    bodyLimit({
+      maxSize: 10 * 1024 * 1024 + 64 * 1024,
+      onError: (c) =>
+        fail(c, 'FILE_TOO_LARGE', 'Choose a PDF, JPG, or PNG file under 10 MB.', 413),
+    }),
+    async (c) => {
     const session = await getSession(c, 'web')
     if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in required.', 401)
 
@@ -467,79 +568,196 @@ export function registerMasjidRoutes(app: Hono) {
         'bank_proof',
         'other',
       ]),
-      fileName: z.string().min(2).max(255),
-      mimeType: z.enum(['application/pdf', 'image/jpeg', 'image/png']).default('application/pdf'),
-      sizeBytes: z.number().int().min(1).max(10 * 1024 * 1024).default(102400),
       replaceDocId: z.string().uuid().optional(),
     })
 
-    const body = await c.req.json().catch(() => null)
-    const parsed = docSchema.safeParse(body)
+    const form = await c.req.formData().catch(() => null)
+    if (!form) {
+      return fail(c, 'VALIDATION_ERROR', 'Send the document as a multipart file upload.', 400)
+    }
+
+    const rawFile = form.get('file')
+    const rawDocType = form.get('docType')
+    const rawReplaceDocId = form.get('replaceDocId')
+    if (
+      !rawFile ||
+      typeof rawFile === 'string' ||
+      typeof rawFile.arrayBuffer !== 'function' ||
+      typeof rawDocType !== 'string'
+    ) {
+      return fail(c, 'VALIDATION_ERROR', 'Choose a PDF, JPG, or PNG document to upload.', 400)
+    }
+
+    const parsed = docSchema.safeParse({
+      docType: rawDocType,
+      replaceDocId:
+        typeof rawReplaceDocId === 'string' && rawReplaceDocId.length > 0
+          ? rawReplaceDocId
+          : undefined,
+    })
     if (!parsed.success) {
       return fail(
         c,
         'VALIDATION_ERROR',
-        'Allowed formats: PDF, JPG, or PNG under 10 MB.',
+        'Choose a valid document category and file.',
         400,
         parsed.error.flatten(),
       )
     }
 
-    let [vCase] = await db
+    if (rawFile.size < 1 || rawFile.size > 10 * 1024 * 1024) {
+      return fail(c, 'FILE_TOO_LARGE', 'Choose a non-empty PDF, JPG, or PNG under 10 MB.', 413)
+    }
+
+    const fileName = rawFile.name.split(/[\\/]/).pop()?.trim() ?? ''
+    if (!fileName || fileName.length > 255) {
+      return fail(c, 'VALIDATION_ERROR', 'The file name must be 255 characters or fewer.', 400)
+    }
+
+    const bytes = Buffer.from(await rawFile.arrayBuffer())
+    const mimeType = detectDocumentMime(bytes)
+    if (!mimeType || !extensionMatchesMime(fileName, mimeType)) {
+      return fail(c, 'INVALID_DOCUMENT', 'The file contents must match a PDF, JPG, or PNG file.', 415)
+    }
+    if (
+      rawFile.type &&
+      rawFile.type !== 'application/octet-stream' &&
+      rawFile.type !== mimeType
+    ) {
+      return fail(c, 'INVALID_DOCUMENT', 'The declared file type does not match its contents.', 415)
+    }
+
+    const [existingCase] = await db
       .select()
       .from(verificationCases)
       .where(eq(verificationCases.masjidId, masjidId))
       .orderBy(desc(verificationCases.createdAt))
       .limit(1)
 
-    if (!vCase) {
-      ;[vCase] = await db
-        .insert(verificationCases)
-        .values({ masjidId, status: 'submitted', submittedAt: new Date() })
-        .returning()
-    } else if (vCase.status === 'needs_info' || vCase.status === 'draft') {
-      ;[vCase] = await db
-        .update(verificationCases)
-        .set({ status: 'submitted', submittedAt: new Date(), updatedAt: new Date() })
-        .where(eq(verificationCases.id, vCase.id))
-        .returning()
-    }
-
+    let replacedDocument: typeof verificationDocuments.$inferSelect | undefined
     if (parsed.data.replaceDocId) {
-      await db
-        .delete(verificationDocuments)
+      if (!existingCase) return fail(c, 'NOT_FOUND', 'Document to replace was not found.', 404)
+      const [existingDocument] = await db
+        .select()
+        .from(verificationDocuments)
         .where(
           and(
             eq(verificationDocuments.id, parsed.data.replaceDocId),
-            eq(verificationDocuments.caseId, vCase.id),
+            eq(verificationDocuments.caseId, existingCase.id),
           ),
         )
+        .limit(1)
+      if (!existingDocument) {
+        return fail(c, 'NOT_FOUND', 'Document to replace was not found.', 404)
+      }
+      replacedDocument = existingDocument
     }
 
-    const safeName = parsed.data.fileName.replace(/[^a-zA-Z0-9._-]/g, '_')
-    const [doc] = await db
-      .insert(verificationDocuments)
-      .values({
-        caseId: vCase.id,
-        docType: parsed.data.docType,
-        fileName: parsed.data.fileName,
-        storageKey: `private/verification/${masjidId}/${Date.now()}-${safeName}`,
-        mimeType: parsed.data.mimeType,
-        sizeBytes: parsed.data.sizeBytes,
+    const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_')
+    const storageKey = `private/verification/${masjidId}/${randomUUID()}-${safeName}`
+    try {
+      await putPrivateObject({ key: storageKey, body: bytes, contentType: mimeType })
+    } catch (error) {
+      if (error instanceof ObjectStorageConfigurationError) {
+        return fail(c, 'STORAGE_NOT_CONFIGURED', error.message, 503)
+      }
+      logger.error({ errorName: errorName(error), masjidId }, 'Private verification document upload failed')
+      return fail(c, 'STORAGE_ERROR', 'Could not store the document securely. Please try again.', 502)
+    }
+
+    let saved: {
+      document: typeof verificationDocuments.$inferSelect
+      verificationCase: typeof verificationCases.$inferSelect
+    }
+    try {
+      saved = await db.transaction(async (tx) => {
+        let activeCase = existingCase
+        if (!activeCase) {
+          const [createdCase] = await tx
+            .insert(verificationCases)
+            .values({ masjidId, status: 'submitted', submittedAt: new Date() })
+            .returning()
+          if (!createdCase) throw new Error('Could not create a verification case.')
+          activeCase = createdCase
+        } else if (activeCase.status === 'needs_info' || activeCase.status === 'draft') {
+          const [updatedCase] = await tx
+            .update(verificationCases)
+            .set({ status: 'submitted', submittedAt: new Date(), updatedAt: new Date() })
+            .where(eq(verificationCases.id, activeCase.id))
+            .returning()
+          if (updatedCase) activeCase = updatedCase
+        }
+
+        const [document] = await tx
+          .insert(verificationDocuments)
+          .values({
+            caseId: activeCase.id,
+            docType: parsed.data.docType,
+            fileName,
+            storageKey,
+            mimeType,
+            sizeBytes: bytes.byteLength,
+          })
+          .returning()
+
+        if (replacedDocument) {
+          await tx
+            .delete(verificationDocuments)
+            .where(eq(verificationDocuments.id, replacedDocument.id))
+        }
+
+        return { document, verificationCase: activeCase }
       })
-      .returning()
+    } catch (error) {
+      try {
+        await deletePrivateObject(storageKey)
+      } catch (cleanupError) {
+        logger.error(
+          { errorName: errorName(cleanupError), masjidId },
+          'Could not clean up an unreferenced private verification file',
+        )
+      }
+      throw error
+    }
+
+    if (replacedDocument) {
+      try {
+        await deletePrivateObject(replacedDocument.storageKey)
+      } catch (error) {
+        logger.warn(
+          { errorName: errorName(error), docId: replacedDocument.id },
+          'Replaced private verification file could not be removed',
+        )
+      }
+    }
 
     await writeAuditLog({
       actorId: session.userId,
       actorEmail: session.email,
       action: parsed.data.replaceDocId ? 'document.replaced' : 'document.uploaded',
       entityType: 'verification_document',
-      entityId: doc.id,
-      after: { docType: doc.docType, fileName: doc.fileName, sizeBytes: doc.sizeBytes },
+      entityId: saved.document.id,
+      after: {
+        docType: saved.document.docType,
+        fileName: saved.document.fileName,
+        sizeBytes: saved.document.sizeBytes,
+      },
     })
 
-    return ok(c, { document: doc, verificationCase: vCase }, 201)
-  })
+    try {
+      await sendTransactionalEmail({
+        to: session.email,
+        subject: 'Verification document received',
+        text: 'Your verification document was received and is available for review.',
+      })
+    } catch (error) {
+      logger.warn({ errorName: errorName(error) }, 'Verification document receipt email was not sent')
+    }
+
+    const { storageKey: _storageKey, ...document } = saved.document
+    return ok(c, { document, verificationCase: saved.verificationCase }, 201)
+    },
+  )
 
   // Delete a verification document
   app.delete('/v1/masjids/:id/documents/:docId', async (c) => {
@@ -557,9 +775,38 @@ export function registerMasjidRoutes(app: Hono) {
       return fail(c, 'FORBIDDEN', 'Manager or owner role required.', 403)
     }
 
+    const [documentRow] = await db
+      .select({ document: verificationDocuments })
+      .from(verificationDocuments)
+      .innerJoin(verificationCases, eq(verificationDocuments.caseId, verificationCases.id))
+      .where(
+        and(
+          eq(verificationDocuments.id, docId),
+          eq(verificationCases.masjidId, masjidId),
+        ),
+      )
+      .limit(1)
+
+    if (!documentRow) return fail(c, 'NOT_FOUND', 'Document not found.', 404)
+
+    try {
+      await deletePrivateObject(documentRow.document.storageKey)
+    } catch (error) {
+      if (error instanceof ObjectStorageConfigurationError) {
+        return fail(c, 'STORAGE_NOT_CONFIGURED', error.message, 503)
+      }
+      logger.error({ errorName: errorName(error), docId }, 'Private verification document deletion failed')
+      return fail(c, 'STORAGE_ERROR', 'Could not remove the private document.', 502)
+    }
+
     const [deleted] = await db
       .delete(verificationDocuments)
-      .where(eq(verificationDocuments.id, docId))
+      .where(
+        and(
+          eq(verificationDocuments.id, docId),
+          eq(verificationDocuments.caseId, documentRow.document.caseId),
+        ),
+      )
       .returning()
 
     if (!deleted) return fail(c, 'NOT_FOUND', 'Document not found.', 404)

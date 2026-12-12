@@ -61,9 +61,8 @@
   let vCaseStatus = $state<string>('submitted')
   let newDocType = $state<'trust_registration' | 'utility_bill' | 'committee_id' | 'bank_proof' | 'other'>('trust_registration')
   let replaceDocId = $state<string>('')
+  let pickedFile = $state<File | null>(null)
   let pickedFileName = $state('')
-  let pickedMime = $state<'application/pdf' | 'image/jpeg' | 'image/png'>('application/pdf')
-  let pickedSize = $state(120000)
 
   // New event / need form
   let evType = $state<'urgent_need' | 'iftar_fund' | 'fundraiser' | 'community' | 'volunteer_drive'>('urgent_need')
@@ -88,7 +87,6 @@
   let newPhone = $state('')
   let newWhatsapp = $state('')
   let newUpi = $state('')
-  let newDocName = $state('waqf-trust-registration.pdf')
 
   async function loadSession() {
     loading = true
@@ -127,42 +125,44 @@
     const input = e.currentTarget as HTMLInputElement
     const file = input.files?.[0]
     if (!file) return
-    pickedFileName = file.name
-    pickedSize = Math.max(1, file.size)
-    if (file.type === 'image/jpeg' || file.name.toLowerCase().endsWith('.jpg') || file.name.toLowerCase().endsWith('.jpeg')) {
-      pickedMime = 'image/jpeg'
-    } else if (file.type === 'image/png' || file.name.toLowerCase().endsWith('.png')) {
-      pickedMime = 'image/png'
-    } else {
-      pickedMime = 'application/pdf'
+    if (file.size < 1 || file.size > 10 * 1024 * 1024) {
+      errorMsg = 'Choose a non-empty PDF, JPG, or PNG file under 10 MB.'
+      input.value = ''
+      pickedFile = null
+      pickedFileName = ''
+      return
     }
+    errorMsg = ''
+    pickedFile = file
+    pickedFileName = file.name
   }
 
   async function uploadOrUpdateDocument(e: SubmitEvent) {
     e.preventDefault()
+    const formElement = e.currentTarget as HTMLFormElement
     if (!selectedMasjid) return
     errorMsg = ''
     statusMsg = ''
-    if (!pickedFileName.trim()) {
+    if (!pickedFile) {
       errorMsg = 'Choose a PDF, JPG, or PNG file first.'
       return
     }
     try {
+      const formData = new FormData()
+      formData.append('docType', newDocType)
+      formData.append('file', pickedFile)
+      if (replaceDocId) formData.append('replaceDocId', replaceDocId)
       await apiFetch(`/v1/masjids/${selectedMasjid.masjidId}/documents`, {
         method: 'POST',
-        body: JSON.stringify({
-          docType: newDocType,
-          fileName: pickedFileName.trim(),
-          mimeType: pickedMime,
-          sizeBytes: pickedSize,
-          replaceDocId: replaceDocId || undefined,
-        }),
+        body: formData,
       })
       statusMsg = replaceDocId
         ? 'Document replaced and logged for staff review.'
         : 'Document uploaded and logged for staff review.'
       pickedFileName = ''
+      pickedFile = null
       replaceDocId = ''
+      formElement.reset()
       await loadMasjidWorkspace(selectedMasjid)
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : 'Document upload failed.'
@@ -326,11 +326,10 @@
             phone: newPhone || undefined,
             whatsapp: newWhatsapp || undefined,
             upiId: newUpi || undefined,
-            docFileName: newDocName,
           }),
         },
       )
-      statusMsg = `Submitted "${res.data.masjid.name}" to the OMN verification queue.`
+      statusMsg = `Submitted "${res.data.masjid.name}" to the OMN verification queue. Upload its actual files from the Documents tab.`
       newName = ''
       newAddress = ''
       await loadSession()
@@ -644,18 +643,12 @@
               type="file"
               accept=".pdf,.jpg,.jpeg,.png"
               onchange={handleDocFilePick}
-            />
-          </div>
-          <div class="field">
-            <label class="label" for="doc-name">File name</label>
-            <input
-              id="doc-name"
-              class="input"
-              bind:value={pickedFileName}
-              placeholder="e.g. waqf-certificate-2026.pdf"
               required
             />
           </div>
+          {#if pickedFileName}
+            <p class="muted" style="font-size: 14px;">Selected file: {pickedFileName}</p>
+          {/if}
           <div style="display: flex; gap: 8px;">
             <button type="submit" class="btn btn-primary">
               {replaceDocId ? 'Save replacement' : 'Upload document'}
@@ -791,10 +784,9 @@
             <label class="label" for="m-upi">Verified trust UPI ID (optional)</label>
             <input id="m-upi" class="input" bind:value={newUpi} placeholder="trust@bank" />
           </div>
-          <div class="field">
-            <label class="label" for="m-doc">Registration document reference (private, admin-only)</label>
-            <input id="m-doc" class="input" bind:value={newDocName} required />
-          </div>
+          <p class="muted" style="font-size: 14px;">
+            After registration, upload the actual verification files from the Documents tab.
+          </p>
           <button type="submit" class="btn btn-primary">Submit verification case</button>
         </div>
 

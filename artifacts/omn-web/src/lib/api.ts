@@ -17,13 +17,18 @@ export async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<{ data: T; meta?: { total: number; limit: number; offset: number } }> {
+  const headers = new Headers(options.headers)
+  if (
+    !(typeof FormData !== 'undefined' && options.body instanceof FormData) &&
+    !headers.has('Content-Type')
+  ) {
+    headers.set('Content-Type', 'application/json')
+  }
+
   const res = await fetch(`/api${path}`, {
     credentials: 'include',
     ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers ?? {}),
-    },
+    headers,
   })
 
   const json = (await res.json().catch(() => null)) as ApiEnvelope<T> | ApiErrorEnvelope | null

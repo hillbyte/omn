@@ -5,7 +5,6 @@ import {
   masjids,
   masjidMembers,
   verificationCases,
-  verificationDocuments,
   paymentMethods,
   events,
   fundPrograms,
@@ -218,15 +217,6 @@ export async function seedIfEmpty() {
         callNotes: 'Spoke with committee secretary on landline and verified Waqf registration and UPI account name.',
       })
       .returning()
-
-    await db.insert(verificationDocuments).values({
-      caseId: vCase.id,
-      docType: 'trust_registration',
-      fileName: `${m.slug}-trust-certificate.pdf`,
-      storageKey: `private/verification/${masjid.id}/trust-certificate.pdf`,
-      mimeType: 'application/pdf',
-      sizeBytes: 248120,
-    })
 
     // Verified payment method
     await db.insert(paymentMethods).values({
@@ -473,25 +463,6 @@ export async function seedIfEmpty() {
       callNotes: '',
     })
     .returning()
-
-  await db.insert(verificationDocuments).values([
-    {
-      caseId: pendingCase.id,
-      docType: 'trust_registration',
-      fileName: 'noor-waqf-registration-2024.pdf',
-      storageKey: `private/verification/${pendingMasjid.id}/waqf-reg.pdf`,
-      mimeType: 'application/pdf',
-      sizeBytes: 312400,
-    },
-    {
-      caseId: pendingCase.id,
-      docType: 'utility_bill',
-      fileName: 'uppcl-electricity-bill-feb.jpg',
-      storageKey: `private/verification/${pendingMasjid.id}/utility-bill.jpg`,
-      mimeType: 'image/jpeg',
-      sizeBytes: 184220,
-    },
-  ])
 
   await db.insert(paymentMethods).values({
     masjidId: pendingMasjid.id,

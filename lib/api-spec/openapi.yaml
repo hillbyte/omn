@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: verification
+    description: Private masjid verification documents
 paths:
   /healthz:
     get:
@@ -24,6 +26,133 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /v1/masjids/{id}/documents:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: listMasjidVerificationDocuments
+      tags: [verification]
+      summary: List verification documents
+      description: Available to masjid owners and managers. Volunteers and public users are denied.
+      responses:
+        "200":
+          description: Verification case and private document metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerificationDocumentList"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Owner or manager role required
+    post:
+      operationId: uploadMasjidVerificationDocument
+      tags: [verification]
+      summary: Upload or replace a verification document
+      description: Multipart upload, limited to a PDF, JPEG, or PNG file under 10 MB.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/VerificationDocumentUpload"
+      responses:
+        "201":
+          description: File stored privately and document metadata saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerificationDocumentUploadResponse"
+        "400":
+          description: Invalid upload fields
+        "401":
+          description: Sign-in required
+        "403":
+          description: Owner or manager role required
+        "413":
+          description: File exceeds the size limit
+        "415":
+          description: Unsupported file type
+        "503":
+          description: Private object storage is not configured
+  /v1/masjids/{id}/documents/{docId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: docId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      operationId: deleteMasjidVerificationDocument
+      tags: [verification]
+      summary: Delete a verification document
+      description: Deletes the private object and its metadata. Owner or manager access is required.
+      responses:
+        "200":
+          description: Document removed
+        "401":
+          description: Sign-in required
+        "403":
+          description: Owner or manager role required
+        "404":
+          description: Document not found
+        "503":
+          description: Private object storage is not configured
+  /v1/masjids/{id}/documents/{docId}/file:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: docId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getMasjidVerificationDocumentFile
+      tags: [verification]
+      summary: View or download a private document
+      description: Requires a manager account for this masjid or an MFA-verified OMN admin session.
+      responses:
+        "200":
+          description: Private document bytes
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Sign-in required
+        "403":
+          description: Access denied
+        "404":
+          description: Document or stored file not found
+        "503":
+          description: Private object storage is not configured
 components:
   schemas:
     HealthStatus:
@@ -33,4 +162,87 @@ components:
           type: string
       required:
         - status
+    VerificationDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        caseId:
+          type: string
+          format: uuid
+        docType:
+          type: string
+          enum: [trust_registration, utility_bill, committee_id, bank_proof, other]
+        fileName:
+          type: string
+        mimeType:
+          type: string
+          enum: [application/pdf, image/jpeg, image/png]
+        sizeBytes:
+          type: integer
+          minimum: 1
+        uploadedAt:
+          type: string
+          format: date-time
+      required: [id, caseId, docType, fileName, mimeType, sizeBytes, uploadedAt]
+    VerificationCaseSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        submittedAt:
+          type: ["string", "null"]
+          format: date-time
+      required: [id, status, submittedAt]
+    VerificationDocumentList:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          const: true
+        data:
+          type: object
+          properties:
+            verificationCase:
+              oneOf:
+                - $ref: "#/components/schemas/VerificationCaseSummary"
+                - type: "null"
+            documents:
+              type: array
+              items:
+                $ref: "#/components/schemas/VerificationDocument"
+          required: [verificationCase, documents]
+      required: [ok, data]
+    VerificationDocumentUpload:
+      type: object
+      properties:
+        docType:
+          type: string
+          enum: [trust_registration, utility_bill, committee_id, bank_proof, other]
+        file:
+          type: string
+          description: Binary file contents in the multipart form part.
+        replaceDocId:
+          type: string
+          format: uuid
+      required: [docType, file]
+    VerificationDocumentUploadResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          const: true
+        data:
+          type: object
+          properties:
+            document:
+              $ref: "#/components/schemas/VerificationDocument"
+            verificationCase:
+              $ref: "#/components/schemas/VerificationCaseSummary"
+          required: [document, verificationCase]
+      required: [ok, data]
 
