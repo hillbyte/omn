@@ -425,6 +425,10 @@ importers:
         version: 4.6.7
 
   artifacts/omn-web:
+    dependencies:
+      libphonenumber-js:
+        specifier: ^1.13.18
+        version: 1.13.18
     devDependencies:
       '@hookform/resolvers':
         specifier: ^3.10.0
@@ -2907,6 +2911,9 @@ packages:
 
   leaflet@1.9.4:
     resolution: {integrity: sha512-nxS1ynzJOmOlHp+iL3FyWqK89GtNL8U8rvlMOsQdTTssxZwCXh8N2NB3GDQOL+YR3XnWyZAxwQixURb+FA74PA==}
+
+  libphonenumber-js@1.13.18:
+    resolution: {integrity: sha512-2Llz3WJHYERXg0S23G9oSK2FX2eVDwjJlNiCaujI7CPedP44tFfChBv6f63hzuHQJnkIXoMOxQZ0M+XmEKjc3Q==}
 
   lightningcss-linux-x64-gnu@1.33.0:
     resolution: {integrity: sha512-ar+Ju7LmcN0Jo4FpL4hpFybwNG9/3A/Br5KW2n2jyODg3MEZXaDYADdemoNS+BDNfMgKvylJLj4S5tyRActuAg==}
@@ -5891,6 +5898,8 @@ snapshots:
   kleur@4.1.5: {}
 
   leaflet@1.9.4: {}
+
+  libphonenumber-js@1.13.18: {}
 
   lightningcss-linux-x64-gnu@1.33.0:
     optional: true
