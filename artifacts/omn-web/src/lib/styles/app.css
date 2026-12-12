@@ -254,6 +254,47 @@ a:hover {
   background: var(--color-paper-2);
 }
 
+.table-card {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 720px) {
+  .table-card .omn-table th:last-child,
+  .table-card .omn-table td:last-child {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+  }
+
+  .table-card .omn-table th:last-child {
+    z-index: 2;
+    background: var(--color-paper-2);
+  }
+
+  .table-card .omn-table td:last-child {
+    background: var(--color-surface);
+  }
+
+  .table-card .omn-table tbody tr:hover td:last-child {
+    background: var(--color-paper-2);
+  }
+
+  .table-card .omn-table td:last-child > div {
+    flex-wrap: wrap;
+  }
+
+  .table-card .omn-table td:last-child .btn {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 @media (max-width: 720px) {
   .section {
     padding: var(--space-lg) 0;

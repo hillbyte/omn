@@ -969,7 +969,7 @@
           ? 'Create your own manager account first. Every person signs in with their own email and password; masjids do not share a login.'
           : 'Sign in with your personal manager account to open the masjids you manage.'}
       </p>
-      <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+      <div class="auth-mode-switcher">
         <button
           type="button"
           class="btn btn-sm"
@@ -986,7 +986,7 @@
         >
           Create account
         </button>
-        <button type="button" class="btn btn-sm" onclick={fillDemoManager}>
+        <button type="button" class="btn btn-sm auth-demo-button" onclick={fillDemoManager}>
           Fill demo manager
         </button>
       </div>
@@ -1899,7 +1899,7 @@
   }
   .manager-head h1 { margin-top:16px; font-size:clamp(1.8rem,3vw,2.5rem); letter-spacing:-.04em; color:#173b30; }
   .manager-head p { max-width:58ch; }
-  .manager-layout { display:grid; grid-template-columns:minmax(230px,270px) minmax(0,1fr); gap:22px; align-items:start; margin-top:20px; }
+  .manager-layout { display:grid; grid-template-columns:minmax(230px,270px) minmax(0,1fr); gap:22px; align-items:start; margin-top:20px; min-width:0; }
   .manager-rail {
     position:sticky; top:16px; padding:16px; border:1px solid #c9d8cd; border-radius:16px;
     background:#f7faf6; box-shadow:0 8px 24px #1745340b;
@@ -1955,6 +1955,11 @@
   .manager-workspace :global(.table-card) { overflow-x:auto; }
   .manager-workspace :global(.omn-table th) { background:#edf3ee; color:#557366; }
   .manager-workspace :global(.omn-table tbody tr:hover) { background:#f4f8f4; }
+  @media (max-width:900px) {
+    .manager-layout { grid-template-columns:minmax(0,1fr); gap:14px; }
+    .manager-rail { position:static; }
+    .manager-workspace :global(.manager-nav) { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+  }
   @media (max-width:720px) {
     .manager-workspace { padding-top:16px; padding-inline:16px; }
     .manager-head { padding:18px; }
@@ -1962,10 +1967,18 @@
     .manager-rail { position:static; padding:12px; }
     .manager-workspace :global(.manager-nav) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
     .manager-workspace :global(.manager-nav .btn) { min-height:44px; padding:9px; }
+    .manager-workspace :global(.btn) { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
     .selected-context { margin:12px 0; }
   }
   .table-card { overflow-x: auto; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-md); background: var(--color-surface); }
   .auth-intro { margin: 0 0 var(--space-md); padding: var(--space-sm) var(--space-md); border: var(--rule-hair) solid var(--color-accent-line); border-radius: var(--radius-sm); background: var(--color-accent-soft); color: var(--color-ink-2); font-size: var(--text-sm); }
+  .auth-mode-switcher { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
+  .auth-demo-button { margin-left:auto; }
+  @media (max-width:720px) {
+    .auth-mode-switcher { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .auth-mode-switcher .btn { width:100%; min-width:0; }
+    .auth-mode-switcher .auth-demo-button { grid-column:1 / -1; margin-left:0; }
+  }
   .registration { margin: var(--space-lg) 0 var(--space-xl); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-md); background: var(--color-surface); overflow: hidden; }
   .registration-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-lg); padding: var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); }
   .registration-head h2 { margin-top: var(--space-2xs); text-wrap: balance; }
@@ -2019,8 +2032,9 @@
   .managed-masjids-heading p, .invitation-inbox > p, .team-invite-form > p { margin-top: var(--space-2xs); font-size: var(--text-xs); }
   .managed-masjids ul, .invitation-inbox ul, .team-invitations ul { list-style: none; margin: var(--space-sm) 0 0; padding: 0; }
   .managed-masjids li, .invitation-inbox li, .team-invitations li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding: var(--space-sm) 0; border-top: var(--rule-hair) solid var(--color-rule); }
-  .managed-masjids li > div, .invitation-inbox li > div, .team-invitations li > div { display: flex; flex-direction: column; gap: var(--space-2xs); }
+  .managed-masjids li > div, .invitation-inbox li > div, .team-invitations li > div { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--space-2xs); min-width: 0; overflow-wrap: anywhere; }
   .managed-masjids li > div span, .invitation-inbox li > div span, .team-invitations li > div span { font-size: var(--text-xs); }
+  .managed-masjids li .btn { max-width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
   .managed-masjids li.active { background: var(--color-accent-soft); padding: var(--space-sm); border-radius: var(--radius-sm); }
   .team-invite-form, .team-invitations { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-md); }
 
@@ -2074,6 +2088,8 @@
       grid-template-columns: minmax(0, 1fr);
     }
     .profile-edit-grid { grid-template-columns: minmax(0, 1fr); }
+    .profile-image-panel { grid-template-columns: minmax(0, 1fr); }
+    .profile-image-panel > div:first-child { grid-column: auto; }
   }
   @media (max-width: 620px) {
     .registration-head { align-items: stretch; flex-direction: column; padding: var(--space-lg) var(--space-md); gap: var(--space-md); }
@@ -2090,8 +2106,6 @@
     .recommended-docs { grid-template-columns: minmax(0, 1fr); }
     .managed-masjids li, .invitation-inbox li, .team-invitations li { align-items: flex-start; flex-direction: column; }
     .profile-status, .profile-form-actions { align-items: stretch; flex-direction: column; }
-    .profile-image-panel { grid-template-columns: minmax(0, 1fr); }
-    .profile-image-panel > div:first-child { grid-column: auto; }
     .profile-image-preview { max-height: 240px; }
     .manager-post-actions { width: 100%; }
   }

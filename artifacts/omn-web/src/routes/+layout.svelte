@@ -393,4 +393,11 @@
       gap: var(--space-lg);
     }
   }
+
+  @media (max-width: 380px) {
+    .header-inner { gap: var(--space-sm); }
+    .brand { gap: var(--space-xs); }
+    .brand-name { font-size: var(--text-md); }
+    .header-cta > .btn { display: none; }
+  }
 </style>
