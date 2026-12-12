@@ -111,3 +111,100 @@ export const GetMasjidVerificationDocumentFileParams = zod.object({
 })
 
 export const GetMasjidVerificationDocumentFileResponse = zod.unknown()
+
+
+/**
+ * @summary List public masjid needs and events
+ */
+export const ListCommunityEventsQueryParams = zod.object({
+  "type": zod.coerce.string().optional(),
+  "masjidId": zod.uuid().optional()
+})
+
+export const ListCommunityEventsResponse = zod.object({
+  "ok": zod.literal(true),
+  "data": zod.array(zod.object({
+  "id": zod.uuid(),
+  "masjidId": zod.uuid(),
+  "type": zod.string(),
+  "title": zod.string(),
+  "description": zod.string().nullable(),
+  "goalMinor": zod.int(),
+  "currency": zod.string(),
+  "masjidName": zod.string(),
+  "masjidSlug": zod.string(),
+  "masjidCity": zod.string(),
+  "verified": zod.boolean(),
+  "imageUrl": zod.string().nullable()
+}))
+})
+
+
+/**
+ * Managers may optionally attach a JPEG, PNG, or WebP image up to 5 MB.
+ * @summary Create a need or event
+ */
+export const createCommunityEventBodyTitleMin = 3;
+export const createCommunityEventBodyTitleMax = 200;
+
+export const createCommunityEventBodyDescriptionMax = 2000;
+
+
+
+export const CreateCommunityEventBody = zod.object({
+  "masjidId": zod.uuid(),
+  "type": zod.enum(['fundraiser', 'iftar_fund', 'urgent_need', 'community', 'volunteer_drive']),
+  "title": zod.string().min(createCommunityEventBodyTitleMin).max(createCommunityEventBodyTitleMax),
+  "description": zod.string().max(createCommunityEventBodyDescriptionMax).optional(),
+  "goalMinor": zod.string().describe('Integer minor-unit target represented as a form field.'),
+  "currency": zod.string(),
+  "file": zod.string().optional().describe('Optional binary JPEG, PNG, or WebP file part, maximum 5 MB.')
+})
+
+export const CreateCommunityEventResponse = zod.void()
+
+
+/**
+ * @summary Get an event and its public image URL
+ */
+export const GetCommunityEventParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const GetCommunityEventResponse = zod.unknown()
+
+
+/**
+ * Managers may update the title, description, and image without changing fundraising terms.
+ * @summary Update an event and its optional image
+ */
+export const UpdateCommunityEventParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const updateCommunityEventBodyTitleMin = 3;
+export const updateCommunityEventBodyTitleMax = 200;
+
+export const updateCommunityEventBodyDescriptionMax = 2000;
+
+
+
+export const UpdateCommunityEventBody = zod.object({
+  "title": zod.string().min(updateCommunityEventBodyTitleMin).max(updateCommunityEventBodyTitleMax).optional(),
+  "description": zod.string().max(updateCommunityEventBodyDescriptionMax).optional(),
+  "file": zod.string().optional().describe('Optional binary replacement image, maximum 5 MB.'),
+  "removeImage": zod.enum(['true', 'false']).optional()
+})
+
+export const UpdateCommunityEventResponse = zod.unknown()
+
+
+/**
+ * Serves only the image associated with this active event; verification files remain private.
+ * @summary View a public event image
+ */
+export const GetPublicEventImageParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const GetPublicEventImageResponse = zod.unknown()

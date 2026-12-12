@@ -25,7 +25,11 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CommunityEventCreate,
+  CommunityEventList,
+  CommunityEventUpdate,
   HealthStatus,
+  ListCommunityEventsParams,
   VerificationDocumentList,
   VerificationDocumentUpload,
   VerificationDocumentUploadResponse
@@ -166,6 +170,12 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
   return withQueryKey(query, queryOptions.queryKey);
 }
 
+
+
+
+
+
+
 export const getListMasjidVerificationDocumentsUrl = (id: string,) => {
 
 
@@ -273,6 +283,13 @@ export function useListMasjidVerificationDocuments<TData = Awaited<ReturnType<ty
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+
+
 export const getUploadMasjidVerificationDocumentUrl = (id: string,) => {
 
 
@@ -544,6 +561,507 @@ export function useGetMasjidVerificationDocumentFile<TData = Awaited<ReturnType<
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetMasjidVerificationDocumentFileQueryOptions(id,docId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListCommunityEventsUrl = (params?: ListCommunityEventsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/events?${stringifiedParams}` : `/api/v1/events`
+}
+
+/**
+ * @summary List public masjid needs and events
+ */
+export const listCommunityEvents = async (params?: ListCommunityEventsParams, options?: Parameters<typeof customFetch>[1]): Promise<CommunityEventList> => {
+
+  return customFetch<CommunityEventList>(getListCommunityEventsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCommunityEventsQueryKey = (params?: ListCommunityEventsParams,) => {
+    return [
+    `/api/v1/events`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListCommunityEventsQueryOptions = <TData = Awaited<ReturnType<typeof listCommunityEvents>>, TError = ErrorType<void>>(params?: ListCommunityEventsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCommunityEvents>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCommunityEventsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCommunityEvents>>> = ({ signal }) => listCommunityEvents(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCommunityEvents>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCommunityEventsQueryResult = NonNullable<Awaited<ReturnType<typeof listCommunityEvents>>>
+export type ListCommunityEventsQueryError = ErrorType<void>
+
+
+/** @summary List public masjid needs and events */
+export function useListCommunityEvents<TData = Awaited<ReturnType<typeof listCommunityEvents>>, TError = ErrorType<void>>(
+ params: undefined |  ListCommunityEventsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCommunityEvents>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCommunityEvents>>,
+          TError,
+          Awaited<ReturnType<typeof listCommunityEvents>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List public masjid needs and events */
+export function useListCommunityEvents<TData = Awaited<ReturnType<typeof listCommunityEvents>>, TError = ErrorType<void>>(
+ params?: ListCommunityEventsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCommunityEvents>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCommunityEvents>>,
+          TError,
+          Awaited<ReturnType<typeof listCommunityEvents>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List public masjid needs and events */
+export function useListCommunityEvents<TData = Awaited<ReturnType<typeof listCommunityEvents>>, TError = ErrorType<void>>(
+ params?: ListCommunityEventsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCommunityEvents>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List public masjid needs and events */
+export function useListCommunityEvents<TData = Awaited<ReturnType<typeof listCommunityEvents>>, TError = ErrorType<void>>(
+ params?: ListCommunityEventsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCommunityEvents>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCommunityEventsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateCommunityEventUrl = () => {
+
+
+
+
+  return `/api/v1/events`
+}
+
+/**
+ * Managers may optionally attach a JPEG, PNG, or WebP image up to 5 MB.
+ * @summary Create a need or event
+ */
+export const createCommunityEvent = async (communityEventCreate: CommunityEventCreate, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+    const formData = new FormData();
+formData.append(`masjidId`, communityEventCreate.masjidId);
+formData.append(`type`, communityEventCreate.type);
+formData.append(`title`, communityEventCreate.title);
+if(communityEventCreate.description !== undefined) {
+ formData.append(`description`, communityEventCreate.description);
+ }
+formData.append(`goalMinor`, communityEventCreate.goalMinor);
+formData.append(`currency`, communityEventCreate.currency);
+if(communityEventCreate.file !== undefined) {
+ formData.append(`file`, communityEventCreate.file);
+ }
+
+  return customFetch<void>(getCreateCommunityEventUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getCreateCommunityEventMutationKey = () => ['createCommunityEvent'] as const;
+
+export const getCreateCommunityEventMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCommunityEvent>>, TError,CreateCommunityEventMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCommunityEvent>>, TError,CreateCommunityEventMutationVariables, TContext> => {
+
+const mutationKey = getCreateCommunityEventMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCommunityEvent>>, CreateCommunityEventMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCommunityEvent(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCommunityEventMutationResult = NonNullable<Awaited<ReturnType<typeof createCommunityEvent>>>
+    export type CreateCommunityEventMutationBody = BodyType<CommunityEventCreate>
+    export type CreateCommunityEventMutationError = ErrorType<void>
+    export type CreateCommunityEventMutationVariables = {data: BodyType<CommunityEventCreate>}
+
+    /**
+ * Managers may optionally attach a JPEG, PNG, or WebP image up to 5 MB.
+ * @summary Create a need or event
+ */
+export const useCreateCommunityEvent = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCommunityEvent>>, TError,CreateCommunityEventMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createCommunityEvent>>,
+        TError,
+        CreateCommunityEventMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateCommunityEventMutationOptions(options), queryClient);
+    }
+
+export const getGetCommunityEventUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/events/${id}`
+}
+
+/**
+ * @summary Get an event and its public image URL
+ */
+export const getCommunityEvent = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getGetCommunityEventUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCommunityEventQueryKey = (id: string,) => {
+    return [
+    `/api/v1/events/${id}`
+    ] as const;
+    }
+
+
+export const getGetCommunityEventQueryOptions = <TData = Awaited<ReturnType<typeof getCommunityEvent>>, TError = ErrorType<void>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCommunityEvent>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCommunityEventQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCommunityEvent>>> = ({ signal }) => getCommunityEvent(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCommunityEvent>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCommunityEventQueryResult = NonNullable<Awaited<ReturnType<typeof getCommunityEvent>>>
+export type GetCommunityEventQueryError = ErrorType<void>
+
+
+/** @summary Get an event and its public image URL */
+export function useGetCommunityEvent<TData = Awaited<ReturnType<typeof getCommunityEvent>>, TError = ErrorType<void>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCommunityEvent>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCommunityEvent>>,
+          TError,
+          Awaited<ReturnType<typeof getCommunityEvent>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get an event and its public image URL */
+export function useGetCommunityEvent<TData = Awaited<ReturnType<typeof getCommunityEvent>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCommunityEvent>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCommunityEvent>>,
+          TError,
+          Awaited<ReturnType<typeof getCommunityEvent>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get an event and its public image URL */
+export function useGetCommunityEvent<TData = Awaited<ReturnType<typeof getCommunityEvent>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCommunityEvent>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get an event and its public image URL */
+export function useGetCommunityEvent<TData = Awaited<ReturnType<typeof getCommunityEvent>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCommunityEvent>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCommunityEventQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateCommunityEventUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/events/${id}`
+}
+
+/**
+ * Managers may update the title, description, and image without changing fundraising terms.
+ * @summary Update an event and its optional image
+ */
+export const updateCommunityEvent = async (id: string,
+    communityEventUpdate: CommunityEventUpdate, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+    const formData = new FormData();
+if(communityEventUpdate.title !== undefined) {
+ formData.append(`title`, communityEventUpdate.title);
+ }
+if(communityEventUpdate.description !== undefined) {
+ formData.append(`description`, communityEventUpdate.description);
+ }
+if(communityEventUpdate.file !== undefined) {
+ formData.append(`file`, communityEventUpdate.file);
+ }
+if(communityEventUpdate.removeImage !== undefined) {
+ formData.append(`removeImage`, communityEventUpdate.removeImage);
+ }
+
+  return customFetch<void>(getUpdateCommunityEventUrl(id),
+  {
+    ...options,
+    method: 'PATCH'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getUpdateCommunityEventMutationKey = () => ['updateCommunityEvent'] as const;
+
+export const getUpdateCommunityEventMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCommunityEvent>>, TError,UpdateCommunityEventMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCommunityEvent>>, TError,UpdateCommunityEventMutationVariables, TContext> => {
+
+const mutationKey = getUpdateCommunityEventMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCommunityEvent>>, UpdateCommunityEventMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateCommunityEvent(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCommunityEventMutationResult = NonNullable<Awaited<ReturnType<typeof updateCommunityEvent>>>
+    export type UpdateCommunityEventMutationBody = BodyType<CommunityEventUpdate>
+    export type UpdateCommunityEventMutationError = ErrorType<void>
+    export type UpdateCommunityEventMutationVariables = {id: string;data: BodyType<CommunityEventUpdate>}
+
+    /**
+ * Managers may update the title, description, and image without changing fundraising terms.
+ * @summary Update an event and its optional image
+ */
+export const useUpdateCommunityEvent = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCommunityEvent>>, TError,UpdateCommunityEventMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateCommunityEvent>>,
+        TError,
+        UpdateCommunityEventMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateCommunityEventMutationOptions(options), queryClient);
+    }
+
+export const getGetPublicEventImageUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/events/${id}/image`
+}
+
+/**
+ * Serves only the image associated with this active event; verification files remain private.
+ * @summary View a public event image
+ */
+export const getPublicEventImage = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getGetPublicEventImageUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicEventImageQueryKey = (id: string,) => {
+    return [
+    `/api/v1/events/${id}/image`
+    ] as const;
+    }
+
+
+export const getGetPublicEventImageQueryOptions = <TData = Awaited<ReturnType<typeof getPublicEventImage>>, TError = ErrorType<void>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicEventImage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicEventImageQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicEventImage>>> = ({ signal }) => getPublicEventImage(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicEventImage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicEventImageQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicEventImage>>>
+export type GetPublicEventImageQueryError = ErrorType<void>
+
+
+/**
+ * Serves only the image associated with this active event; verification files remain private.
+ * @summary View a public event image
+ */
+export function useGetPublicEventImage<TData = Awaited<ReturnType<typeof getPublicEventImage>>, TError = ErrorType<void>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicEventImage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicEventImage>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicEventImage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Serves only the image associated with this active event; verification files remain private.
+ * @summary View a public event image
+ */
+export function useGetPublicEventImage<TData = Awaited<ReturnType<typeof getPublicEventImage>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicEventImage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicEventImage>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicEventImage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Serves only the image associated with this active event; verification files remain private.
+ * @summary View a public event image
+ */
+export function useGetPublicEventImage<TData = Awaited<ReturnType<typeof getPublicEventImage>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicEventImage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Serves only the image associated with this active event; verification files remain private.
+ * @summary View a public event image
+ */
+export function useGetPublicEventImage<TData = Awaited<ReturnType<typeof getPublicEventImage>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicEventImage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicEventImageQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

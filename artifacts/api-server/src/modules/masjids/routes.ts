@@ -26,6 +26,7 @@ import {
   putPrivateObject,
 } from '../../lib/object-storage'
 import { sendTransactionalEmail } from '../../lib/email'
+import { toPublicEvent } from '../../lib/event-images'
 
 const createMasjidSchema = z.object({
   name: z.string().min(3).max(200),
@@ -216,6 +217,7 @@ export function registerMasjidRoutes(app: Hono) {
       .from(events)
       .where(eq(events.masjidId, masjid.id))
       .orderBy(desc(events.createdAt))
+    const publicMasjidEvents = masjidEvents.map((event) => toPublicEvent(event))
 
     const allMethods = await db
       .select()
@@ -262,7 +264,7 @@ export function registerMasjidRoutes(app: Hono) {
         prayerTimes: masjid.prayerTimes,
       },
       nightStrip,
-      events: masjidEvents,
+      events: publicMasjidEvents,
       paymentMethods: isMember ? allMethods : publicPaymentMethods,
       paymentsPausedForReview: hasPendingPaymentChange,
       isMember,

@@ -42,6 +42,17 @@ export async function apiFetch<T>(
   return { data: json.data, meta: json.meta }
 }
 
+export async function apiBlob(path: string): Promise<Blob> {
+  const res = await fetch(`/api${path}`, { credentials: 'include' })
+  if (!res.ok) {
+    const json = (await res.json().catch(() => null)) as ApiErrorEnvelope | null
+    throw new Error(json && !json.ok ? json.error.message : `Document request failed (${res.status})`)
+  }
+  const blob = await res.blob()
+  if (!blob.size) throw new Error('The document is empty or unavailable.')
+  return blob
+}
+
 export function formatMoney(minor: number, currency = 'INR'): string {
   const major = Math.round(minor / 100)
   try {

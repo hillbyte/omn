@@ -32,12 +32,15 @@
     masjidSlug: string
     masjidCity: string
     verified: boolean
+    imageUrl: string | null
   }
 
   let masjids = $state<MasjidRow[]>([])
   let feed = $state<CommunityEventRow[]>([])
   let feedFilter = $state<string>('all')
   let loading = $state(true)
+  let feedLoading = $state(true)
+  let feedError = $state('')
   let error = $state('')
   let query = $state('')
   let selectedCity = $state('')
@@ -82,8 +85,16 @@
   async function loadFeed(type = 'all') {
     feedFilter = type
     const sp = type === 'all' ? '' : `?type=${encodeURIComponent(type)}`
-    const res = await apiFetch<CommunityEventRow[]>(`/v1/events${sp}`)
-    feed = res.data
+    feedLoading = true
+    feedError = ''
+    try {
+      const res = await apiFetch<CommunityEventRow[]>(`/v1/events${sp}`)
+      feed = res.data
+    } catch (err) {
+      feedError = err instanceof Error ? err.message : 'Could not load community posts.'
+    } finally {
+      feedLoading = false
+    }
   }
 
   function handleSearch(e: SubmitEvent) {
@@ -326,52 +337,33 @@
       {/each}
     </div>
 
-    {#if feed.length === 0}
-      <div class="panel"><p class="muted">No active posts in this category.</p></div>
+    {#if feedError}
+      <div class="notice" role="alert"><strong>!</strong><span>{feedError}</span><button class="btn btn-sm" type="button" onclick={() => loadFeed(feedFilter)}>Retry</button></div>
+    {:else if feedLoading}
+      <div class="feed-grid" aria-label="Loading community posts">{#each [1, 2, 3] as item}<div class="feed-skeleton" aria-hidden="true"></div>{/each}</div>
+    {:else if feed.length === 0}
+      <div class="panel"><p class="muted">No active posts in this category yet.</p></div>
     {:else}
-      <div class="table-wrap">
-        <table class="omn-table">
-          <thead>
-            <tr>
-              <th>Need or event</th>
-              <th>Category</th>
-              <th>Masjid</th>
-              <th style="text-align: right;">Target</th>
-              <th style="text-align: right;"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each feed as item (item.id)}
-              <tr>
-                <td>
-                  <a href="/events/{item.id}" style="font-weight: 500; font-size: 15px;">
-                    {item.title}
-                  </a>
-                  {#if item.description}
-                    <div class="muted" style="font-size: 13px; margin-top: 2px;">
-                      {item.description.slice(0, 110)}{item.description.length > 110 ? '...' : ''}
-                    </div>
-                  {/if}
-                </td>
-                <td>
-                  <span class="badge" class:badge-verified={item.type === 'urgent_need'}>
-                    {eventTypeLabel[item.type] ?? item.type}
-                  </span>
-                </td>
-                <td>
-                  <a href="/masjid/{item.masjidSlug}" style="font-size: 14px;">{item.masjidName}</a>
-                  <div class="muted" style="font-size: 13px;">{item.masjidCity}</div>
-                </td>
-                <td class="num" style="text-align: right; font-weight: 500;">
-                  {item.goalMinor > 0 ? formatMoney(item.goalMinor, item.currency) : 'Open'}
-                </td>
-                <td style="text-align: right;">
-                  <a href="/events/{item.id}" class="btn btn-sm">View</a>
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
+      <div class="feed-grid">
+        {#each feed as item (item.id)}
+          <article class="feed-card" data-testid="community-post-{item.id}">
+            <a href="/events/{item.id}" class="card-image-link" aria-label="View {item.title}">
+              {#if item.imageUrl}
+                <img class="card-image" src={item.imageUrl} alt="" loading="lazy" />
+              {:else}
+                <div class="image-fallback" aria-label="No image provided">
+                  <span class="fallback-mark">OMN</span><span>Community post</span>
+                </div>
+              {/if}
+            </a>
+            <div class="card-content">
+              <div class="card-kicker"><span class="badge" class:badge-verified={item.type === 'urgent_need'}>{eventTypeLabel[item.type] ?? item.type}</span><span class="num card-target">{item.goalMinor > 0 ? formatMoney(item.goalMinor, item.currency) : 'Open target'}</span></div>
+              <h3><a href="/events/{item.id}">{item.title}</a></h3>
+              {#if item.description}<p class="muted card-description">{item.description.slice(0, 120)}{item.description.length > 120 ? '…' : ''}</p>{/if}
+              <div class="card-footer"><a href="/masjid/{item.masjidSlug}">{item.masjidName}</a><span class="muted">{item.masjidCity}</span><a class="card-open" href="/events/{item.id}">Open post</a></div>
+            </div>
+          </article>
+        {/each}
       </div>
     {/if}
   </div>
@@ -490,8 +482,25 @@
   .table-wrap {
     overflow-x: auto;
   }
+  .feed-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .feed-card { border: 1px solid var(--line-strong); min-width: 0; background: var(--paper); }
+  .card-image-link { display: block; color: var(--ink); text-decoration: none; }
+  .card-image, .image-fallback { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-bottom: 1px solid var(--line); }
+  .image-fallback { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 7px; background: var(--pine-soft); color: var(--pine); font-size: 13px; letter-spacing: .04em; }
+  .fallback-mark { font-family: var(--font-serif); font-size: 28px; letter-spacing: .14em; }
+  .card-content { padding: 16px; }
+  .card-kicker, .card-footer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .card-kicker { justify-content: space-between; }
+  .card-target { font-size: 13px; font-weight: 600; color: var(--pine); }
+  .feed-card h3 { margin-top: 12px; font-size: 21px; }
+  .feed-card h3 a { color: var(--ink); text-decoration: none; }
+  .card-description { margin-top: 8px; font-size: 14px; }
+  .card-footer { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; font-size: 13px; }
+  .card-open { margin-left: auto; font-weight: 600; }
+  .feed-skeleton { min-height: 260px; border: 1px solid var(--line); background: var(--ink-wash); }
 
   @media (max-width: 860px) {
+    .feed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .hero-grid {
       grid-template-columns: 1fr;
       gap: 24px;
@@ -503,4 +512,5 @@
       font-size: 36px;
     }
   }
+  @media (max-width: 560px) { .feed-grid { grid-template-columns: 1fr; } }
 </style>

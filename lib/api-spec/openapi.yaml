@@ -12,6 +12,8 @@ tags:
     description: Health operations
   - name: verification
     description: Private masjid verification documents
+  - name: events
+    description: Public masjid needs and events
 paths:
   /healthz:
     get:
@@ -153,6 +155,134 @@ paths:
           description: Document or stored file not found
         "503":
           description: Private object storage is not configured
+  /v1/events:
+    get:
+      operationId: listCommunityEvents
+      tags: [events]
+      summary: List public masjid needs and events
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+        - name: masjidId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Public event cards and image URLs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityEventList"
+        "400":
+          description: Invalid masjid ID
+    post:
+      operationId: createCommunityEvent
+      tags: [events]
+      summary: Create a need or event
+      description: Managers may optionally attach a JPEG, PNG, or WebP image up to 5 MB.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/CommunityEventCreate"
+      responses:
+        "201":
+          description: Event created
+        "400":
+          description: Invalid event fields
+        "401":
+          description: Sign-in required
+        "403":
+          description: Manager or owner role required
+        "413":
+          description: Image exceeds the size limit
+        "415":
+          description: Unsupported or invalid image
+        "503":
+          description: Private object storage is not configured
+  /v1/events/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getCommunityEvent
+      tags: [events]
+      summary: Get an event and its public image URL
+      responses:
+        "200":
+          description: Event details
+        "404":
+          description: Event not found
+    patch:
+      operationId: updateCommunityEvent
+      tags: [events]
+      summary: Update an event and its optional image
+      description: Managers may update the title, description, and image without changing fundraising terms.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/CommunityEventUpdate"
+      responses:
+        "200":
+          description: Event updated
+        "400":
+          description: Invalid event update fields
+        "401":
+          description: Sign-in required
+        "403":
+          description: Manager or owner role required
+        "404":
+          description: Event not found
+        "413":
+          description: Image exceeds the size limit
+        "415":
+          description: Unsupported or invalid image
+        "503":
+          description: Private object storage is not configured
+  /v1/events/{id}/image:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getPublicEventImage
+      tags: [events]
+      summary: View a public event image
+      description: Serves only the image associated with this active event; verification files remain private.
+      responses:
+        "200":
+          description: Event image bytes
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Event image not found
+        "503":
+          description: Private object storage is not configured
 components:
   schemas:
     HealthStatus:
@@ -245,4 +375,86 @@ components:
               $ref: "#/components/schemas/VerificationCaseSummary"
           required: [document, verificationCase]
       required: [ok, data]
+    CommunityEventCard:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        masjidId:
+          type: string
+          format: uuid
+        type:
+          type: string
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        goalMinor:
+          type: integer
+        currency:
+          type: string
+        masjidName:
+          type: string
+        masjidSlug:
+          type: string
+        masjidCity:
+          type: string
+        verified:
+          type: boolean
+        imageUrl:
+          type: ["string", "null"]
+      required: [id, masjidId, type, title, description, goalMinor, currency, masjidName, masjidSlug, masjidCity, verified, imageUrl]
+    CommunityEventList:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          const: true
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommunityEventCard"
+      required: [ok, data]
+    CommunityEventCreate:
+      type: object
+      properties:
+        masjidId:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [fundraiser, iftar_fund, urgent_need, community, volunteer_drive]
+        title:
+          type: string
+          minLength: 3
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        goalMinor:
+          type: string
+          description: Integer minor-unit target represented as a form field.
+        currency:
+          type: string
+        file:
+          type: string
+          description: Optional binary JPEG, PNG, or WebP file part, maximum 5 MB.
+      required: [masjidId, type, title, goalMinor, currency]
+    CommunityEventUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        file:
+          type: string
+          description: Optional binary replacement image, maximum 5 MB.
+        removeImage:
+          type: string
+          enum: ["true", "false"]
 

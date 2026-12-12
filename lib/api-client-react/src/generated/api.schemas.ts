@@ -84,3 +84,79 @@ export interface VerificationDocumentUploadResponse {
   ok: true;
   data: VerificationDocumentUploadResponseData;
 }
+
+export interface CommunityEventCard {
+  id: string;
+  masjidId: string;
+  type: string;
+  title: string;
+  /** @nullable */
+  description: string | null;
+  goalMinor: number;
+  currency: string;
+  masjidName: string;
+  masjidSlug: string;
+  masjidCity: string;
+  verified: boolean;
+  /** @nullable */
+  imageUrl: string | null;
+}
+
+export interface CommunityEventList {
+  ok: true;
+  data: CommunityEventCard[];
+}
+
+export type CommunityEventCreateType = typeof CommunityEventCreateType[keyof typeof CommunityEventCreateType];
+
+
+export const CommunityEventCreateType = {
+  fundraiser: 'fundraiser',
+  iftar_fund: 'iftar_fund',
+  urgent_need: 'urgent_need',
+  community: 'community',
+  volunteer_drive: 'volunteer_drive',
+} as const;
+
+export interface CommunityEventCreate {
+  masjidId: string;
+  type: CommunityEventCreateType;
+  /**
+     * @minLength 3
+     * @maxLength 200
+     */
+  title: string;
+  /** @maxLength 2000 */
+  description?: string;
+  /** Integer minor-unit target represented as a form field. */
+  goalMinor: string;
+  currency: string;
+  /** Optional binary JPEG, PNG, or WebP file part, maximum 5 MB. */
+  file?: string;
+}
+
+export type CommunityEventUpdateRemoveImage = typeof CommunityEventUpdateRemoveImage[keyof typeof CommunityEventUpdateRemoveImage];
+
+
+export const CommunityEventUpdateRemoveImage = {
+  true: 'true',
+  false: 'false',
+} as const;
+
+export interface CommunityEventUpdate {
+  /**
+     * @minLength 3
+     * @maxLength 200
+     */
+  title?: string;
+  /** @maxLength 2000 */
+  description?: string;
+  /** Optional binary replacement image, maximum 5 MB. */
+  file?: string;
+  removeImage?: CommunityEventUpdateRemoveImage;
+}
+
+export type ListCommunityEventsParams = {
+  type?: string;
+  masjidId?: string;
+};

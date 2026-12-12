@@ -21,7 +21,7 @@ Set these values in the environment that runs the API server:
 | `PORT` | No | API listen port; defaults to `8080`. |
 | `NODE_ENV` | No | Runtime mode; defaults to `development`. |
 
-The S3 client uses the configured endpoint and credentials directly. Keep the R2 bucket private. Verification document uploads are sent through the API and stored under private object keys; the database keeps the object key and file metadata, not the bytes. Authorized manager and MFA-verified admin sessions retrieve files through the API, which checks access before reading from storage.
+The S3 client uses the configured endpoint and credentials directly. Keep the R2 bucket private. Verification documents and event images are stored under private object keys; the database keeps the object key and file metadata, not the bytes. Authorized manager and MFA-verified admin sessions retrieve verification files through the API, which checks access before reading from storage. Public event images are served through an event-specific API route that only reads the image currently attached to an active event; do not expose the bucket's public URL for this bucket.
 
 The manager document upload can still succeed when Resend is not configured. In that case the receipt email is not sent and the API logs the missing configuration. The email sender reports exactly which environment variable names are missing when a caller attempts delivery.
 

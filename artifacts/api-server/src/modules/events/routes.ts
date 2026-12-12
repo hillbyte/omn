@@ -1,4 +1,5 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { and, desc, eq, ne } from 'drizzle-orm'
 import {
@@ -14,6 +15,18 @@ import { ok, fail } from '../../lib/response'
 import { getSession } from '../../lib/auth'
 import { addDaysIso, todayIsoDate } from '../../lib/geo'
 import { getProgramByEventId } from '../../lib/fund-summary'
+import { logger } from '../../lib/logger'
+import {
+  deletePrivateObject,
+  getPrivateObject,
+  ObjectStorageConfigurationError,
+} from '../../lib/object-storage'
+import {
+  EventImageValidationError,
+  MAX_EVENT_IMAGE_BYTES,
+  storeEventImage,
+  toPublicEvent,
+} from '../../lib/event-images'
 
 const createEventSchema = z.object({
   masjidId: z.string().uuid(),
@@ -29,6 +42,57 @@ const createEventSchema = z.object({
   needVolunteersPerDay: z.number().int().min(0).default(8),
 })
 
+const updateEventSchema = z.object({
+  title: z.string().min(3).max(200).optional(),
+  description: z.string().max(2000).optional(),
+  removeImage: z.boolean().optional().default(false),
+})
+
+function isFile(value: File | string | null): value is File {
+  return typeof File !== 'undefined' && value instanceof File
+}
+
+async function readEventSubmission(c: Context) {
+  if (!c.req.header('content-type')?.includes('multipart/form-data')) {
+    return {
+      body: await c.req.json().catch(() => null),
+      image: null as File | null,
+      invalidImageField: false,
+      invalidRemoveImage: false,
+    }
+  }
+
+  const form = await c.req.formData().catch(() => null)
+  if (!form) {
+    return { body: null, image: null, invalidImageField: false, invalidRemoveImage: false }
+  }
+
+  const imageValue = form.get('file')
+  const image = isFile(imageValue) ? imageValue : null
+  const removeImageValue = form.get('removeImage')
+  const invalidRemoveImage =
+    removeImageValue !== null && removeImageValue !== 'true' && removeImageValue !== 'false'
+
+  return {
+    body: {
+      masjidId: form.get('masjidId'),
+      type: form.get('type'),
+      title: form.get('title'),
+      description: form.get('description') ?? undefined,
+      goalMinor: form.has('goalMinor') ? Number(form.get('goalMinor')) : undefined,
+      currency: form.get('currency') ?? undefined,
+      removeImage: removeImageValue === 'true',
+    },
+    image,
+    invalidImageField: imageValue !== null && !isFile(imageValue),
+    invalidRemoveImage,
+  }
+}
+
+function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : 'UnknownError'
+}
+
 const updateFundDaySchema = z.object({
   targetMinor: z.number().int().min(0),
   needMeals: z.number().int().min(0),
@@ -40,6 +104,14 @@ export function registerEventRoutes(app: Hono) {
   // Public multipurpose feed of masjid needs & events
   app.get('/v1/events', async (c) => {
     const typeFilter = c.req.query('type')?.trim()
+    const masjidIdValue = c.req.query('masjidId')?.trim()
+    const masjidIdResult = masjidIdValue ? z.string().uuid().safeParse(masjidIdValue) : null
+    if (masjidIdResult && !masjidIdResult.success) {
+      return fail(c, 'VALIDATION_ERROR', 'Invalid masjid ID.', 400)
+    }
+    const conditions = [eq(events.status, 'active'), ne(masjids.status, 'suspended')]
+    if (masjidIdResult?.success) conditions.push(eq(events.masjidId, masjidIdResult.data))
+
     const rows = await db
       .select({
         id: events.id,
@@ -52,6 +124,10 @@ export function registerEventRoutes(app: Hono) {
         goalMinor: events.goalMinor,
         currency: events.currency,
         createdAt: events.createdAt,
+        imageKey: events.imageKey,
+        imageMimeType: events.imageMimeType,
+        imageSizeBytes: events.imageSizeBytes,
+        imageUpdatedAt: events.imageUpdatedAt,
         masjidId: masjids.id,
         masjidName: masjids.name,
         masjidSlug: masjids.slug,
@@ -60,7 +136,7 @@ export function registerEventRoutes(app: Hono) {
       })
       .from(events)
       .innerJoin(masjids, eq(events.masjidId, masjids.id))
-      .where(and(eq(events.status, 'active'), ne(masjids.status, 'suspended')))
+      .where(and(...conditions))
       .orderBy(desc(events.createdAt))
       .limit(40)
 
@@ -70,14 +146,16 @@ export function registerEventRoutes(app: Hono) {
     return ok(
       c,
       filtered.map((r) => ({
-        ...r,
+        ...toPublicEvent(r),
         verified: r.masjidVerified === 'verified',
       })),
     )
   })
 
   app.get('/v1/events/:id', async (c) => {
-    const id = c.req.param('id')
+    const parsedId = z.string().uuid().safeParse(c.req.param('id'))
+    if (!parsedId.success) return fail(c, 'VALIDATION_ERROR', 'Invalid event ID.', 400)
+    const id = parsedId.data
     const [event] = await db.select().from(events).where(eq(events.id, id)).limit(1)
     if (!event) return fail(c, 'NOT_FOUND', 'Event not found.', 404)
 
@@ -92,7 +170,7 @@ export function registerEventRoutes(app: Hono) {
     const verifiedPayment = hasPending ? null : allMethods.find((pm) => pm.status === 'verified') ?? null
 
     return ok(c, {
-      event,
+      event: toPublicEvent(event),
       masjid: masjid
         ? {
             id: masjid.id,
@@ -109,14 +187,55 @@ export function registerEventRoutes(app: Hono) {
     })
   })
 
-  app.post('/v1/events', async (c) => {
+  // Event images remain private in the object store. This route exposes only
+  // the image currently associated with a public, active event.
+  app.get('/v1/events/:id/image', async (c) => {
+    const parsedId = z.string().uuid().safeParse(c.req.param('id'))
+    if (!parsedId.success) return fail(c, 'NOT_FOUND', 'Event image not found.', 404)
+
+    const [event] = await db.select().from(events).where(eq(events.id, parsedId.data)).limit(1)
+    if (!event || event.status !== 'active' || !event.imageKey || !event.imageMimeType) {
+      return fail(c, 'NOT_FOUND', 'Event image not found.', 404)
+    }
+    const [masjid] = await db.select({ status: masjids.status }).from(masjids).where(eq(masjids.id, event.masjidId)).limit(1)
+    if (!masjid || masjid.status === 'suspended') {
+      return fail(c, 'NOT_FOUND', 'Event image not found.', 404)
+    }
+
+    try {
+      const bytes = await getPrivateObject(event.imageKey)
+      const responseBody = new Uint8Array(bytes.byteLength)
+      responseBody.set(bytes)
+      return c.body(responseBody, 200, {
+        'Content-Type': event.imageMimeType,
+        'Content-Length': String(bytes.byteLength),
+        'Cache-Control': 'public, max-age=31536000, immutable',
+        'X-Content-Type-Options': 'nosniff',
+        'Cross-Origin-Resource-Policy': 'same-origin',
+      })
+    } catch (error) {
+      if (error instanceof ObjectStorageConfigurationError) {
+        return fail(c, 'STORAGE_NOT_CONFIGURED', error.message, 503)
+      }
+      logger.error({ errorName: errorName(error), eventId: event.id }, 'Event image could not be loaded')
+      return fail(c, 'STORAGE_ERROR', 'Event image is temporarily unavailable.', 502)
+    }
+  })
+
+  app.post(
+    '/v1/events',
+    bodyLimit({ maxSize: MAX_EVENT_IMAGE_BYTES + 128 * 1024 }),
+    async (c) => {
     const session = await getSession(c, 'web')
     if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in required.', 401)
 
-    const body = await c.req.json().catch(() => null)
-    const parsed = createEventSchema.safeParse(body)
+    const submission = await readEventSubmission(c)
+    const parsed = createEventSchema.safeParse(submission.body)
     if (!parsed.success) {
       return fail(c, 'VALIDATION_ERROR', 'Invalid event fields.', 400, parsed.error.flatten())
+    }
+    if (submission.invalidImageField) {
+      return fail(c, 'VALIDATION_ERROR', 'Choose one valid image file.', 400)
     }
 
     const d = parsed.data
@@ -129,24 +248,58 @@ export function registerEventRoutes(app: Hono) {
       return fail(c, 'FORBIDDEN', 'Manager or owner role required.', 403)
     }
 
+    let storedImage: Awaited<ReturnType<typeof storeEventImage>> | null = null
+    if (submission.image) {
+      try {
+        storedImage = await storeEventImage(d.masjidId, submission.image)
+      } catch (error) {
+        if (error instanceof EventImageValidationError) {
+          const code = error.status === 413 ? 'FILE_TOO_LARGE' : 'INVALID_IMAGE'
+          return fail(c, code, error.message, error.status)
+        }
+        if (error instanceof ObjectStorageConfigurationError) {
+          return fail(c, 'STORAGE_NOT_CONFIGURED', error.message, 503)
+        }
+        logger.error({ errorName: errorName(error), masjidId: d.masjidId }, 'Event image upload failed')
+        return fail(c, 'STORAGE_ERROR', 'Event image could not be stored.', 502)
+      }
+    }
+
     const today = todayIsoDate()
     const startDate = d.startsAt ? d.startsAt.slice(0, 10) : today
     const endDate = d.endsAt ? d.endsAt.slice(0, 10) : addDaysIso(startDate, 29)
 
-    const [createdEvent] = await db
-      .insert(events)
-      .values({
-        masjidId: d.masjidId,
-        type: d.type,
-        title: d.title.trim(),
-        description: d.description ?? null,
-        startsAt: new Date(`${startDate}T12:00:00Z`),
-        endsAt: new Date(`${endDate}T18:00:00Z`),
-        status: 'active',
-        goalMinor: d.goalMinor,
-        currency: d.currency.toUpperCase(),
-      })
-      .returning()
+    let createdEvent: typeof events.$inferSelect
+    try {
+      const [created] = await db
+        .insert(events)
+        .values({
+          masjidId: d.masjidId,
+          type: d.type,
+          title: d.title.trim(),
+          description: d.description ?? null,
+          imageKey: storedImage?.key ?? null,
+          imageMimeType: storedImage?.mimeType ?? null,
+          imageSizeBytes: storedImage?.sizeBytes ?? null,
+          imageUpdatedAt: storedImage?.updatedAt ?? null,
+          startsAt: new Date(`${startDate}T12:00:00Z`),
+          endsAt: new Date(`${endDate}T18:00:00Z`),
+          status: 'active',
+          goalMinor: d.goalMinor,
+          currency: d.currency.toUpperCase(),
+        })
+        .returning()
+      createdEvent = created!
+    } catch (error) {
+      if (storedImage) {
+        try {
+          await deletePrivateObject(storedImage.key)
+        } catch (cleanupError) {
+          logger.warn({ errorName: errorName(cleanupError) }, 'Unattached event image cleanup failed')
+        }
+      }
+      throw error
+    }
 
     let programId: string | null = null
     if (d.type === 'iftar_fund' && d.goalMinor > 0) {
@@ -178,8 +331,119 @@ export function registerEventRoutes(app: Hono) {
       )
     }
 
-    return ok(c, { event: createdEvent, programId }, 201)
+    return ok(c, { event: toPublicEvent(createdEvent), programId }, 201)
   })
+
+  app.patch(
+    '/v1/events/:id',
+    bodyLimit({ maxSize: MAX_EVENT_IMAGE_BYTES + 128 * 1024 }),
+    async (c) => {
+      const session = await getSession(c, 'web')
+      if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in required.', 401)
+
+      const parsedId = z.string().uuid().safeParse(c.req.param('id'))
+      if (!parsedId.success) return fail(c, 'VALIDATION_ERROR', 'Invalid event ID.', 400)
+      const [existing] = await db.select().from(events).where(eq(events.id, parsedId.data)).limit(1)
+      if (!existing) return fail(c, 'NOT_FOUND', 'Event not found.', 404)
+
+      const [member] = await db
+        .select()
+        .from(masjidMembers)
+        .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, existing.masjidId)))
+        .limit(1)
+      if (!member || member.role === 'volunteer') {
+        return fail(c, 'FORBIDDEN', 'Manager or owner role required.', 403)
+      }
+
+      const submission = await readEventSubmission(c)
+      const parsed = updateEventSchema.safeParse(submission.body)
+      if (!parsed.success || submission.invalidImageField || submission.invalidRemoveImage) {
+        return fail(c, 'VALIDATION_ERROR', 'Invalid event update fields.', 400)
+      }
+      if (parsed.data.removeImage && submission.image) {
+        return fail(c, 'VALIDATION_ERROR', 'Choose either a new image or remove the current image.', 400)
+      }
+      if (
+        parsed.data.title === undefined &&
+        parsed.data.description === undefined &&
+        !submission.image &&
+        !parsed.data.removeImage
+      ) {
+        return fail(c, 'VALIDATION_ERROR', 'Change a title, description, or image before saving.', 400)
+      }
+
+      let storedImage: Awaited<ReturnType<typeof storeEventImage>> | null = null
+      if (submission.image) {
+        try {
+          storedImage = await storeEventImage(existing.masjidId, submission.image)
+        } catch (error) {
+          if (error instanceof EventImageValidationError) {
+            const code = error.status === 413 ? 'FILE_TOO_LARGE' : 'INVALID_IMAGE'
+            return fail(c, code, error.message, error.status)
+          }
+          if (error instanceof ObjectStorageConfigurationError) {
+            return fail(c, 'STORAGE_NOT_CONFIGURED', error.message, 503)
+          }
+          logger.error(
+            { errorName: errorName(error), eventId: existing.id },
+            'Event image replacement failed',
+          )
+          return fail(c, 'STORAGE_ERROR', 'Event image could not be stored.', 502)
+        }
+      }
+
+      const update: Partial<typeof events.$inferInsert> = {}
+      if (parsed.data.title !== undefined) update.title = parsed.data.title.trim()
+      if (parsed.data.description !== undefined) update.description = parsed.data.description.trim() || null
+      if (storedImage) {
+        update.imageKey = storedImage.key
+        update.imageMimeType = storedImage.mimeType
+        update.imageSizeBytes = storedImage.sizeBytes
+        update.imageUpdatedAt = storedImage.updatedAt
+      } else if (parsed.data.removeImage) {
+        update.imageKey = null
+        update.imageMimeType = null
+        update.imageSizeBytes = null
+        update.imageUpdatedAt = null
+      }
+
+      let updatedEvent: typeof events.$inferSelect
+      try {
+        const [updated] = await db
+          .update(events)
+          .set(update)
+          .where(eq(events.id, existing.id))
+          .returning()
+        updatedEvent = updated!
+      } catch (error) {
+        if (storedImage) {
+          try {
+            await deletePrivateObject(storedImage.key)
+          } catch (cleanupError) {
+            logger.warn(
+              { errorName: errorName(cleanupError), eventId: existing.id },
+              'Unattached replacement image cleanup failed',
+            )
+          }
+        }
+        throw error
+      }
+
+      const imageChanged = Boolean(storedImage || parsed.data.removeImage)
+      if (imageChanged && existing.imageKey) {
+        try {
+          await deletePrivateObject(existing.imageKey)
+        } catch (error) {
+          logger.warn(
+            { errorName: errorName(error), eventId: existing.id },
+            'Replaced event image cleanup failed',
+          )
+        }
+      }
+
+      return ok(c, { event: toPublicEvent(updatedEvent) })
+    },
+  )
 
   app.patch('/v1/funds/days/:dayId', async (c) => {
     const session = await getSession(c, 'web')

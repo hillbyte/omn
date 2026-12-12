@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
-  import { apiFetch } from '$lib/api'
+  import { onDestroy, onMount } from 'svelte'
+  import { apiBlob, apiFetch } from '$lib/api'
 
   let adminUser = $state<{ email: string; name: string; mfaVerified: boolean } | null>(null)
   let email = $state('')
@@ -13,6 +13,12 @@
   let tab = $state<'cases' | 'payments' | 'reports' | 'masjids' | 'audit'>('cases')
   let overview = $state<any>(null)
   let callNotesByCase = $state<Record<string, string>>({})
+  let previewUrl = $state('')
+  let previewName = $state('')
+  let previewMime = $state('')
+  let previewLoading = $state(false)
+  let previewError = $state('')
+  let previewRequest = 0
 
   async function loadAdmin() {
     loading = true
@@ -72,10 +78,41 @@
   }
 
   async function signOutAdmin() {
+    closePreview()
     await apiFetch('/v1/auth/logout?audience=admin', { method: 'POST' })
     adminUser = null
     overview = null
   }
+
+  async function previewDocument(doc: { id: string; fileName: string; mimeType: string }, masjidId: string) {
+    closePreview()
+    const requestId = ++previewRequest
+    previewName = doc.fileName
+    previewMime = doc.mimeType
+    previewLoading = true
+    try {
+      const blob = await apiBlob(`/v1/masjids/${masjidId}/documents/${doc.id}/file`)
+      const nextUrl = URL.createObjectURL(blob)
+      if (requestId === previewRequest) previewUrl = nextUrl
+      else URL.revokeObjectURL(nextUrl)
+    } catch (err) {
+      if (requestId === previewRequest) previewError = err instanceof Error ? err.message : 'Could not load this protected document.'
+    } finally {
+      if (requestId === previewRequest) previewLoading = false
+    }
+  }
+
+  function closePreview() {
+    previewRequest += 1
+    if (previewUrl) URL.revokeObjectURL(previewUrl)
+    previewUrl = ''
+    previewName = ''
+    previewMime = ''
+    previewError = ''
+    previewLoading = false
+  }
+
+  onDestroy(closePreview)
 
   async function decideCase(caseId: string, decision: 'approved' | 'rejected' | 'needs_info') {
     statusMsg = ''
@@ -231,9 +268,10 @@
                   <span class="muted">None (or deleted on reject)</span>
                 {:else}
                   {#each vc.documents as doc (doc.id)}
-                    <div style="margin-bottom: 4px;">
+                    <div style="margin-bottom: 8px;" data-testid="review-document-{doc.id}">
                       <span class="badge">{doc.docType}</span>
                       <span style="margin-left: 4px;">{doc.fileName}</span>
+                      <button type="button" class="btn btn-sm" style="margin-left: 6px;" data-testid="review-preview-{doc.id}" onclick={() => previewDocument(doc, vc.masjid.id)}>Preview</button>
                     </div>
                   {/each}
                 {/if}
@@ -266,6 +304,22 @@
           {/each}
         </tbody>
       </table>
+      {#if previewLoading}
+        <div class="panel reviewer-preview-state" aria-live="polite"><div class="preview-skeleton"></div><p class="muted">Loading protected document…</p></div>
+      {:else if previewError}
+        <div class="notice" role="alert" style="margin-top: 12px;"><span>{previewError}</span><button type="button" class="btn btn-sm" onclick={() => (previewError = '')}>Dismiss</button></div>
+      {:else if previewUrl}
+        <section class="panel reviewer-preview" data-testid="reviewer-document-preview" aria-label="Protected reviewer document preview">
+          <div class="preview-head"><strong>{previewName}</strong><div><a class="btn btn-sm" href={previewUrl} download={previewName}>Download</a><button type="button" class="btn btn-sm" onclick={closePreview}>Close preview</button></div></div>
+          {#if previewMime === 'application/pdf'}
+            <iframe title="Protected PDF preview: {previewName}" src={previewUrl}></iframe>
+          {:else if previewMime.startsWith('image/')}
+            <img src={previewUrl} alt="Protected document: {previewName}" />
+          {:else}
+            <p class="muted">Preview is not available for this file type. Use Download.</p>
+          {/if}
+        </section>
+      {/if}
     {:else if tab === 'payments'}
       <table class="omn-table">
         <thead>
@@ -413,4 +467,9 @@
     padding-bottom: 14px;
     border-bottom: 1px solid var(--line-strong);
   }
+  .reviewer-preview { margin-top: 16px; }
+  .preview-head, .preview-head > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .reviewer-preview iframe { display: block; width: 100%; height: 620px; margin-top: 14px; border: 1px solid var(--line); }
+  .reviewer-preview img { display: block; max-width: 100%; max-height: 620px; margin: 14px auto 0; object-fit: contain; }
+  .preview-skeleton { height: 170px; background: var(--ink-wash); margin-bottom: 10px; }
 </style>

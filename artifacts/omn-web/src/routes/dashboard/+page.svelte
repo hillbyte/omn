@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
-  import { apiFetch, formatMoney } from '$lib/api'
+  import { onDestroy, onMount } from 'svelte'
+  import { apiBlob, apiFetch, formatMoney } from '$lib/api'
   import OsmMap from '$lib/components/OsmMap.svelte'
 
   interface UserInfo {
@@ -69,6 +69,17 @@
   let evTitle = $state('')
   let evDesc = $state('')
   let evGoalInr = $state(25000)
+  let eventImage = $state<File | null>(null)
+  let eventImageName = $state('')
+  let currentEventImageUrl = $state('')
+  let removeEventImage = $state(false)
+  let editingEventId = $state('')
+  let documentPreviewUrl = $state('')
+  let documentPreviewName = $state('')
+  let documentPreviewMime = $state('')
+  let documentPreviewLoading = $state(false)
+  let documentPreviewError = $state('')
+  let documentPreviewRequest = 0
 
   // New payment method form
   let pmType = $state<'upi' | 'bank' | 'gateway_razorpay' | 'gateway_stripe' | 'link'>('upi')
@@ -209,6 +220,7 @@
   }
 
   async function signOut() {
+    closeDocumentPreview()
     await apiFetch('/v1/auth/logout?audience=web', { method: 'POST' })
     user = null
     managed = []
@@ -254,22 +266,124 @@
     if (!selectedMasjid) return
     errorMsg = ''
     statusMsg = ''
-    await apiFetch('/v1/events', {
-      method: 'POST',
-      body: JSON.stringify({
-        masjidId: selectedMasjid.masjidId,
-        type: evType,
-        title: evTitle,
-        description: evDesc,
-        goalMinor: Math.round(evGoalInr * 100),
-        currency: 'INR',
-      }),
-    })
+    try {
+      const form = new FormData()
+      form.append('masjidId', selectedMasjid.masjidId)
+      form.append('type', evType)
+      form.append('title', evTitle)
+      form.append('description', evDesc)
+      form.append('goalMinor', String(Math.round(Number(evGoalInr) * 100)))
+      form.append('currency', 'INR')
+      if (eventImage) form.append('file', eventImage)
+      if (editingEventId && removeEventImage) form.append('removeImage', 'true')
+      await apiFetch(editingEventId ? `/v1/events/${editingEventId}` : '/v1/events', {
+        method: editingEventId ? 'PATCH' : 'POST',
+        body: form,
+      })
+      statusMsg = editingEventId
+        ? removeEventImage
+          ? 'Post updated and its image removed.'
+          : eventImage
+            ? 'Post updated with the replacement image.'
+            : 'Post details saved.'
+        : eventImage
+          ? 'Post published with its image.'
+          : 'Event created.'
+      resetEventForm()
+      await loadMasjidWorkspace(selectedMasjid)
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : 'Could not save this post.'
+    }
+  }
+
+  function resetEventForm() {
+    editingEventId = ''
     evTitle = ''
     evDesc = ''
-    statusMsg = 'Event created.'
-    await loadMasjidWorkspace(selectedMasjid)
+    evGoalInr = 25000
+    eventImage = null
+    eventImageName = ''
+    currentEventImageUrl = ''
+    removeEventImage = false
+    const input = document.getElementById('ev-image') as HTMLInputElement | null
+    if (input) input.value = ''
   }
+
+  function editEvent(ev: any) {
+    editingEventId = ev.id
+    evType = ev.type
+    evTitle = ev.title
+    evDesc = ev.description ?? ''
+    evGoalInr = Math.round((ev.goalMinor ?? 0) / 100)
+    eventImage = null
+    eventImageName = ''
+    currentEventImageUrl = ev.imageUrl ?? ''
+    removeEventImage = false
+    const input = document.getElementById('ev-image') as HTMLInputElement | null
+    if (input) input.value = ''
+  }
+
+  function pickEventImage(e: Event) {
+    const input = e.currentTarget as HTMLInputElement
+    const file = input.files?.[0]
+    if (!file) return
+    if (
+      !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
+      file.size < 1 ||
+      file.size > 5 * 1024 * 1024
+    ) {
+      errorMsg = 'Choose a non-empty JPG, PNG, or WebP image (5 MB or smaller).'
+      input.value = ''
+      eventImage = null
+      eventImageName = ''
+      return
+    }
+    errorMsg = ''
+    eventImage = file
+    eventImageName = file.name
+    removeEventImage = false
+  }
+
+  function toggleRemoveEventImage() {
+    removeEventImage = !removeEventImage
+    if (removeEventImage) {
+      eventImage = null
+      eventImageName = ''
+      const input = document.getElementById('ev-image') as HTMLInputElement | null
+      if (input) input.value = ''
+    }
+  }
+
+  async function previewDocument(doc: { id: string; fileName: string; mimeType: string }) {
+    closeDocumentPreview()
+    if (!selectedMasjid) return
+    const requestId = ++documentPreviewRequest
+    documentPreviewName = doc.fileName
+    documentPreviewMime = doc.mimeType
+    documentPreviewLoading = true
+    try {
+      const blob = await apiBlob(`/v1/masjids/${selectedMasjid.masjidId}/documents/${doc.id}/file`)
+      const nextUrl = URL.createObjectURL(blob)
+      if (requestId === documentPreviewRequest) documentPreviewUrl = nextUrl
+      else URL.revokeObjectURL(nextUrl)
+    } catch (err) {
+      if (requestId === documentPreviewRequest) documentPreviewError = err instanceof Error ? err.message : 'Could not load this document.'
+    } finally {
+      if (requestId === documentPreviewRequest) documentPreviewLoading = false
+    }
+  }
+
+  function closeDocumentPreview() {
+    documentPreviewRequest += 1
+    if (documentPreviewUrl) URL.revokeObjectURL(documentPreviewUrl)
+    documentPreviewUrl = ''
+    documentPreviewName = ''
+    documentPreviewMime = ''
+    documentPreviewError = ''
+    documentPreviewLoading = false
+  }
+
+  onDestroy(closeDocumentPreview)
 
   async function savePrayerTimes(e: SubmitEvent) {
     e.preventDefault()
@@ -542,10 +656,26 @@
           {:else}
             <p class="muted">Create an iftar fund event on the right to generate a 30-night schedule.</p>
           {/if}
+          <section class="manager-posts" aria-labelledby="your-posts-title">
+            <h3 id="your-posts-title">Your active posts</h3>
+            {#if !(masjidDetail?.events?.length)}
+              <p class="muted" style="margin-top: 8px;">Your masjid has no active posts yet.</p>
+            {:else}
+              <ul>
+                {#each masjidDetail.events as ev (ev.id)}
+                  <li data-testid="manager-post-{ev.id}">
+                    <div><strong>{ev.title}</strong><span class="muted">{ev.type.replaceAll('_', ' ')}</span></div>
+                    <button type="button" class="btn btn-sm" data-testid="edit-post-{ev.id}" onclick={() => editEvent(ev)}>Edit post</button>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          </section>
         </div>
 
         <form onsubmit={createEvent} class="panel" style="display: flex; flex-direction: column; gap: 14px;">
-          <h3>Post a masjid need or event</h3>
+          <h3>{editingEventId ? 'Edit your post' : 'Post a masjid need or event'}</h3>
+          {#if !editingEventId}
           <div class="field">
             <label class="label" for="ev-type">Category</label>
             <select id="ev-type" class="select" bind:value={evType}>
@@ -556,6 +686,7 @@
               <option value="volunteer_drive">Volunteer drive</option>
             </select>
           </div>
+          {/if}
           <div class="field">
             <label class="label" for="ev-title">Title</label>
             <input id="ev-title" class="input" bind:value={evTitle} required placeholder="e.g. Wudu area tap repair or Ramadan iftar" />
@@ -566,9 +697,24 @@
           </div>
           <div class="field">
             <label class="label" for="ev-goal">Target amount (INR, 0 for open event)</label>
-            <input id="ev-goal" class="input num" type="number" min="0" bind:value={evGoalInr} />
+            <input id="ev-goal" class="input num" type="number" min="0" bind:value={evGoalInr} disabled={!!editingEventId} />
           </div>
-          <button type="submit" class="btn btn-primary">Publish</button>
+          <div class="field">
+            <label class="label" for="ev-image">Post image (optional, JPG, PNG, or WebP up to 5 MB)</label>
+            <input id="ev-image" class="input" type="file" accept="image/jpeg,image/png,image/webp" onchange={pickEventImage} />
+          </div>
+          {#if editingEventId && currentEventImageUrl && !removeEventImage && !eventImage}
+            <div class="current-image"><img src={currentEventImageUrl} alt="Current post artwork" /><span class="muted">Current image — choosing a file replaces it.</span></div>
+          {/if}
+          {#if eventImageName}<p class="muted" data-testid="event-image-selected">Selected: {eventImageName}</p>{/if}
+          {#if editingEventId}
+            <label class="image-remove"><input type="checkbox" checked={removeEventImage} onchange={toggleRemoveEventImage} /> Remove the current image</label>
+            {#if removeEventImage}<p class="muted">Image will be removed when you save.</p>{/if}
+          {/if}
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" data-testid="save-event-post">{editingEventId ? 'Save changes' : 'Publish'}</button>
+            {#if editingEventId}<button type="button" class="btn" onclick={resetEventForm}>Cancel edit</button>{/if}
+          </div>
         </form>
       </div>
     {:else if tab === 'documents'}
@@ -579,7 +725,7 @@
             <span class="badge" class:badge-verified={vCaseStatus === 'approved'}>{vCaseStatus}</span>
           </div>
           <p class="muted" style="font-size: 14px; margin-bottom: 14px;">
-            Private and visible only to OMN staff reviewers. Upload updated certificates or utility bills anytime.
+            Private and visible to this masjid's owners and managers and OMN staff reviewers. Upload updated certificates or utility bills anytime.
           </p>
           {#if docs.length === 0}
             <div class="panel"><p class="muted">No documents uploaded yet.</p></div>
@@ -602,6 +748,14 @@
                     <td style="text-align: right;">
                       <div style="display: inline-flex; gap: 6px;">
                         <button
+                          data-testid="preview-document-{doc.id}"
+                          type="button"
+                          class="btn btn-sm"
+                          onclick={() => previewDocument(doc)}
+                        >
+                          Preview / download
+                        </button>
+                        <button
                           type="button"
                           class="btn btn-sm"
                           onclick={() => {
@@ -620,6 +774,22 @@
                 {/each}
               </tbody>
             </table>
+          {/if}
+          {#if documentPreviewLoading}
+            <div class="panel doc-preview-state" aria-live="polite"><div class="preview-skeleton"></div><p class="muted">Loading protected document…</p></div>
+          {:else if documentPreviewError}
+            <div class="notice" role="alert" style="margin-top: 12px;"><span>{documentPreviewError}</span><button type="button" class="btn btn-sm" onclick={() => (documentPreviewError = '')}>Dismiss</button></div>
+          {:else if documentPreviewUrl}
+            <section class="panel doc-preview" data-testid="manager-document-preview" aria-label="Protected document preview">
+              <div class="doc-preview-head"><strong>{documentPreviewName}</strong><div><a class="btn btn-sm" href={documentPreviewUrl} download={documentPreviewName}>Download</a><button type="button" class="btn btn-sm" onclick={closeDocumentPreview}>Close preview</button></div></div>
+              {#if documentPreviewMime === 'application/pdf'}
+                <iframe title="Protected PDF preview: {documentPreviewName}" src={documentPreviewUrl}></iframe>
+              {:else if documentPreviewMime.startsWith('image/')}
+                <img src={documentPreviewUrl} alt="Protected document: {documentPreviewName}" />
+              {:else}
+                <p class="muted">Preview is not available for this file type. Use Download.</p>
+              {/if}
+            </section>
           {/if}
         </div>
 
@@ -827,6 +997,20 @@
     gap: 28px;
     align-items: start;
   }
+  .manager-posts { margin-top: 22px; border: 1px solid var(--line); padding: 16px; }
+  .manager-posts h3 { font-size: 19px; }
+  .manager-posts ul { list-style: none; margin: 8px 0 0; padding: 0; }
+  .manager-posts li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .manager-posts li div { display: flex; flex-direction: column; gap: 2px; }
+  .manager-posts li span { font-size: 12px; text-transform: capitalize; }
+  .form-actions, .doc-preview-head, .doc-preview-head > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .image-remove { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .current-image { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+  .current-image img { width: 96px; height: 64px; object-fit: cover; border: 1px solid var(--line); }
+  .doc-preview { margin-top: 14px; }
+  .doc-preview iframe { display: block; width: 100%; height: 560px; border: 1px solid var(--line); margin-top: 14px; }
+  .doc-preview img { display: block; max-width: 100%; max-height: 560px; object-fit: contain; margin: 14px auto 0; }
+  .preview-skeleton { height: 180px; background: var(--ink-wash); margin-bottom: 10px; }
 
   @media (max-width: 860px) {
     .two-col {

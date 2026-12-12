@@ -14,6 +14,7 @@
       description: string | null
       goalMinor: number
       currency: string
+      imageUrl: string | null
     }
     masjid: {
       id: string
@@ -40,6 +41,7 @@
 
   let data = $state<EventDetail | null>(null)
   let loading = $state(true)
+  let error = $state('')
   let qrDataUrl = $state('')
   let liveUrl = $state('')
 
@@ -56,6 +58,8 @@
         margin: 2,
         color: { dark: '#14201B', light: '#F7F6F2' },
       })
+    } catch (err) {
+      error = err instanceof Error ? err.message : 'Could not load this event.'
     } finally {
       loading = false
     }
@@ -121,7 +125,7 @@
   {#if loading}
     <p class="muted">Loading event...</p>
   {:else if !data}
-    <div class="notice"><strong>[!]</strong><span>Event not found.</span></div>
+    <div class="notice" role="alert"><strong>!</strong><span>{error || 'Event not found.'}</span><a href="/">Return to community posts</a></div>
   {:else}
     {#if data.masjid}
       <a href="/masjid/{data.masjid.slug}" class="muted" style="font-size: 14px;">
@@ -141,6 +145,15 @@
           {/if}
           {#if data.event.description}
             <p style="margin-top: 14px;">{data.event.description}</p>
+          {/if}
+          {#if data.event.imageUrl}
+            <figure class="event-image">
+              <img src={data.event.imageUrl} alt="Image for {data.event.title}" />
+            </figure>
+          {:else}
+            <div class="event-fallback" aria-label="No image provided for this post">
+              <span class="fallback-mark">OMN</span><span>No image provided</span>
+            </div>
           {/if}
 
           {#if data.nightStrip}
@@ -210,6 +223,10 @@
     padding: 16px;
     background: var(--paper);
   }
+  .event-image { margin: 22px 0 0; border: 1px solid var(--line-strong); }
+  .event-image img { display: block; width: 100%; max-height: 460px; object-fit: cover; }
+  .event-fallback { margin-top: 22px; min-height: 220px; border: 1px solid var(--line); background: var(--pine-soft); display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; color: var(--pine); font-size: 13px; }
+  .fallback-mark { font-family: var(--font-serif); font-size: 32px; letter-spacing: .14em; }
 
   @media (max-width: 860px) {
     .two-col {

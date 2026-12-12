@@ -52,6 +52,7 @@
       status: string
       goalMinor: number
       currency: string
+      imageUrl: string | null
     }>
     paymentMethods: VerifiedPayment[]
     paymentsPausedForReview: boolean
@@ -286,37 +287,23 @@
     <section class="section">
       <h2 style="margin-bottom: 12px;">Masjid needs &amp; events</h2>
       {#if data.events.length === 0}
-        <p class="muted">No active posts.</p>
+        <div class="profile-empty"><p class="muted">No active posts right now.</p></div>
       {:else}
-        <table class="omn-table">
-          <thead>
-            <tr>
-              <th>Title</th>
-              <th>Type</th>
-              <th style="text-align: right;">Target</th>
-              <th style="text-align: right;"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each data.events as ev (ev.id)}
-              <tr>
-                <td>
-                  <a href="/events/{ev.id}" style="font-weight: 500;">{ev.title}</a>
-                  {#if ev.description}
-                    <div class="muted" style="font-size: 13px; margin-top: 2px;">{ev.description}</div>
-                  {/if}
-                </td>
-                <td><span class="badge">{ev.type.replace('_', ' ')}</span></td>
-                <td class="num" style="text-align: right;">
-                  {ev.goalMinor > 0 ? formatMoney(ev.goalMinor, ev.currency) : 'Open'}
-                </td>
-                <td style="text-align: right;">
-                  <a href="/events/{ev.id}" class="btn btn-sm">Open &amp; QR</a>
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
+        <div class="profile-feed">
+          {#each data.events as ev (ev.id)}
+            <article class="profile-post" data-testid="masjid-post-{ev.id}">
+              <a href="/events/{ev.id}" class="profile-post-image" aria-label="View {ev.title}">
+                {#if ev.imageUrl}<img src={ev.imageUrl} alt="" loading="lazy" />{:else}<div class="image-fallback"><span class="fallback-mark">OMN</span><span>Community post</span></div>{/if}
+              </a>
+              <div class="profile-post-copy">
+                <div class="profile-post-meta"><span class="badge">{ev.type.replaceAll('_', ' ')}</span><span class="num target">{ev.goalMinor > 0 ? formatMoney(ev.goalMinor, ev.currency) : 'Open target'}</span></div>
+                <h3><a href="/events/{ev.id}">{ev.title}</a></h3>
+                {#if ev.description}<p class="muted">{ev.description}</p>{/if}
+                <a class="btn btn-sm" href="/events/{ev.id}">Open &amp; QR</a>
+              </div>
+            </article>
+          {/each}
+        </div>
       {/if}
     </section>
 
@@ -393,10 +380,25 @@
     grid-template-columns: 1fr 1fr;
     gap: 32px;
   }
+  .profile-feed { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .profile-post { display: grid; grid-template-columns: minmax(140px, .8fr) 1fr; border: 1px solid var(--line-strong); min-width: 0; }
+  .profile-post-image { display: block; min-height: 170px; color: var(--pine); }
+  .profile-post-image img, .profile-post-image .image-fallback { display: flex; width: 100%; height: 100%; min-height: 170px; object-fit: cover; }
+  .image-fallback { align-items: center; justify-content: center; flex-direction: column; gap: 6px; background: var(--pine-soft); font-size: 12px; }
+  .fallback-mark { font-family: var(--font-serif); font-size: 24px; letter-spacing: .12em; }
+  .profile-post-copy { padding: 15px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+  .profile-post-copy h3 { font-size: 20px; }
+  .profile-post-copy h3 a { color: var(--ink); text-decoration: none; }
+  .profile-post-copy p { font-size: 13px; }
+  .profile-post-meta { display: flex; gap: 8px; align-items: center; justify-content: space-between; width: 100%; }
+  .target { color: var(--pine); font-size: 13px; font-weight: 600; }
+  .profile-empty { border: 1px solid var(--line); padding: 22px; }
 
   @media (max-width: 820px) {
     .two-col {
       grid-template-columns: 1fr;
     }
   }
+  @media (max-width: 680px) { .profile-feed { grid-template-columns: 1fr; } }
+  @media (max-width: 440px) { .profile-post { grid-template-columns: 1fr; } .profile-post-image, .profile-post-image img, .profile-post-image .image-fallback { min-height: 180px; } }
 </style>
