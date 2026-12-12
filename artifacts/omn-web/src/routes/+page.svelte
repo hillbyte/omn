@@ -239,7 +239,7 @@
 
   <div class="container hero-banner-content">
     <div class="hero-copy">
-      <h1>Support verified masjids and trusted campaigns.</h1>
+      <h1>Support local and global masjids and trusted campaigns.</h1>
       <p class="hero-lead">
         Cover tonight’s Ramadan iftar gaps and local masjid needs directly, alongside staff-curated LaunchGood campaigns.
       </p>
@@ -253,7 +253,6 @@
           {locationBusy ? 'Finding nearby masjids…' : 'Find a masjid near me'}
         </button>
         <a href="#shortages" class="btn btn-banner-ghost btn-pill">Cover tonight’s gap</a>
-        <a href="#shortages" class="hero-map-link">Search by city</a>
       </div>
     </div>
   </div>
@@ -278,36 +277,6 @@
       <span class="impact-label">Masjid committee member?</span>
       <a href="/dashboard" class="impact-link">Register or post a need</a>
     </div>
-  </div>
-</section>
-
-<section class="section trust-section" aria-labelledby="trust-title">
-  <div class="container">
-    <div class="trust-heading">
-      <Mascot variant="badge" size={42} />
-      <div>
-        <h2 id="trust-title">Clear verification. Direct giving.</h2>
-        <p class="muted section-sub">Know what OMN checks, where money goes, and when progress changes.</p>
-      </div>
-    </div>
-    <div class="trust-grid">
-      <article class="trust-card">
-        <h3>What “verified” means</h3>
-        <p>OMN staff review the masjid details and submitted evidence, including approved payment information, before marking a profile verified.</p>
-        <p class="muted">Verification is a review of submitted information, not a guarantee of fundraising outcomes.</p>
-      </article>
-      <article class="trust-card">
-        <h3>Money goes to the masjid</h3>
-        <p>Donors send funds using the masjid’s approved payment method. OMN does not process or hold donor funds.</p>
-        <p class="muted">Giving pauses while changed payment details are reviewed.</p>
-      </article>
-      <article class="trust-card">
-        <h3>Masjid confirms receipt</h3>
-        <p>Donors can report a transfer with its payment reference. An authorized masjid member checks it and confirms receipt.</p>
-        <p class="muted">Pending reports stay separate; only confirmed transfers count as raised.</p>
-      </article>
-    </div>
-    <a class="trust-link" href="/legal">Read OMN’s trust and privacy details</a>
   </div>
 </section>
 
@@ -544,6 +513,36 @@
   </div>
 </section>
 
+<section class="section trust-section" aria-labelledby="trust-title">
+  <div class="container">
+    <div class="trust-heading">
+      <Mascot variant="badge" size={42} />
+      <div>
+        <h2 id="trust-title">Clear verification. Direct giving.</h2>
+        <p class="muted section-sub">Know what OMN checks, where money goes, and when progress changes.</p>
+      </div>
+    </div>
+    <div class="trust-grid">
+      <article class="trust-card">
+        <h3>What “verified” means</h3>
+        <p>OMN staff review the masjid details and submitted evidence, including approved payment information, before marking a profile verified.</p>
+        <p class="muted">Verification is a review of submitted information, not a guarantee of fundraising outcomes.</p>
+      </article>
+      <article class="trust-card">
+        <h3>Money goes to the masjid</h3>
+        <p>Donors send funds using the masjid’s approved payment method. OMN does not process or hold donor funds.</p>
+        <p class="muted">Giving pauses while changed payment details are reviewed.</p>
+      </article>
+      <article class="trust-card">
+        <h3>Masjid confirms receipt</h3>
+        <p>Donors can report a transfer with its payment reference. An authorized masjid member checks it and confirms receipt.</p>
+        <p class="muted">Pending reports stay separate; only confirmed transfers count as raised.</p>
+      </article>
+    </div>
+    <a class="trust-link" href="/legal">Read OMN’s trust and privacy details</a>
+  </div>
+</section>
+
 <!-- Masjids Ranked by Tonight's Shortage -->
 <section id="shortages" class="section shortages-section">
   <div class="container">
@@ -762,20 +761,6 @@
     background: var(--color-surface);
     border-color: var(--color-surface);
     color: var(--color-ink);
-  }
-
-  .hero-map-link {
-    margin-left: var(--space-xs);
-    font-size: var(--text-sm);
-    font-weight: 500;
-    color: var(--color-banner-ink);
-    text-decoration: underline;
-    text-underline-offset: 4px;
-    white-space: nowrap;
-  }
-
-  .hero-map-link:hover {
-    color: var(--color-banner-muted);
   }
 
   /* Live Impact Strip */
