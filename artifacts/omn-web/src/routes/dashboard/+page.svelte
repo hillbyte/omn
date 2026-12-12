@@ -2,7 +2,7 @@
   import { onDestroy, onMount } from 'svelte'
   import { ApiRequestError, apiBlob, apiFetch, formatMoney } from '$lib/api'
   import OsmMap from '$lib/components/OsmMap.svelte'
-  import Mascot from '$lib/components/Mascot.svelte'
+  import OmnLogo from '$lib/components/OmnLogo.svelte'
   import PhoneNumberField from '$lib/components/PhoneNumberField.svelte'
   import {
     defaultPhoneCountryCode,
@@ -1028,7 +1028,7 @@
 <div class="container manager-workspace">
   <div class="manager-head">
     <div>
-      <a href="/" class="workspace-identity" aria-label="Open the public OMN site"><Mascot variant="mark" size={34} /><span><small>OPEN MASJID NETWORK</small><strong>MANAGER WORKSPACE</strong></span></a>
+      <a href="/" class="workspace-identity" aria-label="Open the public Open Masjid Network site"><OmnLogo size={34} /><span><small>OPEN MASJID NETWORK</small><strong>MANAGER WORKSPACE</strong></span></a>
       <h1>Masjid manager</h1>
       <p class="muted" style="margin-top: 4px;">
         Confirm donations, edit daily iftar targets, update prayer times, and submit verification.

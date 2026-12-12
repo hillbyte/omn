@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte'
   import { apiBlob, apiFetch, formatMoney } from '$lib/api'
-  import Mascot from '$lib/components/Mascot.svelte'
+  import OmnLogo from '$lib/components/OmnLogo.svelte'
   import LaunchGoodLogo from '$lib/components/LaunchGoodLogo.svelte'
   import { groupRecords } from '$lib/table-groups'
 
@@ -423,7 +423,7 @@
 <div class="container-dense admin-workspace">
   <div class="admin-head">
     <div>
-      <a href="/" class="admin-identity" aria-label="Open the public OMN site"><Mascot variant="mark" size={34} /><span><small>OPEN MASJID NETWORK</small><strong>STAFF OPERATIONS</strong></span></a>
+      <a href="/" class="admin-identity" aria-label="Open the public Open Masjid Network site"><OmnLogo size={34} /><span><small>OPEN MASJID NETWORK</small><strong>STAFF OPERATIONS</strong></span></a>
       <h1>OMN staff admin console</h1>
       <p class="muted" style="font-size: 14px; margin-top: 4px;">
         Separate admin token audience with MFA. Every decision writes an immutable audit log entry.

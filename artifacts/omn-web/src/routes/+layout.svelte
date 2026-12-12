@@ -2,7 +2,7 @@
   import { onMount } from 'svelte'
   import { page } from '$app/stores'
   import { goto } from '$app/navigation'
-  import Mascot from '$lib/components/Mascot.svelte'
+  import OmnLogo from '$lib/components/OmnLogo.svelte'
   import LaunchGoodLogo from '$lib/components/LaunchGoodLogo.svelte'
   import '$lib/styles/app.css'
 
@@ -48,9 +48,9 @@
   {#if !isWorkspace}
   <header class="site-header" class:header-scrolled={scrolled}>
     <div class="container header-inner">
-      <a href="/" class="brand" onclick={closeMenu}>
-        <Mascot variant="mark" size={34} tone="forest" />
-        <span class="brand-name">Open Masjid</span>
+      <a href="/" class="brand" onclick={closeMenu} aria-label="Open Masjid Network home">
+        <OmnLogo size={44} />
+        <span class="brand-name">Open Masjid Network</span>
       </a>
 
       <form class="header-search" onsubmit={submitHeaderSearch} role="search" aria-label="Search masjids and campaigns">
@@ -166,7 +166,7 @@
       <div class="footer-grid">
         <div class="footer-about">
           <div class="footer-brand">
-            <Mascot variant="mark" size={28} tone="lime" />
+            <OmnLogo size={34} tone="lime" />
             <strong>Open Masjid Network</strong>
           </div>
           <p class="footer-note">
@@ -241,7 +241,7 @@
   .brand {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-sm);
+    gap: 10px;
     text-decoration: none;
     color: var(--color-forest);
     flex-shrink: 0;
@@ -253,13 +253,15 @@
 
   .brand-name {
     font-family: var(--font-display);
-    font-size: var(--text-lg);
+    font-size: clamp(0.9rem, 1.25vw, 1.1rem);
     font-weight: 800;
     color: var(--color-forest);
-    letter-spacing: var(--tracking-display);
+    letter-spacing: -0.035em;
     white-space: nowrap;
-    transition: color var(--dur-short) var(--ease-out);
+    transition: color var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out);
   }
+
+  .brand:hover .brand-name { color: var(--color-accent); }
 
   .header-search {
     flex: 1;
@@ -624,6 +626,7 @@
       display: none;
     }
     .workspace-menu { display: none; }
+    .header-register-btn { display: none; }
     .menu-toggle {
       display: inline-flex;
     }
@@ -633,10 +636,13 @@
     }
   }
 
-  @media (max-width: 380px) {
+  @media (max-width: 420px) {
     .header-inner { gap: var(--space-sm); }
-    .brand { gap: var(--space-xs); }
-    .brand-name { font-size: var(--text-md); }
-    .header-cta > .btn { display: none; }
+    .brand { gap: 8px; }
+    .brand-name { font-size: 0.91rem; letter-spacing: -0.045em; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .brand-name { transition: none; }
   }
 </style>
