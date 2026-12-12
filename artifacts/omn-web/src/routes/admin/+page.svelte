@@ -682,7 +682,7 @@
         <section class="panel">
           <div class="lg-status-head">
             <div>
-              <h2 class="lg-brand-heading"><LaunchGoodLogo width={148} /> read-only connector</h2>
+              <h2 class="lg-brand-heading"><LaunchGoodLogo width={148} officialLink /> read-only connector</h2>
               <p class="muted" style="font-size: 14px; margin-top: 4px;">
                 Staff-only curation of public LaunchGood campaigns. OMN never creates or modifies LaunchGood campaigns, and masjid managers cannot access this integration.
               </p>

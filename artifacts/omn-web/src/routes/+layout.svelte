@@ -155,7 +155,7 @@
           </div>
           <p class="footer-note">
             Direct community giving to verified masjids. OMN never holds donor funds. Admin-curated
-            <span class="footer-logo"><LaunchGoodLogo width={96} /></span>
+            <span class="footer-logo"><LaunchGoodLogo width={96} officialLink /></span>
             campaigns are clearly labeled and link out for giving.
           </p>
           <div class="footer-pill-row">

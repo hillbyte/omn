@@ -184,7 +184,7 @@
         </div>
         <p class="muted discover-sub">
           Find nearby verified masjids, search by city, explore the map, or browse staff-curated
-          <span class="discover-logo-inline"><LaunchGoodLogo width={88} compact /></span>
+          <span class="discover-logo-inline"><LaunchGoodLogo width={88} compact officialLink /></span>
           campaigns.
         </p>
       </div>
@@ -381,7 +381,7 @@
       <div class="lg-section">
         <div class="lg-head">
           <div>
-            <h2 class="lg-title">Featured <LaunchGoodLogo width={142} /> campaigns</h2>
+            <h2 class="lg-title">Featured <LaunchGoodLogo width={142} officialLink /> campaigns</h2>
             <p class="muted lg-sub">
               Selected by OMN staff. Donations are completed directly on LaunchGood.com.
             </p>
@@ -420,7 +420,7 @@
                 </a>
                 <div class="lg-body">
                   <div class="lg-badges">
-                    <span class="badge badge-launchgood"><LaunchGoodLogo width={76} compact /></span>
+                    <span class="badge badge-launchgood"><LaunchGoodLogo width={76} compact officialLink /></span>
                     {#if camp.zakatVerified}
                       <span class="badge badge-zakat">Zakat verified</span>
                     {/if}

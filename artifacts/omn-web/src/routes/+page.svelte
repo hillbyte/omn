@@ -269,7 +269,7 @@
 
       <p class="hero-lead">
         Cover tonight’s Ramadan iftar gaps and local masjid needs directly, alongside staff-curated
-        <span class="launchgood-inline"><LaunchGoodLogo width={92} compact /></span>
+        <span class="launchgood-inline"><LaunchGoodLogo width={92} compact officialLink /></span>
         campaigns.
       </p>
 
@@ -385,7 +385,7 @@
         <h2>Fundraising &amp; community needs</h2>
         <p class="muted section-sub">
           OMN direct masjid needs and staff-curated
-          <span class="launchgood-inline"><LaunchGoodLogo width={94} /></span>
+          <span class="launchgood-inline"><LaunchGoodLogo width={94} officialLink /></span>
           campaigns in one place. Each card shows where your donation is completed.
         </p>
       </div>
@@ -450,7 +450,7 @@
         <p class="muted">
           {#if feedFilter === 'launchgood'}
             OMN staff haven’t featured any
-            <span class="launchgood-inline"><LaunchGoodLogo width={90} compact /></span>
+          <span class="launchgood-inline"><LaunchGoodLogo width={90} compact officialLink /></span>
             campaigns yet. Browse OMN direct masjid needs or check back soon.
           {:else}
             No active posts in this category yet. Try viewing all campaigns.
@@ -626,7 +626,7 @@
 
       {#if launchGoodCampaigns.length > 0}
         <p class="muted source-footnote">
-          Donations to campaigns carrying the <span class="launchgood-inline"><LaunchGoodLogo width={84} compact /></span>
+          Donations to campaigns carrying the <span class="launchgood-inline"><LaunchGoodLogo width={84} compact officialLink /></span>
           mark are completed on LaunchGood.com and tracked separately from OMN direct masjid claims.
         </p>
       {/if}
