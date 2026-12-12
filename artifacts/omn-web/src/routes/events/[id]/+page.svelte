@@ -4,6 +4,7 @@
   import QRCode from 'qrcode'
   import { apiFetch, formatMoney } from '$lib/api'
   import NightStrip from '$lib/components/NightStrip.svelte'
+  import EventContributionSheet from '$lib/components/EventContributionSheet.svelte'
   import type { ClaimDay } from '$lib/components/ClaimSheet.svelte'
 
   interface EventDetail {
@@ -16,6 +17,13 @@
       currency: string
       imageUrl: string | null
     }
+    funding: {
+      goalMinor: number
+      currency: string
+      confirmedMinor: number
+      pendingMinor: number
+      fundedPercentage: number
+    } | null
     masjid: {
       id: string
       name: string
@@ -37,6 +45,21 @@
       label: string
       details: { upiId?: string }
     } | null
+    paymentMethods: Array<{
+      id: string
+      type: string
+      label: string
+      details: {
+        upiId?: string
+        payeeName?: string
+        accountName?: string
+        accountNumber?: string
+        ifsc?: string
+        bankName?: string
+        paymentUrl?: string
+      }
+    }>
+    paymentsPausedForReview: boolean
   }
 
   let data = $state<EventDetail | null>(null)
@@ -44,10 +67,13 @@
   let error = $state('')
   let qrDataUrl = $state('')
   let liveUrl = $state('')
+  let showContributionSheet = $state(false)
 
   const id = $derived($page.params.id ?? '')
 
-  onMount(async () => {
+  async function loadEvent() {
+    const showLoading = !data
+    if (showLoading) loading = true
     try {
       const res = await apiFetch<EventDetail>(`/v1/events/${id}`)
       data = res.data
@@ -61,9 +87,11 @@
     } catch (err) {
       error = err instanceof Error ? err.message : 'Could not load this event.'
     } finally {
-      loading = false
+      if (showLoading) loading = false
     }
-  })
+  }
+
+  onMount(loadEvent)
 
   function downloadPosterPng() {
     if (!data || !qrDataUrl) return
@@ -148,6 +176,45 @@
           {#if data.event.description}
             <p style="margin-top: 14px;">{data.event.description}</p>
           {/if}
+          {#if data.event.goalMinor > 0 && data.funding}
+            <section class="event-funding-card" aria-labelledby="event-funding-title">
+              <div class="funding-heading">
+                <div>
+                  <h2 id="event-funding-title">Giving progress</h2>
+                  <p class="muted">Only masjid-confirmed transfers count as raised.</p>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-primary btn-pill"
+                  onclick={() => (showContributionSheet = true)}
+                >
+                  Contribute directly
+                </button>
+              </div>
+              <div
+                class="progress-track"
+                role="progressbar"
+                aria-label="{data.funding.fundedPercentage}% of target confirmed"
+                aria-valuenow={data.funding.fundedPercentage}
+                aria-valuemin="0"
+                aria-valuemax="100"
+              >
+                <div class="progress-fill" style="width: {Math.min(100, Math.max(0, data.funding.fundedPercentage))}%;"></div>
+              </div>
+              <div class="funding-metrics">
+                <strong class="num">{formatMoney(data.funding.confirmedMinor, data.funding.currency)} raised</strong>
+                <span class="muted num">of {formatMoney(data.funding.goalMinor, data.funding.currency)}</span>
+              </div>
+              {#if data.funding.pendingMinor > 0}
+                <p class="muted pending-metric">{formatMoney(data.funding.pendingMinor, data.funding.currency)} reported, awaiting masjid confirmation</p>
+              {/if}
+              {#if data.paymentsPausedForReview}
+                <p class="muted pending-metric">Payment details are under OMN staff review. Giving is paused until re-approved.</p>
+              {:else if data.paymentMethods.length === 0}
+                <p class="muted pending-metric">Direct giving is unavailable until this masjid has an approved payment method.</p>
+              {/if}
+            </section>
+          {/if}
           {#if data.event.imageUrl}
             <figure class="event-image">
               <img src={data.event.imageUrl} alt="Image for {data.event.title}" />
@@ -209,10 +276,28 @@
         </div>
       </div>
     </section>
+    {#if showContributionSheet && data.masjid && data.event.goalMinor > 0}
+      <EventContributionSheet
+        eventId={data.event.id}
+        eventTitle={data.event.title}
+        masjidName={data.masjid.name}
+        currency={data.event.currency}
+        paymentMethods={data.paymentMethods}
+        paymentsPaused={data.paymentsPausedForReview}
+        onClose={() => (showContributionSheet = false)}
+        onContributionSubmitted={loadEvent}
+      />
+    {/if}
   {/if}
 </div>
 
 <style>
+  .event-funding-card { display: flex; flex-direction: column; gap: var(--space-md); margin-top: var(--space-lg); padding: var(--space-lg); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sm); }
+  .funding-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-md); flex-wrap: wrap; }
+  .funding-heading h2 { font-size: var(--text-title); }
+  .funding-heading p, .pending-metric { font-size: var(--text-xs); }
+  .funding-metrics { display: flex; justify-content: space-between; gap: var(--space-sm); font-size: var(--text-sm); }
+  .pending-metric { margin-top: calc(var(--space-sm) * -1); }
   .two-col {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 380px;
@@ -235,5 +320,9 @@
     .two-col {
       grid-template-columns: minmax(0, 1fr);
     }
+  }
+  @media (max-width: 560px) {
+    .funding-heading { flex-direction: column; }
+    .funding-heading .btn { width: 100%; }
   }
 </style>

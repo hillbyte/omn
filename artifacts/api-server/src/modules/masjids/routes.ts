@@ -19,6 +19,7 @@ import { ok, paginated, fail, parsePagination } from '../../lib/response'
 import { getSession } from '../../lib/auth'
 import { haversineKm } from '../../lib/geo'
 import { getProgramNightStrips } from '../../lib/fund-summary'
+import { getEventFundingSummaries } from '../../lib/event-funding'
 import { writeAuditLog } from '../../lib/audit'
 import { logger } from '../../lib/logger'
 import {
@@ -223,7 +224,11 @@ export function registerMasjidRoutes(app: Hono) {
       .from(events)
       .where(eq(events.masjidId, masjid.id))
       .orderBy(desc(events.createdAt))
-    const publicMasjidEvents = masjidEvents.map((event) => toPublicEvent(event))
+    const funding = await getEventFundingSummaries(masjidEvents.map((event) => event.id))
+    const publicMasjidEvents = masjidEvents.map((event) => ({
+      ...toPublicEvent(event),
+      funding: funding.get(event.id) ?? null,
+    }))
 
     const allMethods = await db
       .select()

@@ -1,7 +1,16 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
-import { db, claims, fundDays, fundPrograms, masjidMembers, masjids } from '@workspace/db'
+import {
+  db,
+  claims,
+  eventContributions,
+  events,
+  fundDays,
+  fundPrograms,
+  masjidMembers,
+  masjids,
+} from '@workspace/db'
 import { ok, fail } from '../../lib/response'
 import { getSession } from '../../lib/auth'
 import { writeAuditLog } from '../../lib/audit'
@@ -18,6 +27,10 @@ const createClaimSchema = z.object({
 
 const markPaidSchema = z.object({
   paymentRef: z.string().min(2).max(160).optional(),
+})
+
+const eventContributionDecisionSchema = z.object({
+  decision: z.enum(['confirm', 'reject']),
 })
 
 export function registerClaimRoutes(app: Hono) {
@@ -284,6 +297,109 @@ export function registerClaimRoutes(app: Hono) {
     })
 
     return ok(c, { claim: updated })
+  })
+
+  app.get('/v1/masjids/:id/event-contributions', async (c) => {
+    const session = await getSession(c, 'web')
+    if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in required.', 401)
+
+    const masjidId = c.req.param('id')
+    const [member] = await db
+      .select({ role: masjidMembers.role })
+      .from(masjidMembers)
+      .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, masjidId)))
+      .limit(1)
+    if (!member || member.role === 'volunteer') {
+      return fail(c, 'FORBIDDEN', 'Masjid manager access required.', 403)
+    }
+
+    const contributions = await db
+      .select({
+        id: eventContributions.id,
+        eventId: eventContributions.eventId,
+        eventTitle: events.title,
+        donorName: eventContributions.donorName,
+        amountMinor: eventContributions.amountMinor,
+        currency: eventContributions.currency,
+        paymentMethodLabel: eventContributions.paymentMethodLabel,
+        paymentRef: eventContributions.paymentRef,
+        status: eventContributions.status,
+        createdAt: eventContributions.createdAt,
+        reviewedAt: eventContributions.reviewedAt,
+      })
+      .from(eventContributions)
+      .innerJoin(events, eq(events.id, eventContributions.eventId))
+      .where(eq(events.masjidId, masjidId))
+      .orderBy(desc(eventContributions.createdAt))
+      .limit(100)
+
+    return ok(c, { contributions })
+  })
+
+  app.post('/v1/event-contributions/:id/decision', async (c) => {
+    const session = await getSession(c, 'web')
+    if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in required.', 401)
+
+    const idResult = z.string().uuid().safeParse(c.req.param('id'))
+    if (!idResult.success) return fail(c, 'VALIDATION_ERROR', 'Invalid contribution ID.', 400)
+    const body = await c.req.json().catch(() => null)
+    const parsed = eventContributionDecisionSchema.safeParse(body)
+    if (!parsed.success) return fail(c, 'VALIDATION_ERROR', 'Choose confirm or reject.', 400)
+
+    const [row] = await db
+      .select({
+        contribution: eventContributions,
+        eventTitle: events.title,
+        masjidId: events.masjidId,
+      })
+      .from(eventContributions)
+      .innerJoin(events, eq(events.id, eventContributions.eventId))
+      .where(eq(eventContributions.id, idResult.data))
+      .limit(1)
+    if (!row) return fail(c, 'NOT_FOUND', 'Contribution not found.', 404)
+
+    const [member] = await db
+      .select({ role: masjidMembers.role })
+      .from(masjidMembers)
+      .where(
+        and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, row.masjidId)),
+      )
+      .limit(1)
+    if (!member || member.role === 'volunteer') {
+      return fail(c, 'FORBIDDEN', 'Masjid manager access required.', 403)
+    }
+    if (row.contribution.status !== 'pending') {
+      return fail(c, 'INVALID_STATE', 'This contribution has already been reviewed.', 409)
+    }
+
+    const nextStatus = parsed.data.decision === 'confirm' ? 'confirmed' : 'rejected'
+    const [updated] = await db
+      .update(eventContributions)
+      .set({
+        status: nextStatus,
+        reviewedAt: new Date(),
+        reviewedBy: session.userId,
+      })
+      .where(
+        and(
+          eq(eventContributions.id, row.contribution.id),
+          eq(eventContributions.status, 'pending'),
+        ),
+      )
+      .returning()
+    if (!updated) return fail(c, 'INVALID_STATE', 'This contribution has already been reviewed.', 409)
+
+    await writeAuditLog({
+      actorId: session.userId,
+      actorEmail: session.email,
+      action: `event_contribution.${parsed.data.decision === 'confirm' ? 'confirmed' : 'rejected'}`,
+      entityType: 'event_contribution',
+      entityId: updated.id,
+      before: { status: row.contribution.status, eventId: row.contribution.eventId },
+      after: { status: nextStatus, eventTitle: row.eventTitle, amountMinor: updated.amountMinor },
+    })
+
+    return ok(c, { contribution: updated })
   })
 
   // Transparency feed for a masjid (recent confirmed & funded claims, donor first name only)

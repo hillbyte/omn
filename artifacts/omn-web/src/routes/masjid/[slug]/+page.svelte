@@ -53,6 +53,13 @@
       goalMinor: number
       currency: string
       imageUrl: string | null
+      funding: {
+        goalMinor: number
+        currency: string
+        confirmedMinor: number
+        pendingMinor: number
+        fundedPercentage: number
+      } | null
     }>
     paymentMethods: VerifiedPayment[]
     paymentsPausedForReview: boolean
@@ -299,6 +306,27 @@
                 <div class="profile-post-meta"><span class="badge">{ev.type.replaceAll('_', ' ')}</span><span class="num target">{ev.goalMinor > 0 ? formatMoney(ev.goalMinor, ev.currency) : 'Open target'}</span></div>
                 <h3><a href="/events/{ev.id}">{ev.title}</a></h3>
                 {#if ev.description}<p class="muted">{ev.description}</p>{/if}
+                {#if ev.funding && ev.funding.goalMinor > 0}
+                  <div class="profile-funding">
+                    <div
+                      class="progress-track"
+                      role="progressbar"
+                      aria-label="{ev.funding.fundedPercentage}% of target confirmed"
+                      aria-valuenow={ev.funding.fundedPercentage}
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                    >
+                      <div class="progress-fill" style="width: {Math.min(100, Math.max(0, ev.funding.fundedPercentage))}%;"></div>
+                    </div>
+                    <div class="profile-funding-metrics">
+                      <strong class="num">{formatMoney(ev.funding.confirmedMinor, ev.funding.currency)} raised</strong>
+                      <span class="muted num">of {formatMoney(ev.funding.goalMinor, ev.funding.currency)}</span>
+                    </div>
+                    {#if ev.funding.pendingMinor > 0}
+                      <span class="muted profile-pending">{formatMoney(ev.funding.pendingMinor, ev.funding.currency)} awaiting masjid confirmation</span>
+                    {/if}
+                  </div>
+                {/if}
                 <a class="btn btn-sm" href="/events/{ev.id}">Open &amp; QR</a>
               </div>
             </article>
@@ -397,6 +425,9 @@
   .profile-post-copy p { font-size: var(--text-xs); }
   .profile-post-meta { display: flex; gap: var(--space-xs); align-items: center; justify-content: space-between; width: 100%; }
   .target { color: var(--color-accent); font-size: var(--text-xs); font-weight: 600; }
+  .profile-funding { display: flex; flex-direction: column; gap: var(--space-xs); width: 100%; margin-top: auto; padding-top: var(--space-xs); }
+  .profile-funding-metrics { display: flex; justify-content: space-between; gap: var(--space-xs); width: 100%; font-size: var(--text-2xs); }
+  .profile-pending { font-size: var(--text-2xs); }
   .profile-empty { border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-md); background: var(--color-surface); padding: var(--space-lg); }
 
   @media (max-width: 820px) {

@@ -5,6 +5,7 @@ import { and, desc, eq, ne } from 'drizzle-orm'
 import {
   db,
   events,
+  eventContributions,
   fundPrograms,
   fundDays,
   masjids,
@@ -15,6 +16,7 @@ import { ok, fail } from '../../lib/response'
 import { getSession } from '../../lib/auth'
 import { addDaysIso, todayIsoDate } from '../../lib/geo'
 import { getProgramByEventId } from '../../lib/fund-summary'
+import { getEventFundingSummaries } from '../../lib/event-funding'
 import { logger } from '../../lib/logger'
 import {
   deletePrivateObject,
@@ -143,11 +145,13 @@ export function registerEventRoutes(app: Hono) {
     const filtered =
       typeFilter && typeFilter !== 'all' ? rows.filter((r) => r.type === typeFilter) : rows
 
+    const funding = await getEventFundingSummaries(filtered.map((row) => row.id))
     return ok(
       c,
-      filtered.map((r) => ({
-        ...toPublicEvent(r),
-        verified: r.masjidVerified === 'verified',
+      filtered.map((row) => ({
+        ...toPublicEvent(row),
+        verified: row.masjidVerified === 'verified',
+        funding: funding.get(row.id) ?? null,
       })),
     )
   })
@@ -167,7 +171,25 @@ export function registerEventRoutes(app: Hono) {
       .from(paymentMethods)
       .where(eq(paymentMethods.masjidId, event.masjidId))
     const hasPending = allMethods.some((pm) => pm.status === 'pending')
-    const verifiedPayment = hasPending ? null : allMethods.find((pm) => pm.status === 'verified') ?? null
+    const verifiedMethods = hasPending || masjid?.status !== 'verified'
+      ? []
+      : allMethods
+          .filter((pm) => pm.status === 'verified')
+          .map((pm) => ({
+            id: pm.id,
+            type: pm.type,
+            label: pm.label,
+            details: {
+              upiId: pm.details.upiId,
+              payeeName: pm.details.payeeName,
+              accountName: pm.details.accountName,
+              accountNumber: pm.details.accountNumber,
+              ifsc: pm.details.ifsc,
+              bankName: pm.details.bankName,
+              paymentUrl: pm.details.paymentUrl,
+            },
+          }))
+    const funding = await getEventFundingSummaries([event.id])
 
     return ok(c, {
       event: toPublicEvent(event),
@@ -182,9 +204,80 @@ export function registerEventRoutes(app: Hono) {
           }
         : null,
       nightStrip,
-      verifiedPayment,
+      funding: funding.get(event.id) ?? null,
+      paymentMethods: verifiedMethods,
+      verifiedPayment: verifiedMethods[0] ?? null,
       paymentsPausedForReview: hasPending,
     })
+  })
+
+  app.post('/v1/events/:id/contributions', async (c) => {
+    const parsedId = z.string().uuid().safeParse(c.req.param('id'))
+    if (!parsedId.success) return fail(c, 'VALIDATION_ERROR', 'Invalid event ID.', 400)
+    const body = await c.req.json().catch(() => null)
+    const parsedBody = z
+      .object({
+        donorName: z.string().trim().min(2).max(120),
+        amountMinor: z.number().int().min(1).max(2_000_000_000),
+        paymentMethodId: z.string().uuid(),
+        paymentRef: z.string().trim().min(2).max(160),
+      })
+      .safeParse(body)
+    if (!parsedBody.success) {
+      return fail(c, 'VALIDATION_ERROR', 'Enter your name, amount, payment method, and transfer reference.', 400)
+    }
+
+    const [event] = await db.select().from(events).where(eq(events.id, parsedId.data)).limit(1)
+    if (!event || event.status !== 'active' || event.goalMinor <= 0) {
+      return fail(c, 'NOT_FOUND', 'This event is not accepting contributions.', 404)
+    }
+
+    const [masjid] = await db
+      .select({ id: masjids.id, status: masjids.status })
+      .from(masjids)
+      .where(eq(masjids.id, event.masjidId))
+      .limit(1)
+    if (!masjid || masjid.status !== 'verified') {
+      return fail(c, 'PAYMENTS_UNAVAILABLE', 'This masjid cannot accept direct contributions right now.', 409)
+    }
+
+    const methods = await db
+      .select()
+      .from(paymentMethods)
+      .where(eq(paymentMethods.masjidId, masjid.id))
+    if (methods.some((method) => method.status === 'pending')) {
+      return fail(c, 'PAYMENTS_PAUSED', 'Payment details are under staff review. Try again after re-approval.', 409)
+    }
+
+    const paymentMethod = methods.find(
+      (method) => method.id === parsedBody.data.paymentMethodId && method.status === 'verified',
+    )
+    if (!paymentMethod) {
+      return fail(c, 'PAYMENT_METHOD_UNAVAILABLE', 'That approved payment method is no longer available.', 409)
+    }
+
+    const session = await getSession(c, 'web')
+    const [contribution] = await db
+      .insert(eventContributions)
+      .values({
+        eventId: event.id,
+        userId: session?.userId ?? null,
+        donorName: parsedBody.data.donorName,
+        amountMinor: parsedBody.data.amountMinor,
+        currency: event.currency,
+        paymentMethodId: paymentMethod.id,
+        paymentMethodLabel: paymentMethod.label,
+        paymentRef: parsedBody.data.paymentRef,
+        status: 'pending',
+      })
+      .returning({
+        id: eventContributions.id,
+        amountMinor: eventContributions.amountMinor,
+        currency: eventContributions.currency,
+        status: eventContributions.status,
+      })
+
+    return ok(c, { contribution }, 201)
   })
 
   // Event images remain private in the object store. This route exposes only

@@ -38,8 +38,30 @@
     sourceLabel: 'LaunchGood'
   }
 
+  interface CommunityEventRow {
+    id: string
+    type: string
+    title: string
+    description: string | null
+    goalMinor: number
+    currency: string
+    masjidName: string
+    masjidSlug: string
+    masjidCity: string
+    verified: boolean
+    imageUrl: string | null
+    funding: {
+      goalMinor: number
+      currency: string
+      confirmedMinor: number
+      pendingMinor: number
+      fundedPercentage: number
+    } | null
+  }
+
   let masjids = $state<MasjidRow[]>([])
   let launchGoodCampaigns = $state<LaunchGoodCampaignRow[]>([])
+  let communityEvents = $state<CommunityEventRow[]>([])
   let loading = $state(true)
   let errorMsg = $state('')
   let q = $state('')
@@ -58,12 +80,14 @@
 
       const lgSp = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''
 
-      const [masjidRes, lgRes] = await Promise.all([
+      const [masjidRes, lgRes, eventRes] = await Promise.all([
         apiFetch<MasjidRow[]>(`/v1/masjids?${sp.toString()}`),
         apiFetch<LaunchGoodCampaignRow[]>(`/v1/launchgood/campaigns${lgSp}`),
+        apiFetch<CommunityEventRow[]>('/v1/events'),
       ])
       masjids = masjidRes.data
       launchGoodCampaigns = lgRes.data
+      communityEvents = eventRes.data
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : 'Failed to load discovery results.'
     } finally {
@@ -90,6 +114,13 @@
           ? `${m.city}, ${formatMoney(m.tonightShortageMinor, m.currency)} needed tonight`
           : `${m.city}, ${m.verified ? 'Verified' : 'Pending verification'}`,
     })),
+  )
+  const filteredEvents = $derived(
+    q.trim()
+      ? communityEvents.filter((event) =>
+          `${event.title} ${event.masjidName} ${event.masjidCity}`.toLowerCase().includes(q.trim().toLowerCase()),
+        )
+      : communityEvents,
   )
 </script>
 
@@ -220,6 +251,55 @@
           </table>
         </div>
       {/if}
+
+      <section class="omn-events" aria-labelledby="omn-events-title">
+        <div class="lg-head">
+          <h2 id="omn-events-title">Masjid needs &amp; events</h2>
+          <p class="muted lg-sub">Direct contributions go to the masjid using its approved payment details.</p>
+        </div>
+        {#if loading}
+          <p class="muted">Loading masjid needs…</p>
+        {:else if filteredEvents.length === 0}
+          <div class="panel"><p class="muted">No active masjid needs or events match this search.</p></div>
+        {:else}
+          <div class="omn-event-grid">
+            {#each filteredEvents as event (event.id)}
+              <article class="omn-event-card" data-testid="discover-omn-event-{event.id}">
+                <div class="omn-event-meta">
+                  <span class="badge badge-omn">{event.type.replaceAll('_', ' ')}</span>
+                  {#if event.verified}<span class="badge badge-verified">Verified masjid</span>{/if}
+                </div>
+                <h3><a href="/events/{event.id}">{event.title}</a></h3>
+                <a class="org-link" href="/masjid/{event.masjidSlug}">{event.masjidName}</a>
+                <p class="muted">{event.masjidCity}</p>
+                {#if event.description}<p class="muted omn-event-description">{event.description}</p>{/if}
+                {#if event.funding && event.funding.goalMinor > 0}
+                  <div
+                    class="progress-track"
+                    role="progressbar"
+                    aria-label="{event.funding.fundedPercentage}% of target confirmed"
+                    aria-valuenow={event.funding.fundedPercentage}
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                  >
+                    <div class="progress-fill" style="width: {Math.min(100, Math.max(0, event.funding.fundedPercentage))}%;"></div>
+                  </div>
+                  <div class="event-metrics">
+                    <strong class="num">{formatMoney(event.funding.confirmedMinor, event.funding.currency)} raised</strong>
+                    <span class="muted num">of {formatMoney(event.funding.goalMinor, event.funding.currency)}</span>
+                  </div>
+                  {#if event.funding.pendingMinor > 0}
+                    <p class="muted pending-note">{formatMoney(event.funding.pendingMinor, event.funding.currency)} awaiting masjid confirmation</p>
+                  {/if}
+                {:else}
+                  <p class="muted">Community event</p>
+                {/if}
+                <a class="btn btn-primary btn-sm btn-pill" href="/events/{event.id}">View need &amp; give</a>
+              </article>
+            {/each}
+          </div>
+        {/if}
+      </section>
     {/if}
 
     {#if activeView !== 'masjids'}
@@ -419,6 +499,16 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-lg);
   }
+  .omn-events { margin-top: var(--space-xl); }
+  .omn-event-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); }
+  .omn-event-card { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-sm); min-width: 0; padding: var(--space-lg); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sm); }
+  .omn-event-card h3 { font-size: var(--text-title); }
+  .omn-event-card h3 a { color: var(--color-ink); text-decoration: none; }
+  .omn-event-meta { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+  .omn-event-description { display: -webkit-box; overflow: hidden; line-clamp: 3; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+  .event-metrics { display: flex; justify-content: space-between; gap: var(--space-xs); width: 100%; font-size: var(--text-xs); }
+  .pending-note { font-size: var(--text-2xs); }
+  .omn-event-card > .btn { margin-top: auto; }
 
   .lg-card {
     display: flex;
@@ -522,11 +612,13 @@
     .lg-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    .omn-event-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 
   @media (max-width: 640px) {
     .lg-grid {
       grid-template-columns: minmax(0, 1fr);
     }
+    .omn-event-grid { grid-template-columns: minmax(0, 1fr); }
   }
 </style>

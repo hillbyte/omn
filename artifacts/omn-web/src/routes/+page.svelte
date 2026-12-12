@@ -32,6 +32,13 @@
     masjidCity: string
     verified: boolean
     imageUrl: string | null
+    funding: {
+      goalMinor: number
+      currency: string
+      confirmedMinor: number
+      pendingMinor: number
+      fundedPercentage: number
+    } | null
   }
 
   interface LaunchGoodCampaignRow {
@@ -350,10 +357,32 @@
                 </p>
               {/if}
 
+              {#if item.funding && item.funding.goalMinor > 0}
+                <div class="event-funding">
+                  <div
+                    class="progress-track"
+                    role="progressbar"
+                    aria-label="{item.funding.fundedPercentage}% of target confirmed"
+                    aria-valuenow={item.funding.fundedPercentage}
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                  >
+                    <div class="progress-fill" style="width: {Math.min(100, Math.max(0, item.funding.fundedPercentage))}%;"></div>
+                  </div>
+                  <div class="card-metric-row">
+                    <span class="num card-amount">{formatMoney(item.funding.confirmedMinor, item.funding.currency)} raised</span>
+                    <span class="muted card-flow-hint">of {formatMoney(item.funding.goalMinor, item.funding.currency)}</span>
+                  </div>
+                  {#if item.funding.pendingMinor > 0}
+                    <p class="muted pending-funding">{formatMoney(item.funding.pendingMinor, item.funding.currency)} awaiting masjid confirmation</p>
+                  {/if}
+                </div>
+              {/if}
+
               <div class="card-bottom">
                 <div class="card-metric-row">
                   <span class="num card-amount">
-                    {item.goalMinor > 0 ? formatMoney(item.goalMinor, item.currency) : 'Open target'}
+                    {item.goalMinor > 0 ? `Target ${formatMoney(item.goalMinor, item.currency)}` : 'Open target'}
                   </span>
                   <span class="muted card-flow-hint">Direct to masjid</span>
                 </div>
@@ -900,6 +929,8 @@
   .card-goal {
     font-weight: 400;
   }
+  .event-funding { display: flex; flex-direction: column; gap: var(--space-xs); margin-top: auto; padding-top: var(--space-sm); }
+  .pending-funding { font-size: var(--text-2xs); }
 
   .card-flow-hint {
     font-size: var(--text-xs);

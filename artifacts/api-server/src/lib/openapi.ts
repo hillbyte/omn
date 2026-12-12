@@ -60,10 +60,14 @@ export const openApiSpec = {
       },
     },
     '/v1/events': {
+      get: { summary: 'List public masjid needs with confirmed and pending giving totals', tags: ['events'], responses: { '200': { description: 'Public event funding summaries' } } },
       post: { summary: 'Create event and optional 30-day Ramadan iftar fund', tags: ['events'], responses: { '201': { description: 'Created' } } },
     },
     '/v1/events/{id}': {
-      get: { summary: 'Get event detail with fund program and Night Strip', tags: ['events'], responses: { '200': { description: 'Event detail' } } },
+      get: { summary: 'Get event detail, giving progress, and verified payment methods', tags: ['events'], responses: { '200': { description: 'Event detail' } } },
+    },
+    '/v1/events/{id}/contributions': {
+      post: { summary: 'Report a direct transfer for masjid confirmation', tags: ['contributions'], responses: { '201': { description: 'Contribution awaiting confirmation' } } },
     },
     '/v1/funds/days/{dayId}': {
       patch: { summary: 'Edit daily iftar fund target and item needs', tags: ['funds'], responses: { '200': { description: 'Updated' } } },
@@ -83,6 +87,12 @@ export const openApiSpec = {
     },
     '/v1/claims/{id}/cancel': {
       post: { summary: 'Cancel or reject a claim and reopen the gap', tags: ['claims'], responses: { '200': { description: 'Cancelled' } } },
+    },
+    '/v1/masjids/{id}/event-contributions': {
+      get: { summary: 'List direct event contributions for an authorized masjid manager', tags: ['contributions'], responses: { '200': { description: 'Event contributions' } } },
+    },
+    '/v1/event-contributions/{id}/decision': {
+      post: { summary: 'Confirm receipt or reject a donor-reported event transfer', tags: ['contributions'], responses: { '200': { description: 'Contribution reviewed' } } },
     },
     '/v1/verification': {
       post: { summary: 'Submit verification case with documents', tags: ['verification'], responses: { '201': { description: 'Submitted' } } },

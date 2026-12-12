@@ -263,6 +263,33 @@ export const claims = pgTable(
   (table) => [index('claims_fund_day_status_idx').on(table.fundDayId, table.status)],
 )
 
+export const eventContributions = pgTable(
+  'event_contributions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => events.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    donorName: varchar('donor_name', { length: 120 }).notNull(),
+    amountMinor: integer('amount_minor').notNull(),
+    currency: varchar('currency', { length: 3 }).notNull().default('INR'),
+    paymentMethodId: uuid('payment_method_id').references(() => paymentMethods.id, {
+      onDelete: 'set null',
+    }),
+    paymentMethodLabel: varchar('payment_method_label', { length: 160 }).notNull(),
+    paymentRef: varchar('payment_ref', { length: 160 }).notNull(),
+    status: varchar('status', { length: 24 }).notNull().default('pending'),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    reviewedBy: uuid('reviewed_by').references(() => users.id),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('event_contributions_event_status_idx').on(table.eventId, table.status),
+    index('event_contributions_created_idx').on(table.createdAt),
+  ],
+)
+
 export const reports = pgTable(
   'reports',
   {

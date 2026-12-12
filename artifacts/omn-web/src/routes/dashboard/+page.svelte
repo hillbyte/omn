@@ -48,6 +48,20 @@
     date: string
   }
 
+  interface EventContributionRow {
+    id: string
+    eventId: string
+    eventTitle: string
+    donorName: string
+    amountMinor: number
+    currency: string
+    paymentMethodLabel: string
+    paymentRef: string
+    status: 'pending' | 'confirmed' | 'rejected'
+    createdAt: string
+    reviewedAt: string | null
+  }
+
   let user = $state<UserInfo | null>(null)
   let managed = $state<ManagedMasjid[]>([])
   let incomingInvitations = $state<ManagerInvitation[]>([])
@@ -55,6 +69,8 @@
   let selectedMasjid = $state<ManagedMasjid | null>(null)
   let masjidDetail = $state<any>(null)
   let inbox = $state<InboxClaim[]>([])
+  let eventContributions = $state<EventContributionRow[]>([])
+  let reviewingContributionId = $state('')
 
   let tab = $state<'inbox' | 'fund' | 'documents' | 'prayers' | 'payments' | 'team' | 'register'>('inbox')
   let authMode = $state<'login' | 'register'>('login')
@@ -227,6 +243,7 @@
         selectedMasjid = null
         masjidDetail = null
         inbox = []
+        eventContributions = []
         docs = []
         registrationSummary = null
         return
@@ -236,6 +253,7 @@
         teamInvitations = []
         masjidDetail = null
         inbox = []
+        eventContributions = []
         docs = []
         vCaseStatus = 'submitted'
         tab = 'register'
@@ -253,7 +271,7 @@
   }
 
   async function loadMasjidWorkspace(m: ManagedMasjid) {
-    const [detailRes, claimsRes, docsRes, invitationsRes] = await Promise.all([
+    const [detailRes, claimsRes, docsRes, invitationsRes, contributionsRes] = await Promise.all([
       apiFetch<any>(`/v1/masjids/${m.slug}`),
       apiFetch<{ claims: InboxClaim[] }>(`/v1/masjids/${m.masjidId}/claims`),
       apiFetch<{ verificationCase: { status: string } | null; documents: typeof docs }>(
@@ -262,12 +280,18 @@
       m.role === 'owner'
         ? apiFetch<{ invitations: TeamInvitation[] }>(`/v1/masjids/${m.masjidId}/invitations`)
         : Promise.resolve({ data: { invitations: [] as TeamInvitation[] } }),
+      m.role === 'volunteer'
+        ? Promise.resolve({ data: { contributions: [] as EventContributionRow[] } })
+        : apiFetch<{ contributions: EventContributionRow[] }>(
+            `/v1/masjids/${m.masjidId}/event-contributions`,
+          ),
     ])
     masjidDetail = detailRes.data
     inbox = claimsRes.data.claims
     docs = docsRes.data.documents
     vCaseStatus = docsRes.data.verificationCase?.status ?? m.status
     teamInvitations = invitationsRes.data.invitations
+    eventContributions = contributionsRes.data.contributions
   }
 
   async function selectManagedMasjid(masjidId: string) {
@@ -437,6 +461,7 @@
     selectedMasjid = null
     masjidDetail = null
     inbox = []
+    eventContributions = []
     docs = []
     vCaseStatus = 'submitted'
     registrationSummary = null
@@ -461,6 +486,28 @@
     await apiFetch(`/v1/claims/${claimId}/cancel`, { method: 'POST' })
     statusMsg = 'Claim cancelled and the gap has been reopened.'
     if (selectedMasjid) await loadMasjidWorkspace(selectedMasjid)
+  }
+
+  async function reviewEventContribution(contributionId: string, decision: 'confirm' | 'reject') {
+    if (reviewingContributionId) return
+    errorMsg = ''
+    statusMsg = ''
+    reviewingContributionId = contributionId
+    try {
+      await apiFetch(`/v1/event-contributions/${contributionId}/decision`, {
+        method: 'POST',
+        body: JSON.stringify({ decision }),
+      })
+      statusMsg =
+        decision === 'confirm'
+          ? 'Contribution confirmed. Public raised totals have been updated.'
+          : 'Contribution rejected and removed from pending totals.'
+      if (selectedMasjid) await loadMasjidWorkspace(selectedMasjid)
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : 'Could not review this contribution.'
+    } finally {
+      reviewingContributionId = ''
+    }
   }
 
   async function saveDayTarget(day: any) {
@@ -801,7 +848,7 @@
 
     <div class="tab-bar">
       <button type="button" class="btn btn-sm" class:btn-primary={tab === 'inbox'} onclick={() => (tab = 'inbox')}>
-        Confirmations inbox ({inbox.filter((c) => c.status === 'paid' || c.status === 'pledged').length})
+        Confirmations inbox ({inbox.filter((c) => c.status === 'paid' || c.status === 'pledged').length + eventContributions.filter((c) => c.status === 'pending').length})
       </button>
       <button type="button" class="btn btn-sm" class:btn-primary={tab === 'fund'} onclick={() => (tab = 'fund')}>
         Needs, events &amp; fund
@@ -895,11 +942,69 @@
     {#if tab === 'inbox'}
       <h2 style="margin-bottom: 12px;">Confirmations inbox</h2>
       <p class="muted" style="font-size: 14px; margin-bottom: 16px;">
-        Confirm receipt or delivery before a gap is counted as covered on the public Night Strip.
+        Confirm reported transfers before they count as received. Ramadan night claims remain listed below.
       </p>
-      {#if inbox.length === 0}
-        <div class="panel"><p class="muted">No claims to review yet.</p></div>
-      {:else}
+      {#if eventContributions.length > 0}
+        <h3 style="margin-bottom: 10px;">Event and fundraiser transfers</h3>
+        <div class="table-card">
+          <table class="omn-table">
+            <thead>
+              <tr>
+                <th>Event</th>
+                <th>Contributor</th>
+                <th>Amount</th>
+                <th>Payment method</th>
+                <th>Transfer reference</th>
+                <th>Status</th>
+                <th style="text-align: right;">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each eventContributions as contribution (contribution.id)}
+                <tr>
+                  <td>{contribution.eventTitle}</td>
+                  <td>{contribution.donorName}</td>
+                  <td class="num">{formatMoney(contribution.amountMinor, contribution.currency)}</td>
+                  <td>{contribution.paymentMethodLabel}</td>
+                  <td class="num">{contribution.paymentRef}</td>
+                  <td>
+                    <span class="badge" class:badge-verified={contribution.status === 'confirmed'}>
+                      {contribution.status === 'pending' ? 'Awaiting confirmation' : contribution.status}
+                    </span>
+                  </td>
+                  <td style="text-align: right;">
+                    {#if contribution.status === 'pending'}
+                      <div style="display: inline-flex; gap: 6px;">
+                        <button
+                          type="button"
+                          class="btn btn-primary btn-sm"
+                          disabled={reviewingContributionId === contribution.id}
+                          onclick={() => reviewEventContribution(contribution.id, 'confirm')}
+                        >
+                          Confirm receipt
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-sm"
+                          disabled={reviewingContributionId === contribution.id}
+                          onclick={() => reviewEventContribution(contribution.id, 'reject')}
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    {:else}
+                      <span class="muted">Reviewed</span>
+                    {/if}
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      {/if}
+
+      {#if inbox.length > 0}
+        <h3 style="margin: 20px 0 10px;">Ramadan night claims</h3>
         <table class="omn-table">
           <thead>
             <tr>
@@ -945,6 +1050,9 @@
             {/each}
           </tbody>
         </table>
+      {/if}
+      {#if inbox.length === 0 && eventContributions.length === 0}
+        <div class="panel"><p class="muted">No contributions to review yet.</p></div>
       {/if}
     {:else if tab === 'team'}
       {#if selectedMasjid?.role === 'owner'}
@@ -1408,6 +1516,7 @@
 </div>
 
 <style>
+  .table-card { overflow-x: auto; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-md); background: var(--color-surface); }
   .auth-intro { margin: 0 0 var(--space-md); padding: var(--space-sm) var(--space-md); border: var(--rule-hair) solid var(--color-accent-line); border-radius: var(--radius-sm); background: var(--color-accent-soft); color: var(--color-ink-2); font-size: var(--text-sm); }
   .registration { margin: var(--space-lg) 0 var(--space-xl); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-md); background: var(--color-surface); overflow: hidden; }
   .registration-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-lg); padding: var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); }
