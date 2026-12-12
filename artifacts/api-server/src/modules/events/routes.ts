@@ -18,6 +18,7 @@ import { addDaysIso, todayIsoDate } from '../../lib/geo'
 import { getProgramByEventId } from '../../lib/fund-summary'
 import { getEventFundingSummaries } from '../../lib/event-funding'
 import { logger } from '../../lib/logger'
+import { writeAuditLog } from '../../lib/audit'
 import {
   deletePrivateObject,
   getPrivateObject,
@@ -95,6 +96,10 @@ function errorName(error: unknown): string {
   return error instanceof Error ? error.name : 'UnknownError'
 }
 
+function canManageMasjid(role: string | null | undefined): boolean {
+  return role === 'owner' || role === 'manager'
+}
+
 const updateFundDaySchema = z.object({
   targetMinor: z.number().int().min(0),
   needMeals: z.number().int().min(0),
@@ -161,7 +166,7 @@ export function registerEventRoutes(app: Hono) {
     if (!parsedId.success) return fail(c, 'VALIDATION_ERROR', 'Invalid event ID.', 400)
     const id = parsedId.data
     const [event] = await db.select().from(events).where(eq(events.id, id)).limit(1)
-    if (!event) return fail(c, 'NOT_FOUND', 'Event not found.', 404)
+    if (!event || event.status !== 'active') return fail(c, 'NOT_FOUND', 'Event not found.', 404)
 
     const [masjid] = await db.select().from(masjids).where(eq(masjids.id, event.masjidId)).limit(1)
     const nightStrip = await getProgramByEventId(event.id)
@@ -207,7 +212,7 @@ export function registerEventRoutes(app: Hono) {
       funding: funding.get(event.id) ?? null,
       paymentMethods: verifiedMethods,
       verifiedPayment: verifiedMethods[0] ?? null,
-      paymentsPausedForReview: hasPending,
+      paymentsPausedForReview: hasPending || masjid?.status !== 'verified',
     })
   })
 
@@ -337,7 +342,7 @@ export function registerEventRoutes(app: Hono) {
       .from(masjidMembers)
       .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, d.masjidId)))
       .limit(1)
-    if (!member || member.role === 'volunteer') {
+    if (!canManageMasjid(member?.role)) {
       return fail(c, 'FORBIDDEN', 'Manager or owner role required.', 403)
     }
 
@@ -444,7 +449,7 @@ export function registerEventRoutes(app: Hono) {
         .from(masjidMembers)
         .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, existing.masjidId)))
         .limit(1)
-      if (!member || member.role === 'volunteer') {
+      if (!canManageMasjid(member?.role)) {
         return fail(c, 'FORBIDDEN', 'Manager or owner role required.', 403)
       }
 
@@ -538,6 +543,60 @@ export function registerEventRoutes(app: Hono) {
     },
   )
 
+  app.delete('/v1/events/:id', async (c) => {
+    const session = await getSession(c, 'web')
+    if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in required.', 401)
+
+    const parsedId = z.string().uuid().safeParse(c.req.param('id'))
+    if (!parsedId.success) return fail(c, 'VALIDATION_ERROR', 'Invalid event ID.', 400)
+    const [existing] = await db.select().from(events).where(eq(events.id, parsedId.data)).limit(1)
+    if (!existing) return fail(c, 'NOT_FOUND', 'Event not found.', 404)
+
+    const [member] = await db
+      .select({ role: masjidMembers.role })
+      .from(masjidMembers)
+      .where(
+        and(
+          eq(masjidMembers.userId, session.userId),
+          eq(masjidMembers.masjidId, existing.masjidId),
+        ),
+      )
+      .limit(1)
+    if (!canManageMasjid(member?.role)) {
+      return fail(c, 'FORBIDDEN', 'Masjid owner or manager role required.', 403)
+    }
+    if (existing.status !== 'active') {
+      return fail(c, 'EVENT_ALREADY_ARCHIVED', 'This event is already archived.', 409)
+    }
+
+    const [archived] = await db
+      .update(events)
+      .set({ status: 'archived' })
+      .where(and(eq(events.id, existing.id), eq(events.status, 'active')))
+      .returning({ id: events.id, status: events.status })
+    if (!archived) return fail(c, 'EVENT_ALREADY_ARCHIVED', 'This event is already archived.', 409)
+
+    await writeAuditLog({
+      actorId: session.userId,
+      actorEmail: session.email,
+      action: 'event.archived',
+      entityType: 'event',
+      entityId: existing.id,
+      before: { status: existing.status, hasImage: Boolean(existing.imageKey) },
+      after: {
+        status: archived.status,
+        givingHistoryPreserved: true,
+        imageRemainsPrivate: Boolean(existing.imageKey),
+      },
+    })
+
+    return ok(c, {
+      event: archived,
+      givingHistoryPreserved: true,
+      imageRemainsPrivate: Boolean(existing.imageKey),
+    })
+  })
+
   app.patch('/v1/funds/days/:dayId', async (c) => {
     const session = await getSession(c, 'web')
     if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in required.', 401)
@@ -560,7 +619,7 @@ export function registerEventRoutes(app: Hono) {
         and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, program.masjidId)),
       )
       .limit(1)
-    if (!member || member.role === 'volunteer') {
+    if (!canManageMasjid(member?.role)) {
       return fail(c, 'FORBIDDEN', 'Manager or owner role required.', 403)
     }
 

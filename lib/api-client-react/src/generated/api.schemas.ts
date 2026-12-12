@@ -156,7 +156,71 @@ export interface CommunityEventUpdate {
   removeImage?: CommunityEventUpdateRemoveImage;
 }
 
+export interface MasjidProfileUpdate {
+  /**
+     * @minLength 3
+     * @maxLength 200
+     */
+  name?: string;
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  country?: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  city?: string;
+  /**
+     * @minLength 5
+     * @maxLength 500
+     */
+  address?: string;
+  /**
+     * @minimum -90
+     * @maximum 90
+     */
+  lat?: number;
+  /**
+     * @minimum -180
+     * @maximum 180
+     */
+  lng?: number;
+  /**
+     * @minLength 2
+     * @maxLength 64
+     */
+  timezone?: string;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  phone?: string | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  whatsapp?: string | null;
+  /**
+     * @maxLength 255
+     * @nullable
+     */
+  email?: string | null;
+  /**
+     * @maxLength 1500
+     * @nullable
+     */
+  description?: string | null;
+}
+
+export interface MasjidProfileImageUpload {
+  /** JPEG, PNG, or WebP image, maximum 5 MB. */
+  file: string;
+}
+
 export type ListCommunityEventsParams = {
   type?: string;
   masjidId?: string;
 };
+

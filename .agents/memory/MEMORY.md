@@ -2,3 +2,4 @@
 - [Database project references](db-project-references.md) — rebuild the composite database project before typechecking API consumers after schema exports change.
 - [Private event image delivery](event-image-storage.md) — keep public event photos in the private shared bucket and serve them only through event-scoped API routes.
 - [Masjid onboarding consistency](masjid-onboarding.md) — create the masjid, owner membership, verification case, and initial payment method in one transaction.
+- [OpenAPI multipart uploads](openapi-multipart-uploads.md) — describe multipart file fields as strings with a binary description to avoid DOM-only generated types.

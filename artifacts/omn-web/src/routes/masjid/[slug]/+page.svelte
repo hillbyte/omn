@@ -19,6 +19,7 @@
       lng: number
       status: string
       verified: boolean
+      imageUrl: string | null
       phone: string | null
       whatsapp: string | null
       email: string | null
@@ -152,6 +153,14 @@
     {@const strip = data.nightStrip}
 
     <section class="section" style="padding-top: 16px;">
+      <div class="profile-cover">
+        {#if m.imageUrl}
+          <img src={m.imageUrl} alt="{m.name} masjid profile" />
+        {:else}
+          <Mascot variant="badge" size={52} />
+          <span>Masjid profile</span>
+        {/if}
+      </div>
       <div class="profile-head">
         <div>
           <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
@@ -403,6 +412,35 @@
     justify-content: space-between;
     gap: var(--space-lg);
     flex-wrap: wrap;
+  }
+
+  .profile-cover {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 150px;
+    max-height: 280px;
+    margin-bottom: var(--space-lg);
+    overflow: hidden;
+    border: var(--rule-hair) solid var(--color-rule);
+    border-radius: var(--radius-lg);
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+  }
+
+  .profile-cover img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 150px;
+    max-height: 280px;
+    object-fit: cover;
+  }
+
+  .profile-cover span {
+    margin-left: var(--space-sm);
+    font-size: var(--text-sm);
+    font-weight: 600;
   }
 
   .profile-head h1 {

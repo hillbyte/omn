@@ -49,6 +49,16 @@ export const openApiSpec = {
         responses: { '200': { description: 'Masjid detail' } },
       },
     },
+    '/v1/masjids/{id}/profile': {
+      patch: { summary: 'Update masjid profile details and re-open verification when sensitive fields change', tags: ['masjids'], responses: { '200': { description: 'Profile updated' } } },
+    },
+    '/v1/masjids/{id}/image': {
+      get: { summary: 'Serve the database-validated masjid profile image', tags: ['masjids'], responses: { '200': { description: 'Private-storage image bytes' } } },
+    },
+    '/v1/masjids/{id}/profile-image': {
+      post: { summary: 'Upload or replace a masjid profile image', tags: ['masjids'], responses: { '200': { description: 'Image saved' } } },
+      delete: { summary: 'Remove the current masjid profile image', tags: ['masjids'], responses: { '200': { description: 'Image removed' } } },
+    },
     '/v1/masjids/{id}/prayer-times': {
       patch: { summary: 'Update masjid jamaat prayer times', tags: ['masjids'], responses: { '200': { description: 'Updated' } } },
     },
@@ -65,6 +75,7 @@ export const openApiSpec = {
     },
     '/v1/events/{id}': {
       get: { summary: 'Get event detail, giving progress, and verified payment methods', tags: ['events'], responses: { '200': { description: 'Event detail' } } },
+      delete: { summary: 'Archive a need or event while preserving giving records', tags: ['events'], responses: { '200': { description: 'Event archived' } } },
     },
     '/v1/events/{id}/contributions': {
       post: { summary: 'Report a direct transfer for masjid confirmation', tags: ['contributions'], responses: { '201': { description: 'Contribution awaiting confirmation' } } },

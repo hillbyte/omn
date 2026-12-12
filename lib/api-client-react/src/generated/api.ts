@@ -30,6 +30,8 @@ import type {
   CommunityEventUpdate,
   HealthStatus,
   ListCommunityEventsParams,
+  MasjidProfileImageUpload,
+  MasjidProfileUpdate,
   VerificationDocumentList,
   VerificationDocumentUpload,
   VerificationDocumentUploadResponse
@@ -45,6 +47,26 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -573,6 +595,348 @@ export function useGetMasjidVerificationDocumentFile<TData = Awaited<ReturnType<
 
 
 
+export const getUpdateMasjidProfileUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/masjids/${id}/profile`
+}
+
+/**
+ * Changes to identity, location, and public contact details re-open staff verification and pause public payments.
+ * @summary Update masjid profile details
+ */
+export const updateMasjidProfile = async (id: string,
+    masjidProfileUpdate: MasjidProfileUpdate, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getUpdateMasjidProfileUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(masjidProfileUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateMasjidProfileMutationKey = () => ['updateMasjidProfile'] as const;
+
+export const getUpdateMasjidProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMasjidProfile>>, TError,UpdateMasjidProfileMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMasjidProfile>>, TError,UpdateMasjidProfileMutationVariables, TContext> => {
+
+const mutationKey = getUpdateMasjidProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMasjidProfile>>, UpdateMasjidProfileMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateMasjidProfile(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMasjidProfileMutationResult = NonNullable<Awaited<ReturnType<typeof updateMasjidProfile>>>
+    export type UpdateMasjidProfileMutationBody = BodyType<MasjidProfileUpdate>
+    export type UpdateMasjidProfileMutationError = ErrorType<void>
+    export type UpdateMasjidProfileMutationVariables = {id: string;data: BodyType<MasjidProfileUpdate>}
+
+    /**
+ * Changes to identity, location, and public contact details re-open staff verification and pause public payments.
+ * @summary Update masjid profile details
+ */
+export const useUpdateMasjidProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMasjidProfile>>, TError,UpdateMasjidProfileMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateMasjidProfile>>,
+        TError,
+        UpdateMasjidProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateMasjidProfileMutationOptions(options), queryClient);
+    }
+
+export const getGetPublicMasjidProfileImageUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/masjids/${id}/image`
+}
+
+/**
+ * Resolves only the image key stored on the masjid row; verification documents remain private.
+ * @summary Serve the current masjid profile image
+ */
+export const getPublicMasjidProfileImage = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getGetPublicMasjidProfileImageUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPublicMasjidProfileImageQueryKey = (id: string,) => {
+    return [
+    `/api/v1/masjids/${id}/image`
+    ] as const;
+    }
+
+
+export const getGetPublicMasjidProfileImageQueryOptions = <TData = Awaited<ReturnType<typeof getPublicMasjidProfileImage>>, TError = ErrorType<void>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicMasjidProfileImage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPublicMasjidProfileImageQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPublicMasjidProfileImage>>> = ({ signal }) => getPublicMasjidProfileImage(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPublicMasjidProfileImage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPublicMasjidProfileImageQueryResult = NonNullable<Awaited<ReturnType<typeof getPublicMasjidProfileImage>>>
+export type GetPublicMasjidProfileImageQueryError = ErrorType<void>
+
+
+/**
+ * Resolves only the image key stored on the masjid row; verification documents remain private.
+ * @summary Serve the current masjid profile image
+ */
+export function useGetPublicMasjidProfileImage<TData = Awaited<ReturnType<typeof getPublicMasjidProfileImage>>, TError = ErrorType<void>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicMasjidProfileImage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicMasjidProfileImage>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicMasjidProfileImage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Resolves only the image key stored on the masjid row; verification documents remain private.
+ * @summary Serve the current masjid profile image
+ */
+export function useGetPublicMasjidProfileImage<TData = Awaited<ReturnType<typeof getPublicMasjidProfileImage>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicMasjidProfileImage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPublicMasjidProfileImage>>,
+          TError,
+          Awaited<ReturnType<typeof getPublicMasjidProfileImage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Resolves only the image key stored on the masjid row; verification documents remain private.
+ * @summary Serve the current masjid profile image
+ */
+export function useGetPublicMasjidProfileImage<TData = Awaited<ReturnType<typeof getPublicMasjidProfileImage>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicMasjidProfileImage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Resolves only the image key stored on the masjid row; verification documents remain private.
+ * @summary Serve the current masjid profile image
+ */
+export function useGetPublicMasjidProfileImage<TData = Awaited<ReturnType<typeof getPublicMasjidProfileImage>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPublicMasjidProfileImage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPublicMasjidProfileImageQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUploadMasjidProfileImageUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/masjids/${id}/profile-image`
+}
+
+/**
+ * Owner or manager upload to private storage; image bytes are served through a database-validated route.
+ * @summary Upload or replace the profile image
+ */
+export const uploadMasjidProfileImage = async (id: string,
+    masjidProfileImageUpload: MasjidProfileImageUpload, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+    const formData = new FormData();
+formData.append(`file`, masjidProfileImageUpload.file);
+
+  return customFetch<void>(getUploadMasjidProfileImageUrl(id),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getUploadMasjidProfileImageMutationKey = () => ['uploadMasjidProfileImage'] as const;
+
+export const getUploadMasjidProfileImageMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadMasjidProfileImage>>, TError,UploadMasjidProfileImageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadMasjidProfileImage>>, TError,UploadMasjidProfileImageMutationVariables, TContext> => {
+
+const mutationKey = getUploadMasjidProfileImageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadMasjidProfileImage>>, UploadMasjidProfileImageMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  uploadMasjidProfileImage(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadMasjidProfileImageMutationResult = NonNullable<Awaited<ReturnType<typeof uploadMasjidProfileImage>>>
+    export type UploadMasjidProfileImageMutationBody = BodyType<MasjidProfileImageUpload>
+    export type UploadMasjidProfileImageMutationError = ErrorType<void>
+    export type UploadMasjidProfileImageMutationVariables = {id: string;data: BodyType<MasjidProfileImageUpload>}
+
+    /**
+ * Owner or manager upload to private storage; image bytes are served through a database-validated route.
+ * @summary Upload or replace the profile image
+ */
+export const useUploadMasjidProfileImage = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadMasjidProfileImage>>, TError,UploadMasjidProfileImageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadMasjidProfileImage>>,
+        TError,
+        UploadMasjidProfileImageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadMasjidProfileImageMutationOptions(options), queryClient);
+    }
+
+export const getRemoveMasjidProfileImageUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/masjids/${id}/profile-image`
+}
+
+/**
+ * @summary Remove the current profile image
+ */
+export const removeMasjidProfileImage = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRemoveMasjidProfileImageUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveMasjidProfileImageMutationKey = () => ['removeMasjidProfileImage'] as const;
+
+export const getRemoveMasjidProfileImageMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeMasjidProfileImage>>, TError,RemoveMasjidProfileImageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeMasjidProfileImage>>, TError,RemoveMasjidProfileImageMutationVariables, TContext> => {
+
+const mutationKey = getRemoveMasjidProfileImageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeMasjidProfileImage>>, RemoveMasjidProfileImageMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  removeMasjidProfileImage(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveMasjidProfileImageMutationResult = NonNullable<Awaited<ReturnType<typeof removeMasjidProfileImage>>>
+
+    export type RemoveMasjidProfileImageMutationError = ErrorType<void>
+    export type RemoveMasjidProfileImageMutationVariables = {id: string}
+
+    /** @summary Remove the current profile image */
+export const useRemoveMasjidProfileImage = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeMasjidProfileImage>>, TError,RemoveMasjidProfileImageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeMasjidProfileImage>>,
+        TError,
+        RemoveMasjidProfileImageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveMasjidProfileImageMutationOptions(options), queryClient);
+    }
+
 export const getListCommunityEventsUrl = (params?: ListCommunityEventsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -960,6 +1324,82 @@ export const useUpdateCommunityEvent = <TError = ErrorType<void>,
       return useMutation(getUpdateCommunityEventMutationOptions(options), queryClient);
     }
 
+export const getArchiveCommunityEventUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/events/${id}`
+}
+
+/**
+ * Removes it from public pages while preserving giving records and keeping its image private.
+ * @summary Archive a need or event
+ */
+export const archiveCommunityEvent = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getArchiveCommunityEventUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getArchiveCommunityEventMutationKey = () => ['archiveCommunityEvent'] as const;
+
+export const getArchiveCommunityEventMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveCommunityEvent>>, TError,ArchiveCommunityEventMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof archiveCommunityEvent>>, TError,ArchiveCommunityEventMutationVariables, TContext> => {
+
+const mutationKey = getArchiveCommunityEventMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof archiveCommunityEvent>>, ArchiveCommunityEventMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  archiveCommunityEvent(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ArchiveCommunityEventMutationResult = NonNullable<Awaited<ReturnType<typeof archiveCommunityEvent>>>
+
+    export type ArchiveCommunityEventMutationError = ErrorType<void>
+    export type ArchiveCommunityEventMutationVariables = {id: string}
+
+    /**
+ * Removes it from public pages while preserving giving records and keeping its image private.
+ * @summary Archive a need or event
+ */
+export const useArchiveCommunityEvent = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveCommunityEvent>>, TError,ArchiveCommunityEventMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof archiveCommunityEvent>>,
+        TError,
+        ArchiveCommunityEventMutationVariables,
+        TContext
+      > => {
+      return useMutation(getArchiveCommunityEventMutationOptions(options), queryClient);
+    }
+
 export const getGetPublicEventImageUrl = (id: string,) => {
 
 
@@ -1067,3 +1507,10 @@ export function useGetPublicEventImage<TData = Awaited<ReturnType<typeof getPubl
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+
+
+
+
+
+

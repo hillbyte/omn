@@ -155,6 +155,116 @@ paths:
           description: Document or stored file not found
         "503":
           description: Private object storage is not configured
+  /v1/masjids/{id}/profile:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: updateMasjidProfile
+      tags: [masjids]
+      summary: Update masjid profile details
+      description: Changes to identity, location, and public contact details re-open staff verification and pause public payments.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MasjidProfileUpdate"
+      responses:
+        "200":
+          description: Profile updated
+        "400":
+          description: Invalid or unchanged profile fields
+        "401":
+          description: Sign-in required
+        "403":
+          description: Owner or manager role required
+        "404":
+          description: Masjid not found
+        "409":
+          description: Suspended masjid profile cannot be edited
+  /v1/masjids/{id}/image:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getPublicMasjidProfileImage
+      tags: [masjids]
+      summary: Serve the current masjid profile image
+      description: Resolves only the image key stored on the masjid row; verification documents remain private.
+      responses:
+        "200":
+          description: Profile image bytes
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Image not found
+  /v1/masjids/{id}/profile-image:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: uploadMasjidProfileImage
+      tags: [masjids]
+      summary: Upload or replace the profile image
+      description: Owner or manager upload to private storage; image bytes are served through a database-validated route.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/MasjidProfileImageUpload"
+      responses:
+        "200":
+          description: Image stored and associated with the masjid profile
+        "400":
+          description: Invalid image upload
+        "401":
+          description: Sign-in required
+        "403":
+          description: Owner or manager role required
+        "413":
+          description: Image exceeds the size limit
+        "415":
+          description: Unsupported image format
+        "503":
+          description: Private object storage is not configured
+    delete:
+      operationId: removeMasjidProfileImage
+      tags: [masjids]
+      summary: Remove the current profile image
+      responses:
+        "200":
+          description: Image removed
+        "401":
+          description: Sign-in required
+        "403":
+          description: Owner or manager role required
+        "404":
+          description: Masjid or image not found
   /v1/events:
     get:
       operationId: listCommunityEvents
@@ -250,6 +360,22 @@ paths:
           description: Unsupported or invalid image
         "503":
           description: Private object storage is not configured
+    delete:
+      operationId: archiveCommunityEvent
+      tags: [events]
+      summary: Archive a need or event
+      description: Removes it from public pages while preserving giving records and keeping its image private.
+      responses:
+        "200":
+          description: Event archived
+        "401":
+          description: Sign-in required
+        "403":
+          description: Owner or manager role required
+        "404":
+          description: Event not found
+        "409":
+          description: Event is already archived
   /v1/events/{id}/image:
     parameters:
       - name: id
@@ -457,4 +583,55 @@ components:
         removeImage:
           type: string
           enum: ["true", "false"]
+    MasjidProfileUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 3
+          maxLength: 200
+        country:
+          type: string
+          minLength: 2
+          maxLength: 80
+        city:
+          type: string
+          minLength: 2
+          maxLength: 120
+        address:
+          type: string
+          minLength: 5
+          maxLength: 500
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lng:
+          type: number
+          minimum: -180
+          maximum: 180
+        timezone:
+          type: string
+          minLength: 2
+          maxLength: 64
+        phone:
+          type: ["string", "null"]
+          maxLength: 40
+        whatsapp:
+          type: ["string", "null"]
+          maxLength: 40
+        email:
+          type: ["string", "null"]
+          format: email
+          maxLength: 255
+        description:
+          type: ["string", "null"]
+          maxLength: 1500
+    MasjidProfileImageUpload:
+      type: object
+      properties:
+        file:
+          type: string
+          description: JPEG, PNG, or WebP image, maximum 5 MB.
+      required: [file]
 

@@ -30,6 +30,7 @@ import {
 } from '../../lib/object-storage'
 import { sendTransactionalEmail } from '../../lib/email'
 import { toPublicEvent } from '../../lib/event-images'
+import { MAX_MASJID_IMAGE_BYTES, MasjidImageValidationError, storeMasjidImage } from '../../lib/masjid-images'
 
 const createMasjidSchema = z.object({
   name: z.string().min(3).max(200),
@@ -53,7 +54,7 @@ const prayerTimesSchema = z.object({
   maghrib: z.object({ adhan: z.string().min(4), jamaat: z.string().min(4) }),
   isha: z.object({ adhan: z.string().min(4), jamaat: z.string().min(4) }),
   jummah: z.object({ khutbah: z.string().min(4), jamaat: z.string().min(4) }),
-  method: z.string().optional(),
+  method: z.string().max(160).optional(),
 })
 
 const paymentMethodSchema = z.object({
@@ -74,6 +75,55 @@ const paymentMethodSchema = z.object({
 const masjidInvitationSchema = z.object({
   email: z.string().email().max(255),
 })
+
+const masjidProfileUpdateSchema = z
+  .object({
+    name: z.string().trim().min(3).max(200).optional(),
+    country: z.string().trim().min(2).max(80).optional(),
+    city: z.string().trim().min(2).max(120).optional(),
+    address: z.string().trim().min(5).max(500).optional(),
+    lat: z.number().min(-90).max(90).optional(),
+    lng: z.number().min(-180).max(180).optional(),
+    timezone: z
+      .string()
+      .trim()
+      .min(2)
+      .max(64)
+      .refine((value) => {
+        try {
+          new Intl.DateTimeFormat('en-US', { timeZone: value })
+          return true
+        } catch {
+          return false
+        }
+      }, 'Use a valid IANA timezone such as Asia/Kolkata.')
+      .optional(),
+    phone: z.string().trim().max(40).nullable().optional(),
+    whatsapp: z.string().trim().max(40).nullable().optional(),
+    email: z.string().trim().email().max(255).nullable().optional(),
+    description: z.string().trim().max(1500).nullable().optional(),
+  })
+  .strict()
+  .refine((body) => Object.values(body).some((value) => value !== undefined), {
+    message: 'Change at least one profile field.',
+  })
+  .superRefine((body, context) => {
+    if ((body.lat === undefined) !== (body.lng === undefined)) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Update latitude and longitude together.',
+        path: ['lat'],
+      })
+    }
+  })
+
+function canManageMasjid(role: string | null | undefined): boolean {
+  return role === 'owner' || role === 'manager'
+}
+
+function masjidImageUrl(masjidId: string, updatedAt: Date | null): string {
+  return `/api/v1/masjids/${masjidId}/image?v=${updatedAt?.getTime() ?? 0}`
+}
 
 function toSlug(name: string, city: string): string {
   const base = `${name}-${city}`
@@ -214,6 +264,7 @@ export function registerMasjidRoutes(app: Hono) {
 
     const webSession = await getSession(c, 'web')
     let isMember = false
+    let memberRole: string | null = null
     if (webSession) {
       const [member] = await db
         .select()
@@ -221,7 +272,9 @@ export function registerMasjidRoutes(app: Hono) {
         .where(and(eq(masjidMembers.userId, webSession.userId), eq(masjidMembers.masjidId, masjid.id)))
         .limit(1)
       isMember = Boolean(member)
+      memberRole = member?.role ?? null
     }
+    const canManage = canManageMasjid(memberRole)
 
     const strips = await getProgramNightStrips([masjid.id])
     const nightStrip = strips.get(masjid.id) ?? null
@@ -229,7 +282,11 @@ export function registerMasjidRoutes(app: Hono) {
     const masjidEvents = await db
       .select()
       .from(events)
-      .where(eq(events.masjidId, masjid.id))
+      .where(
+        canManage
+          ? eq(events.masjidId, masjid.id)
+          : and(eq(events.masjidId, masjid.id), eq(events.status, 'active')),
+      )
       .orderBy(desc(events.createdAt))
     const funding = await getEventFundingSummaries(masjidEvents.map((event) => event.id))
     const publicMasjidEvents = masjidEvents.map((event) => ({
@@ -245,11 +302,11 @@ export function registerMasjidRoutes(app: Hono) {
 
     // Rule: Changing a payment method hides payments until an admin re-approves.
     const hasPendingPaymentChange = allMethods.some((pm) => pm.status === 'pending')
-    const publicPaymentMethods = hasPendingPaymentChange
+    const publicPaymentMethods = hasPendingPaymentChange || masjid.status !== 'verified'
       ? []
       : allMethods.filter((pm) => pm.status === 'verified')
 
-    const [latestCase] = isMember
+    const [latestCase] = canManage
       ? await db
           .select()
           .from(verificationCases)
@@ -259,7 +316,7 @@ export function registerMasjidRoutes(app: Hono) {
       : []
 
     // Rule: Masjid phone and WhatsApp are hidden until the masjid is verified.
-    const canSeeContact = masjid.status === 'verified' || isMember
+    const canSeeContact = masjid.status === 'verified' || canManage
 
     return ok(c, {
       masjid: {
@@ -275,6 +332,9 @@ export function registerMasjidRoutes(app: Hono) {
         timezone: masjid.timezone,
         status: masjid.status,
         verified: masjid.status === 'verified',
+        imageUrl: masjid.profileImageKey
+          ? masjidImageUrl(masjid.id, masjid.profileImageUpdatedAt)
+          : null,
         phone: canSeeContact ? masjid.phone : null,
         whatsapp: canSeeContact ? masjid.whatsapp : null,
         email: canSeeContact ? masjid.email : null,
@@ -283,11 +343,338 @@ export function registerMasjidRoutes(app: Hono) {
       },
       nightStrip,
       events: publicMasjidEvents,
-      paymentMethods: isMember ? allMethods : publicPaymentMethods,
-      paymentsPausedForReview: hasPendingPaymentChange,
+      paymentMethods: canManage ? allMethods : publicPaymentMethods,
       isMember,
-      verificationCase: isMember ? latestCase ?? null : null,
+      verificationCase: canManage ? latestCase ?? null : null,
+      canManage,
+      paymentsPausedForReview: hasPendingPaymentChange || masjid.status !== 'verified',
     })
+  })
+
+  // Update profile fields. Identity, location, and public contact edits re-open
+  // the existing verification case and pause public contact/payment details.
+  app.patch('/v1/masjids/:id/profile', async (c) => {
+    const session = await getSession(c, 'web')
+    if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in required.', 401)
+
+    const parsedMasjidId = z.string().uuid().safeParse(c.req.param('id'))
+    if (!parsedMasjidId.success) return fail(c, 'VALIDATION_ERROR', 'Invalid masjid ID.', 400)
+    const masjidId = parsedMasjidId.data
+    const [member] = await db
+      .select({ role: masjidMembers.role })
+      .from(masjidMembers)
+      .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, masjidId)))
+      .limit(1)
+    if (!canManageMasjid(member?.role)) {
+      return fail(c, 'FORBIDDEN', 'Masjid owner or manager role required.', 403)
+    }
+
+    const [existing] = await db.select().from(masjids).where(eq(masjids.id, masjidId)).limit(1)
+    if (!existing) return fail(c, 'NOT_FOUND', 'Masjid not found.', 404)
+    if (existing.status === 'suspended') {
+      return fail(c, 'MASJID_SUSPENDED', 'Contact OMN support before changing a suspended profile.', 409)
+    }
+
+    const body = await c.req.json().catch(() => null)
+    const parsed = masjidProfileUpdateSchema.safeParse(body)
+    if (!parsed.success) {
+      return fail(c, 'VALIDATION_ERROR', 'Check the profile details and try again.', 400, parsed.error.flatten())
+    }
+
+    const changedFields = (Object.keys(parsed.data) as (keyof typeof parsed.data)[]).filter(
+      (key) => parsed.data[key] !== undefined && !Object.is(parsed.data[key], existing[key]),
+    )
+    if (changedFields.length === 0) {
+      return fail(c, 'NO_PROFILE_CHANGES', 'The profile already has these values.', 400)
+    }
+
+    const verificationSensitiveFields = new Set([
+      'name',
+      'country',
+      'city',
+      'address',
+      'lat',
+      'lng',
+      'timezone',
+      'phone',
+      'whatsapp',
+      'email',
+    ])
+    const requiresReview = changedFields.some((key) => verificationSensitiveFields.has(key))
+    const now = new Date()
+
+    const updated = await db.transaction(async (tx) => {
+      const [saved] = await tx
+        .update(masjids)
+        .set({
+          ...parsed.data,
+          ...(requiresReview ? { status: 'pending' } : {}),
+          updatedAt: now,
+        })
+        .where(eq(masjids.id, masjidId))
+        .returning()
+      if (!saved) throw new Error('Masjid profile could not be saved.')
+
+      if (requiresReview) {
+        const [latestCase] = await tx
+          .select()
+          .from(verificationCases)
+          .where(eq(verificationCases.masjidId, masjidId))
+          .orderBy(desc(verificationCases.createdAt))
+          .limit(1)
+
+        if (latestCase) {
+          await tx
+            .update(verificationCases)
+            .set({
+              status: 'submitted',
+              submittedAt: now,
+              reviewedBy: null,
+              reviewedAt: null,
+              rejectionReason: null,
+              updatedAt: now,
+            })
+            .where(eq(verificationCases.id, latestCase.id))
+        } else {
+          await tx.insert(verificationCases).values({
+            masjidId,
+            status: 'submitted',
+            submittedAt: now,
+            updatedAt: now,
+          })
+        }
+      }
+
+      return saved
+    })
+
+    await writeAuditLog({
+      actorId: session.userId,
+      actorEmail: session.email,
+      action: requiresReview ? 'masjid.profile_submitted_for_review' : 'masjid.profile_updated',
+      entityType: 'masjid',
+      entityId: masjidId,
+      before: { changedFields, status: existing.status },
+      after: {
+        changedFields,
+        status: updated.status,
+        verificationReviewRequired: requiresReview,
+      },
+    })
+
+    return ok(c, {
+      masjid: {
+        id: updated.id,
+        slug: updated.slug,
+        name: updated.name,
+        country: updated.country,
+        city: updated.city,
+        address: updated.address,
+        lat: updated.lat,
+        lng: updated.lng,
+        timezone: updated.timezone,
+        phone: updated.phone,
+        whatsapp: updated.whatsapp,
+        email: updated.email,
+        description: updated.description,
+        status: updated.status,
+        imageUrl: updated.profileImageKey
+          ? masjidImageUrl(updated.id, updated.profileImageUpdatedAt)
+          : null,
+      },
+      verificationReviewRequired: requiresReview,
+    })
+  })
+
+  app.get('/v1/masjids/:id/image', async (c) => {
+    const parsedId = z.string().uuid().safeParse(c.req.param('id'))
+    if (!parsedId.success) return fail(c, 'NOT_FOUND', 'Masjid image not found.', 404)
+    const masjidId = parsedId.data
+    const [masjid] = await db
+      .select({
+        status: masjids.status,
+        imageKey: masjids.profileImageKey,
+        imageMimeType: masjids.profileImageMimeType,
+        imageSizeBytes: masjids.profileImageSizeBytes,
+      })
+      .from(masjids)
+      .where(eq(masjids.id, masjidId))
+      .limit(1)
+    if (
+      !masjid ||
+      masjid.status === 'suspended' ||
+      !masjid.imageKey?.startsWith(`masjid-images/${masjidId}/`) ||
+      !masjid.imageMimeType ||
+      !['image/jpeg', 'image/png', 'image/webp'].includes(masjid.imageMimeType)
+    ) {
+      return fail(c, 'NOT_FOUND', 'Masjid image not found.', 404)
+    }
+
+    try {
+      const bytes = await getPrivateObject(masjid.imageKey)
+      const responseBody = new Uint8Array(bytes.byteLength)
+      responseBody.set(bytes)
+      return c.body(responseBody, 200, {
+        'Content-Type': masjid.imageMimeType,
+        'Content-Length': String(bytes.byteLength),
+        'Cache-Control': 'public, max-age=31536000, immutable',
+        'X-Content-Type-Options': 'nosniff',
+        'Cross-Origin-Resource-Policy': 'same-origin',
+      })
+    } catch (error) {
+      if (error instanceof ObjectStorageConfigurationError) {
+        return fail(c, 'STORAGE_NOT_CONFIGURED', error.message, 503)
+      }
+      logger.error({ errorName: errorName(error), masjidId }, 'Masjid profile image could not be loaded')
+      return fail(c, 'STORAGE_ERROR', 'Masjid image is temporarily unavailable.', 502)
+    }
+  })
+
+  app.post(
+    '/v1/masjids/:id/profile-image',
+    bodyLimit({
+      maxSize: MAX_MASJID_IMAGE_BYTES + 64 * 1024,
+      onError: (c) => fail(c, 'FILE_TOO_LARGE', 'Choose a profile image under 5 MB.', 413),
+    }),
+    async (c) => {
+      const session = await getSession(c, 'web')
+      if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in required.', 401)
+
+      const parsedMasjidId = z.string().uuid().safeParse(c.req.param('id'))
+      if (!parsedMasjidId.success) return fail(c, 'VALIDATION_ERROR', 'Invalid masjid ID.', 400)
+      const masjidId = parsedMasjidId.data
+      const [member] = await db
+        .select({ role: masjidMembers.role })
+        .from(masjidMembers)
+        .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, masjidId)))
+        .limit(1)
+      if (!canManageMasjid(member?.role)) {
+        return fail(c, 'FORBIDDEN', 'Masjid owner or manager role required.', 403)
+      }
+
+      const form = await c.req.formData().catch(() => null)
+      const file = form?.get('file')
+      if (!file || typeof file === 'string' || typeof file.arrayBuffer !== 'function') {
+        return fail(c, 'VALIDATION_ERROR', 'Choose a JPEG, PNG, or WebP profile image.', 400)
+      }
+
+      const [existing] = await db.select().from(masjids).where(eq(masjids.id, masjidId)).limit(1)
+      if (!existing) return fail(c, 'NOT_FOUND', 'Masjid not found.', 404)
+
+      let storedImage: Awaited<ReturnType<typeof storeMasjidImage>>
+      try {
+        storedImage = await storeMasjidImage(masjidId, file)
+      } catch (error) {
+        if (error instanceof MasjidImageValidationError) {
+          const code = error.status === 413 ? 'FILE_TOO_LARGE' : 'INVALID_IMAGE'
+          return fail(c, code, error.message, error.status)
+        }
+        if (error instanceof ObjectStorageConfigurationError) {
+          return fail(c, 'STORAGE_NOT_CONFIGURED', error.message, 503)
+        }
+        logger.error({ errorName: errorName(error), masjidId }, 'Masjid profile image upload failed')
+        return fail(c, 'STORAGE_ERROR', 'Could not store the profile image.', 502)
+      }
+
+      try {
+        const [updated] = await db
+          .update(masjids)
+          .set({
+            profileImageKey: storedImage.key,
+            profileImageMimeType: storedImage.mimeType,
+            profileImageSizeBytes: storedImage.sizeBytes,
+            profileImageUpdatedAt: storedImage.updatedAt,
+            updatedAt: new Date(),
+          })
+          .where(eq(masjids.id, masjidId))
+          .returning()
+        if (!updated) throw new Error('Masjid profile could not be updated.')
+      } catch (error) {
+        try {
+          await deletePrivateObject(storedImage.key)
+        } catch (cleanupError) {
+          logger.warn({ errorName: errorName(cleanupError), masjidId }, 'Unattached profile image cleanup failed')
+        }
+        throw error
+      }
+
+      if (existing.profileImageKey?.startsWith(`masjid-images/${masjidId}/`)) {
+        try {
+          await deletePrivateObject(existing.profileImageKey)
+        } catch (error) {
+          logger.warn({ errorName: errorName(error), masjidId }, 'Replaced profile image cleanup failed')
+        }
+      }
+
+      await writeAuditLog({
+        actorId: session.userId,
+        actorEmail: session.email,
+        action: 'masjid.profile_image_uploaded',
+        entityType: 'masjid',
+        entityId: masjidId,
+        before: { hasProfileImage: Boolean(existing.profileImageKey) },
+        after: { hasProfileImage: true, mimeType: storedImage.mimeType, sizeBytes: storedImage.sizeBytes },
+      })
+
+      return ok(c, {
+        imageUrl: masjidImageUrl(masjidId, storedImage.updatedAt),
+        sizeBytes: storedImage.sizeBytes,
+      })
+    },
+  )
+
+  app.delete('/v1/masjids/:id/profile-image', async (c) => {
+    const session = await getSession(c, 'web')
+    if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in required.', 401)
+
+    const parsedMasjidId = z.string().uuid().safeParse(c.req.param('id'))
+    if (!parsedMasjidId.success) return fail(c, 'VALIDATION_ERROR', 'Invalid masjid ID.', 400)
+    const masjidId = parsedMasjidId.data
+    const [member] = await db
+      .select({ role: masjidMembers.role })
+      .from(masjidMembers)
+      .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, masjidId)))
+      .limit(1)
+    if (!canManageMasjid(member?.role)) {
+      return fail(c, 'FORBIDDEN', 'Masjid owner or manager role required.', 403)
+    }
+
+    const [existing] = await db.select().from(masjids).where(eq(masjids.id, masjidId)).limit(1)
+    if (!existing) return fail(c, 'NOT_FOUND', 'Masjid not found.', 404)
+    if (!existing.profileImageKey) {
+      return fail(c, 'NOT_FOUND', 'This masjid has no profile image.', 404)
+    }
+
+    await db
+      .update(masjids)
+      .set({
+        profileImageKey: null,
+        profileImageMimeType: null,
+        profileImageSizeBytes: null,
+        profileImageUpdatedAt: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(masjids.id, masjidId))
+
+    try {
+      if (existing.profileImageKey.startsWith(`masjid-images/${masjidId}/`)) {
+        await deletePrivateObject(existing.profileImageKey)
+      }
+    } catch (error) {
+      logger.warn({ errorName: errorName(error), masjidId }, 'Removed profile image cleanup failed')
+    }
+
+    await writeAuditLog({
+      actorId: session.userId,
+      actorEmail: session.email,
+      action: 'masjid.profile_image_removed',
+      entityType: 'masjid',
+      entityId: masjidId,
+      before: { hasProfileImage: true },
+      after: { hasProfileImage: false },
+    })
+
+    return ok(c, { removed: true })
   })
 
   // Create new masjid + verification case (requires signed-in manager)
@@ -566,7 +953,7 @@ export function registerMasjidRoutes(app: Hono) {
       .from(masjidMembers)
       .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, masjidId)))
       .limit(1)
-    if (!member || member.role === 'volunteer') {
+    if (!canManageMasjid(member?.role)) {
       return fail(c, 'FORBIDDEN', 'Manager or owner role required.', 403)
     }
 
@@ -576,11 +963,28 @@ export function registerMasjidRoutes(app: Hono) {
       return fail(c, 'VALIDATION_ERROR', 'Invalid prayer times format.', 400)
     }
 
+    const [existing] = await db
+      .select({ prayerTimes: masjids.prayerTimes })
+      .from(masjids)
+      .where(eq(masjids.id, masjidId))
+      .limit(1)
+    if (!existing) return fail(c, 'NOT_FOUND', 'Masjid not found.', 404)
+
     const [updated] = await db
       .update(masjids)
       .set({ prayerTimes: parsed.data, updatedAt: new Date() })
       .where(eq(masjids.id, masjidId))
       .returning()
+
+    await writeAuditLog({
+      actorId: session.userId,
+      actorEmail: session.email,
+      action: 'masjid.prayer_times_updated',
+      entityType: 'masjid',
+      entityId: masjidId,
+      before: existing.prayerTimes,
+      after: updated?.prayerTimes,
+    })
 
     return ok(c, { masjid: updated })
   })
@@ -596,8 +1000,8 @@ export function registerMasjidRoutes(app: Hono) {
       .from(masjidMembers)
       .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, masjidId)))
       .limit(1)
-    if (!member || member.role !== 'owner') {
-      return fail(c, 'FORBIDDEN', 'Only the masjid owner can change payment methods.', 403)
+    if (!canManageMasjid(member?.role)) {
+      return fail(c, 'FORBIDDEN', 'Masjid owner or manager role required.', 403)
     }
 
     const body = await c.req.json().catch(() => null)
@@ -640,7 +1044,7 @@ export function registerMasjidRoutes(app: Hono) {
       .from(masjidMembers)
       .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, masjidId)))
       .limit(1)
-    if (!member || member.role === 'volunteer') {
+    if (!canManageMasjid(member?.role)) {
       return fail(c, 'FORBIDDEN', 'Manager or owner role required.', 403)
     }
 
@@ -697,7 +1101,7 @@ export function registerMasjidRoutes(app: Hono) {
         .from(masjidMembers)
         .where(and(eq(masjidMembers.userId, webSession.userId), eq(masjidMembers.masjidId, masjidId)))
         .limit(1)
-      if (!member || member.role === 'volunteer') {
+      if (!canManageMasjid(member?.role)) {
         return fail(c, 'FORBIDDEN', 'Manager or owner role required.', 403)
       }
     }
@@ -753,7 +1157,7 @@ export function registerMasjidRoutes(app: Hono) {
       .from(masjidMembers)
       .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, masjidId)))
       .limit(1)
-    if (!member || member.role === 'volunteer') {
+    if (!canManageMasjid(member?.role)) {
       return fail(c, 'FORBIDDEN', 'Manager or owner role required.', 403)
     }
 
@@ -968,7 +1372,7 @@ export function registerMasjidRoutes(app: Hono) {
       .from(masjidMembers)
       .where(and(eq(masjidMembers.userId, session.userId), eq(masjidMembers.masjidId, masjidId)))
       .limit(1)
-    if (!member || member.role === 'volunteer') {
+    if (!canManageMasjid(member?.role)) {
       return fail(c, 'FORBIDDEN', 'Manager or owner role required.', 403)
     }
 

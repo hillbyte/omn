@@ -114,6 +114,98 @@ export const GetMasjidVerificationDocumentFileResponse = zod.unknown()
 
 
 /**
+ * Changes to identity, location, and public contact details re-open staff verification and pause public payments.
+ * @summary Update masjid profile details
+ */
+export const UpdateMasjidProfileParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const updateMasjidProfileBodyNameMin = 3;
+export const updateMasjidProfileBodyNameMax = 200;
+
+export const updateMasjidProfileBodyCountryMin = 2;
+export const updateMasjidProfileBodyCountryMax = 80;
+
+export const updateMasjidProfileBodyCityMin = 2;
+export const updateMasjidProfileBodyCityMax = 120;
+
+export const updateMasjidProfileBodyAddressMin = 5;
+export const updateMasjidProfileBodyAddressMax = 500;
+
+export const updateMasjidProfileBodyLatMin = -90;
+export const updateMasjidProfileBodyLatMax = 90;
+
+export const updateMasjidProfileBodyLngMin = -180;
+export const updateMasjidProfileBodyLngMax = 180;
+
+export const updateMasjidProfileBodyTimezoneMin = 2;
+export const updateMasjidProfileBodyTimezoneMax = 64;
+
+export const updateMasjidProfileBodyPhoneMax = 40;
+
+export const updateMasjidProfileBodyWhatsappMax = 40;
+
+export const updateMasjidProfileBodyEmailMax = 255;
+
+export const updateMasjidProfileBodyDescriptionMax = 1500;
+
+
+
+export const UpdateMasjidProfileBody = zod.object({
+  "name": zod.string().min(updateMasjidProfileBodyNameMin).max(updateMasjidProfileBodyNameMax).optional(),
+  "country": zod.string().min(updateMasjidProfileBodyCountryMin).max(updateMasjidProfileBodyCountryMax).optional(),
+  "city": zod.string().min(updateMasjidProfileBodyCityMin).max(updateMasjidProfileBodyCityMax).optional(),
+  "address": zod.string().min(updateMasjidProfileBodyAddressMin).max(updateMasjidProfileBodyAddressMax).optional(),
+  "lat": zod.number().min(updateMasjidProfileBodyLatMin).max(updateMasjidProfileBodyLatMax).optional(),
+  "lng": zod.number().min(updateMasjidProfileBodyLngMin).max(updateMasjidProfileBodyLngMax).optional(),
+  "timezone": zod.string().min(updateMasjidProfileBodyTimezoneMin).max(updateMasjidProfileBodyTimezoneMax).optional(),
+  "phone": zod.string().max(updateMasjidProfileBodyPhoneMax).nullish(),
+  "whatsapp": zod.string().max(updateMasjidProfileBodyWhatsappMax).nullish(),
+  "email": zod.email().max(updateMasjidProfileBodyEmailMax).nullish(),
+  "description": zod.string().max(updateMasjidProfileBodyDescriptionMax).nullish()
+})
+
+export const UpdateMasjidProfileResponse = zod.unknown()
+
+
+/**
+ * Resolves only the image key stored on the masjid row; verification documents remain private.
+ * @summary Serve the current masjid profile image
+ */
+export const GetPublicMasjidProfileImageParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const GetPublicMasjidProfileImageResponse = zod.unknown()
+
+
+/**
+ * Owner or manager upload to private storage; image bytes are served through a database-validated route.
+ * @summary Upload or replace the profile image
+ */
+export const UploadMasjidProfileImageParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const UploadMasjidProfileImageBody = zod.object({
+  "file": zod.string().describe('JPEG, PNG, or WebP image, maximum 5 MB.')
+})
+
+export const UploadMasjidProfileImageResponse = zod.unknown()
+
+
+/**
+ * @summary Remove the current profile image
+ */
+export const RemoveMasjidProfileImageParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const RemoveMasjidProfileImageResponse = zod.unknown()
+
+
+/**
  * @summary List public masjid needs and events
  */
 export const ListCommunityEventsQueryParams = zod.object({
@@ -200,6 +292,17 @@ export const UpdateCommunityEventResponse = zod.unknown()
 
 
 /**
+ * Removes it from public pages while preserving giving records and keeping its image private.
+ * @summary Archive a need or event
+ */
+export const ArchiveCommunityEventParams = zod.object({
+  "id": zod.uuid()
+})
+
+export const ArchiveCommunityEventResponse = zod.unknown()
+
+
+/**
  * Serves only the image associated with this active event; verification files remain private.
  * @summary View a public event image
  */
@@ -208,3 +311,5 @@ export const GetPublicEventImageParams = zod.object({
 })
 
 export const GetPublicEventImageResponse = zod.unknown()
+
+

@@ -10,6 +10,7 @@ import {
   fundPrograms,
   masjidMembers,
   masjids,
+  paymentMethods,
 } from '@workspace/db'
 import { ok, fail } from '../../lib/response'
 import { getSession } from '../../lib/auth'
@@ -72,6 +73,36 @@ export function registerClaimRoutes(app: Hono) {
           throw new Error('NOT_FOUND')
         }
 
+        const [fundContext] = await tx
+          .select({
+            masjidId: fundPrograms.masjidId,
+            eventStatus: events.status,
+            masjidStatus: masjids.status,
+          })
+          .from(fundDays)
+          .innerJoin(fundPrograms, eq(fundDays.programId, fundPrograms.id))
+          .innerJoin(events, eq(fundPrograms.eventId, events.id))
+          .innerJoin(masjids, eq(fundPrograms.masjidId, masjids.id))
+          .where(eq(fundDays.id, d.fundDayId))
+          .limit(1)
+        if (!fundContext || fundContext.eventStatus !== 'active' || fundContext.masjidStatus === 'suspended') {
+          throw new Error('FUNDING_UNAVAILABLE')
+        }
+
+        if (d.kind === 'money') {
+          if (fundContext.masjidStatus !== 'verified') throw new Error('PAYMENTS_UNAVAILABLE')
+          const methods = await tx
+            .select({ status: paymentMethods.status })
+            .from(paymentMethods)
+            .where(eq(paymentMethods.masjidId, fundContext.masjidId))
+          if (methods.some((method) => method.status === 'pending')) {
+            throw new Error('PAYMENTS_PAUSED')
+          }
+          if (!methods.some((method) => method.status === 'verified')) {
+            throw new Error('PAYMENT_METHOD_UNAVAILABLE')
+          }
+        }
+
         const existingClaims = await tx
           .select()
           .from(claims)
@@ -130,6 +161,18 @@ export function registerClaimRoutes(app: Hono) {
       const msg = err instanceof Error ? err.message : 'Claim failed'
       if (msg === 'NOT_FOUND') {
         return fail(c, 'NOT_FOUND', 'Selected night was not found.', 404)
+      }
+      if (msg === 'FUNDING_UNAVAILABLE') {
+        return fail(c, 'NOT_FOUND', 'This event is no longer accepting new claims.', 404)
+      }
+      if (msg === 'PAYMENTS_UNAVAILABLE') {
+        return fail(c, 'PAYMENTS_UNAVAILABLE', 'This masjid must complete verification before accepting money.', 409)
+      }
+      if (msg === 'PAYMENTS_PAUSED') {
+        return fail(c, 'PAYMENTS_PAUSED', 'Payment details are under staff review. Try again after re-approval.', 409)
+      }
+      if (msg === 'PAYMENT_METHOD_UNAVAILABLE') {
+        return fail(c, 'PAYMENT_METHOD_UNAVAILABLE', 'This masjid has no approved payment method available.', 409)
       }
       if (msg.startsWith('OVERBOOKED:')) {
         return fail(c, 'OVERBOOKED', msg.slice('OVERBOOKED:'.length), 409)

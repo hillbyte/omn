@@ -72,7 +72,7 @@
   let eventContributions = $state<EventContributionRow[]>([])
   let reviewingContributionId = $state('')
 
-  let tab = $state<'inbox' | 'fund' | 'documents' | 'prayers' | 'payments' | 'team' | 'register'>('inbox')
+  let tab = $state<'inbox' | 'fund' | 'profile' | 'documents' | 'prayers' | 'payments' | 'team' | 'register'>('inbox')
   let authMode = $state<'login' | 'register'>('login')
   let email = $state('')
   let password = $state('')
@@ -123,6 +123,22 @@
   let pmAccountNumber = $state('')
   let pmIfsc = $state('')
 
+  let profileName = $state('')
+  let profileCountry = $state('')
+  let profileCity = $state('')
+  let profileAddress = $state('')
+  let profileLat = $state(0)
+  let profileLng = $state(0)
+  let profileTimezone = $state('Asia/Kolkata')
+  let profilePhone = $state('')
+  let profileWhatsapp = $state('')
+  let profileEmail = $state('')
+  let profileDescription = $state('')
+  let profileImageFile = $state<File | null>(null)
+  let profileImageName = $state('')
+  let profileSaving = $state(false)
+  let profileImageSaving = $state(false)
+
   // Register new masjid wizard (OpenStreetMap pin picker)
   let newName = $state('')
   let newCity = $state('Bengaluru')
@@ -144,6 +160,35 @@
   let registrationSummary = $state<{ name: string; status: string; submittedAt: string } | null>(null)
 
   const registerSteps = ['Masjid details', 'Location', 'Contact & payment', 'Review']
+
+  function canManageMasjid(role: string | undefined): boolean {
+    return role === 'owner' || role === 'manager'
+  }
+
+  function syncProfileDraft() {
+    const masjid = masjidDetail?.masjid
+    if (!masjid) return
+    profileName = masjid.name ?? ''
+    profileCountry = masjid.country ?? ''
+    profileCity = masjid.city ?? ''
+    profileAddress = masjid.address ?? ''
+    profileLat = Number(masjid.lat ?? 0)
+    profileLng = Number(masjid.lng ?? 0)
+    profileTimezone = masjid.timezone ?? 'Asia/Kolkata'
+    profilePhone = masjid.phone ?? ''
+    profileWhatsapp = masjid.whatsapp ?? ''
+    profileEmail = masjid.email ?? ''
+    profileDescription = masjid.description ?? ''
+    profileImageFile = null
+    profileImageName = ''
+  }
+
+  function hasActiveEventPosts(): boolean {
+    return (
+      Array.isArray(masjidDetail?.events) &&
+      masjidDetail.events.some((event: { status: string }) => event.status === 'active')
+    )
+  }
 
   function validateRegisterStep(step = registerStep) {
     registerIssue = ''
@@ -259,9 +304,8 @@
         tab = 'register'
         return
       }
-      if (!selectedMasjid || !managed.some((m) => m.masjidId === selectedMasjid?.masjidId)) {
-        selectedMasjid = managed[0]!
-      }
+      selectedMasjid =
+        managed.find((m) => m.masjidId === selectedMasjid?.masjidId) ?? managed[0] ?? null
       if (selectedMasjid) {
         await loadMasjidWorkspace(selectedMasjid)
       }
@@ -274,19 +318,22 @@
     const [detailRes, claimsRes, docsRes, invitationsRes, contributionsRes] = await Promise.all([
       apiFetch<any>(`/v1/masjids/${m.slug}`),
       apiFetch<{ claims: InboxClaim[] }>(`/v1/masjids/${m.masjidId}/claims`),
-      apiFetch<{ verificationCase: { status: string } | null; documents: typeof docs }>(
-        `/v1/masjids/${m.masjidId}/documents`,
-      ),
+      canManageMasjid(m.role)
+        ? apiFetch<{ verificationCase: { status: string } | null; documents: typeof docs }>(
+            `/v1/masjids/${m.masjidId}/documents`,
+          )
+        : Promise.resolve({ data: { verificationCase: null, documents: [] as typeof docs } }),
       m.role === 'owner'
         ? apiFetch<{ invitations: TeamInvitation[] }>(`/v1/masjids/${m.masjidId}/invitations`)
         : Promise.resolve({ data: { invitations: [] as TeamInvitation[] } }),
-      m.role === 'volunteer'
+      !canManageMasjid(m.role)
         ? Promise.resolve({ data: { contributions: [] as EventContributionRow[] } })
         : apiFetch<{ contributions: EventContributionRow[] }>(
             `/v1/masjids/${m.masjidId}/event-contributions`,
           ),
     ])
     masjidDetail = detailRes.data
+    syncProfileDraft()
     inbox = claimsRes.data.claims
     docs = docsRes.data.documents
     vCaseStatus = docsRes.data.verificationCase?.status ?? m.status
@@ -300,7 +347,12 @@
 
     closeDocumentPreview()
     selectedMasjid = nextMasjid
-    if (tab === 'team' && nextMasjid.role !== 'owner') tab = 'inbox'
+    if (
+      !canManageMasjid(nextMasjid.role) &&
+      ['team', 'profile', 'fund', 'documents', 'prayers', 'payments'].includes(tab)
+    ) {
+      tab = 'inbox'
+    }
     errorMsg = ''
     statusMsg = ''
     try {
@@ -561,6 +613,25 @@
     }
   }
 
+  async function archiveEvent(ev: { id: string; title: string }) {
+    if (!selectedMasjid || !canManageMasjid(selectedMasjid.role)) return
+    const confirmed = window.confirm(
+      `Archive “${ev.title}”? It will disappear from public pages. Giving history will be kept, and its private image will no longer be served publicly.`,
+    )
+    if (!confirmed) return
+
+    errorMsg = ''
+    statusMsg = ''
+    try {
+      await apiFetch(`/v1/events/${ev.id}`, { method: 'DELETE' })
+      if (editingEventId === ev.id) resetEventForm()
+      statusMsg = 'Event archived from public pages. Giving history was preserved.'
+      await loadMasjidWorkspace(selectedMasjid)
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : 'Could not archive this event.'
+    }
+  }
+
   function resetEventForm() {
     editingEventId = ''
     evTitle = ''
@@ -652,17 +723,124 @@
 
   async function savePrayerTimes(e: SubmitEvent) {
     e.preventDefault()
-    if (!selectedMasjid || !masjidDetail) return
-    await apiFetch(`/v1/masjids/${selectedMasjid.masjidId}/prayer-times`, {
-      method: 'PATCH',
-      body: JSON.stringify(masjidDetail.masjid.prayerTimes),
-    })
-    statusMsg = 'Prayer times updated.'
+    if (!selectedMasjid || !masjidDetail || !canManageMasjid(selectedMasjid.role)) return
+    errorMsg = ''
+    statusMsg = ''
+    try {
+      await apiFetch(`/v1/masjids/${selectedMasjid.masjidId}/prayer-times`, {
+        method: 'PATCH',
+        body: JSON.stringify(masjidDetail.masjid.prayerTimes),
+      })
+      statusMsg = 'Prayer times updated.'
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : 'Could not save prayer times.'
+    }
+  }
+
+  async function saveMasjidProfile(e: SubmitEvent) {
+    e.preventDefault()
+    if (!selectedMasjid || !canManageMasjid(selectedMasjid.role)) return
+    errorMsg = ''
+    statusMsg = ''
+    profileSaving = true
+    try {
+      const res = await apiFetch<{ verificationReviewRequired: boolean }>(
+        `/v1/masjids/${selectedMasjid.masjidId}/profile`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({
+            name: profileName.trim(),
+            country: profileCountry.trim(),
+            city: profileCity.trim(),
+            address: profileAddress.trim(),
+            lat: Number(profileLat),
+            lng: Number(profileLng),
+            timezone: profileTimezone.trim(),
+            phone: profilePhone.trim() || null,
+            whatsapp: profileWhatsapp.trim() || null,
+            email: profileEmail.trim() || null,
+            description: profileDescription.trim() || null,
+          }),
+        },
+      )
+      statusMsg = res.data.verificationReviewRequired
+        ? 'Profile saved and sent back for OMN review. Public contact and payment details are paused until approval.'
+        : 'Masjid profile saved.'
+      await loadSession()
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : 'Could not save the masjid profile.'
+    } finally {
+      profileSaving = false
+    }
+  }
+
+  function pickProfileImage(e: Event) {
+    const input = e.currentTarget as HTMLInputElement
+    const file = input.files?.[0]
+    if (!file) return
+    if (
+      !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
+      file.size < 1 ||
+      file.size > 5 * 1024 * 1024
+    ) {
+      errorMsg = 'Choose a non-empty JPG, PNG, or WebP image (5 MB or smaller).'
+      input.value = ''
+      profileImageFile = null
+      profileImageName = ''
+      return
+    }
+    errorMsg = ''
+    profileImageFile = file
+    profileImageName = file.name
+  }
+
+  async function uploadProfileImage() {
+    if (!selectedMasjid || !profileImageFile || !canManageMasjid(selectedMasjid.role)) return
+    errorMsg = ''
+    statusMsg = ''
+    profileImageSaving = true
+    try {
+      const form = new FormData()
+      form.append('file', profileImageFile)
+      await apiFetch(`/v1/masjids/${selectedMasjid.masjidId}/profile-image`, {
+        method: 'POST',
+        body: form,
+      })
+      profileImageFile = null
+      profileImageName = ''
+      const input = document.getElementById('profile-image') as HTMLInputElement | null
+      if (input) input.value = ''
+      statusMsg = 'Masjid profile image uploaded.'
+      await loadMasjidWorkspace(selectedMasjid)
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : 'Could not upload the profile image.'
+    } finally {
+      profileImageSaving = false
+    }
+  }
+
+  async function removeProfileImage() {
+    if (!selectedMasjid || !canManageMasjid(selectedMasjid.role)) return
+    if (!window.confirm('Remove this profile image from the masjid page?')) return
+    errorMsg = ''
+    statusMsg = ''
+    profileImageSaving = true
+    try {
+      await apiFetch(`/v1/masjids/${selectedMasjid.masjidId}/profile-image`, {
+        method: 'DELETE',
+      })
+      statusMsg = 'Masjid profile image removed.'
+      await loadMasjidWorkspace(selectedMasjid)
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : 'Could not remove the profile image.'
+    } finally {
+      profileImageSaving = false
+    }
   }
 
   async function submitPaymentMethod(e: SubmitEvent) {
     e.preventDefault()
-    if (!selectedMasjid) return
+    if (!selectedMasjid || !canManageMasjid(selectedMasjid.role)) return
     errorMsg = ''
     statusMsg = ''
     try {
@@ -840,28 +1018,33 @@
     </div>
   {:else}
     {#if statusMsg}
-      <div class="notice notice-pine" style="margin-top: 16px;"><span>{statusMsg}</span></div>
+      <div class="notice notice-pine" role="status" aria-live="polite" style="margin-top: 16px;"><span>{statusMsg}</span></div>
     {/if}
     {#if errorMsg}
-      <div class="notice" style="margin-top: 16px;"><strong>[!]</strong><span>{errorMsg}</span></div>
+      <div class="notice" role="alert" style="margin-top: 16px;"><strong>[!]</strong><span>{errorMsg}</span></div>
     {/if}
 
     <div class="tab-bar">
       <button type="button" class="btn btn-sm" class:btn-primary={tab === 'inbox'} onclick={() => (tab = 'inbox')}>
         Confirmations inbox ({inbox.filter((c) => c.status === 'paid' || c.status === 'pledged').length + eventContributions.filter((c) => c.status === 'pending').length})
       </button>
-      <button type="button" class="btn btn-sm" class:btn-primary={tab === 'fund'} onclick={() => (tab = 'fund')}>
-        Needs, events &amp; fund
-      </button>
-      <button type="button" class="btn btn-sm" class:btn-primary={tab === 'documents'} onclick={() => (tab = 'documents')}>
-        Documents ({docs.length})
-      </button>
-      <button type="button" class="btn btn-sm" class:btn-primary={tab === 'prayers'} onclick={() => (tab = 'prayers')}>
-        Prayer times
-      </button>
-      <button type="button" class="btn btn-sm" class:btn-primary={tab === 'payments'} onclick={() => (tab = 'payments')}>
-        Payment methods
-      </button>
+      {#if canManageMasjid(selectedMasjid?.role)}
+        <button type="button" class="btn btn-sm" class:btn-primary={tab === 'fund'} onclick={() => (tab = 'fund')}>
+          Needs, events &amp; fund
+        </button>
+        <button type="button" class="btn btn-sm" class:btn-primary={tab === 'profile'} onclick={() => (tab = 'profile')}>
+          Masjid profile
+        </button>
+        <button type="button" class="btn btn-sm" class:btn-primary={tab === 'documents'} onclick={() => (tab = 'documents')}>
+          Documents ({docs.length})
+        </button>
+        <button type="button" class="btn btn-sm" class:btn-primary={tab === 'prayers'} onclick={() => (tab = 'prayers')}>
+          Prayer times
+        </button>
+        <button type="button" class="btn btn-sm" class:btn-primary={tab === 'payments'} onclick={() => (tab = 'payments')}>
+          Payment methods
+        </button>
+      {/if}
       {#if selectedMasjid?.role === 'owner'}
         <button type="button" class="btn btn-sm" class:btn-primary={tab === 'team'} onclick={() => (tab = 'team')}>
           Managers
@@ -939,7 +1122,132 @@
       </div>
     {/if}
 
-    {#if tab === 'inbox'}
+    {#if tab === 'profile' && masjidDetail && selectedMasjid && canManageMasjid(selectedMasjid.role)}
+      <section class="manager-profile" aria-labelledby="profile-settings-title">
+        <header class="profile-settings-head">
+          <div>
+            <p class="eyebrow">Public masjid page</p>
+            <h2 id="profile-settings-title">Profile details</h2>
+            <p class="muted">Keep your public information and map pin current.</p>
+          </div>
+          <div class="profile-status">
+            <span class="badge" class:badge-verified={selectedMasjid.status === 'verified'}>{selectedMasjid.status}</span>
+            <a class="btn btn-sm" href="/masjid/{selectedMasjid.slug}">View public profile</a>
+          </div>
+        </header>
+
+        <div class="notice profile-review-notice">
+          <strong>Review safeguard</strong>
+          <span>Changing the masjid identity, address, map pin, time zone, or public contact details sends the profile back to OMN review. Public contact and payment instructions pause until staff approve the updated details. Description and prayer-time edits do not trigger re-review.</span>
+        </div>
+
+        <form onsubmit={saveMasjidProfile} class="panel profile-edit-form">
+          <div class="profile-edit-grid">
+            <div class="profile-edit-fields">
+              <div class="field">
+                <label class="label" for="profile-name">Masjid name</label>
+                <input id="profile-name" class="input" bind:value={profileName} minlength="3" maxlength="200" required />
+              </div>
+              <div class="contact-grid">
+                <div class="field">
+                  <label class="label" for="profile-country">Country</label>
+                  <input id="profile-country" class="input" bind:value={profileCountry} minlength="2" maxlength="80" required />
+                </div>
+                <div class="field">
+                  <label class="label" for="profile-city">City</label>
+                  <input id="profile-city" class="input" bind:value={profileCity} minlength="2" maxlength="120" required />
+                </div>
+              </div>
+              <div class="field">
+                <label class="label" for="profile-timezone">Time zone</label>
+                <input id="profile-timezone" class="input" bind:value={profileTimezone} maxlength="64" required placeholder="Asia/Kolkata" />
+                <span class="muted">Use an IANA time zone, such as Asia/Kolkata.</span>
+              </div>
+              <div class="field">
+                <label class="label" for="profile-address">Street address</label>
+                <textarea id="profile-address" class="textarea" bind:value={profileAddress} minlength="5" maxlength="500" required></textarea>
+              </div>
+              <div class="contact-grid">
+                <div class="field">
+                  <label class="label" for="profile-phone">Public phone</label>
+                  <input id="profile-phone" class="input" type="tel" bind:value={profilePhone} maxlength="40" />
+                </div>
+                <div class="field">
+                  <label class="label" for="profile-whatsapp">WhatsApp</label>
+                  <input id="profile-whatsapp" class="input" type="tel" bind:value={profileWhatsapp} maxlength="40" />
+                </div>
+              </div>
+              <div class="field">
+                <label class="label" for="profile-email">Masjid email</label>
+                <input id="profile-email" class="input" type="email" bind:value={profileEmail} maxlength="255" />
+              </div>
+              <div class="field">
+                <label class="label" for="profile-description">About the masjid</label>
+                <textarea id="profile-description" class="textarea" bind:value={profileDescription} maxlength="1500" placeholder="A short introduction to the masjid and its community"></textarea>
+              </div>
+            </div>
+
+            <div class="profile-location">
+              <h3>Map pin</h3>
+              <p class="muted">Drag the pin or click the map to update the public location.</p>
+              <OsmMap
+                picker={true}
+                center={[Number(profileLat), Number(profileLng)]}
+                zoom={14}
+                height="300px"
+                onPick={(coords) => {
+                  profileLat = coords.lat
+                  profileLng = coords.lng
+                }}
+              />
+              <div class="contact-grid profile-coordinates">
+                <div class="field">
+                  <label class="label" for="profile-lat">Latitude</label>
+                  <input id="profile-lat" class="input num" type="number" min="-90" max="90" step="any" bind:value={profileLat} required />
+                </div>
+                <div class="field">
+                  <label class="label" for="profile-lng">Longitude</label>
+                  <input id="profile-lng" class="input num" type="number" min="-180" max="180" step="any" bind:value={profileLng} required />
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="profile-form-actions">
+            <span class="muted">Your slug and event links stay unchanged when you edit the name or city.</span>
+            <button type="submit" class="btn btn-primary" disabled={profileSaving}>
+              {profileSaving ? 'Saving profile…' : 'Save profile details'}
+            </button>
+          </div>
+        </form>
+
+        <section class="panel profile-image-panel" aria-labelledby="profile-image-title">
+          <div>
+            <h3 id="profile-image-title">Profile image</h3>
+            <p class="muted">Upload a JPG, PNG, or WebP image up to 5 MB. OMN stores it privately and serves it only through the masjid profile image route.</p>
+          </div>
+          {#if masjidDetail.masjid.imageUrl}
+            <img class="profile-image-preview" src={masjidDetail.masjid.imageUrl} alt="Current masjid profile" />
+          {/if}
+          <div class="profile-image-controls">
+            <div class="field">
+              <label class="label" for="profile-image">Choose an image</label>
+              <input id="profile-image" class="input" type="file" accept="image/jpeg,image/png,image/webp" onchange={pickProfileImage} />
+            </div>
+            {#if profileImageName}<p class="muted" data-testid="profile-image-selected">Selected: {profileImageName}</p>{/if}
+            <div class="form-actions">
+              <button type="button" class="btn btn-primary" onclick={uploadProfileImage} disabled={!profileImageFile || profileImageSaving}>
+                {profileImageSaving ? 'Uploading…' : 'Upload profile image'}
+              </button>
+              {#if masjidDetail.masjid.imageUrl}
+                <button type="button" class="btn" onclick={removeProfileImage} disabled={profileImageSaving}>
+                  Remove image
+                </button>
+              {/if}
+            </div>
+          </div>
+        </section>
+      </section>
+    {:else if tab === 'inbox'}
       <h2 style="margin-bottom: 12px;">Confirmations inbox</h2>
       <p class="muted" style="font-size: 14px; margin-bottom: 16px;">
         Confirm reported transfers before they count as received. Ramadan night claims remain listed below.
@@ -1134,19 +1442,30 @@
             <p class="muted">Create an iftar fund event on the right to generate a 30-night schedule.</p>
           {/if}
           <section class="manager-posts" aria-labelledby="your-posts-title">
-            <h3 id="your-posts-title">Your active posts</h3>
-            {#if !(masjidDetail?.events?.length)}
+            <h3 id="your-posts-title">Your events and needs</h3>
+            {#if !hasActiveEventPosts()}
               <p class="muted" style="margin-top: 8px;">Your masjid has no active posts yet.</p>
             {:else}
-              <ul>
-                {#each masjidDetail.events as ev (ev.id)}
-                  <li data-testid="manager-post-{ev.id}">
-                    <div><strong>{ev.title}</strong><span class="muted">{ev.type.replaceAll('_', ' ')}</span></div>
-                    <button type="button" class="btn btn-sm" data-testid="edit-post-{ev.id}" onclick={() => editEvent(ev)}>Edit post</button>
-                  </li>
-                {/each}
-              </ul>
+              <p class="muted">Archive a post to remove it from public pages. Its giving history stays in your records.</p>
             {/if}
+            <ul>
+              {#each masjidDetail?.events ?? [] as ev (ev.id)}
+                <li data-testid="manager-post-{ev.id}">
+                  <div>
+                    <strong>{ev.title}</strong>
+                    <span class="muted">{ev.type.replaceAll('_', ' ')} · {ev.status === 'active' ? 'Public' : 'Archived'}</span>
+                  </div>
+                  {#if ev.status === 'active'}
+                    <div class="manager-post-actions">
+                      <button type="button" class="btn btn-sm" data-testid="edit-post-{ev.id}" onclick={() => editEvent(ev)}>Edit post</button>
+                      <button type="button" class="btn btn-sm btn-danger" data-testid="archive-post-{ev.id}" onclick={() => archiveEvent(ev)}>Archive</button>
+                    </div>
+                  {:else}
+                    <span class="badge">Archived · history retained</span>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
           </section>
         </div>
 
@@ -1354,14 +1673,29 @@
                 <td><input class="input num" bind:value={masjidDetail.masjid.prayerTimes[key].jamaat} /></td>
               </tr>
             {/each}
+            <tr>
+              <td>Jummah</td>
+              <td><input class="input num" aria-label="Jummah khutbah time" bind:value={masjidDetail.masjid.prayerTimes.jummah.khutbah} /></td>
+              <td><input class="input num" aria-label="Jummah jamaat time" bind:value={masjidDetail.masjid.prayerTimes.jummah.jamaat} /></td>
+            </tr>
           </tbody>
         </table>
+        <div class="field" style="margin-bottom: 16px;">
+          <label class="label" for="prayer-method">Prayer time source or note</label>
+          <input id="prayer-method" class="input" bind:value={masjidDetail.masjid.prayerTimes.method} maxlength="160" placeholder="e.g. Local masjid timetable" />
+        </div>
         <button type="submit" class="btn btn-primary">Save prayer times</button>
       </form>
     {:else if tab === 'payments' && masjidDetail}
       <div class="two-col">
         <div>
           <h2 style="margin-bottom: 12px;">Configured payment methods</h2>
+          {#if masjidDetail.paymentsPausedForReview}
+            <div class="notice" style="margin-bottom: 12px;">
+              <strong>Payments paused</strong>
+              <span>Public payment instructions are hidden until OMN staff finish the pending profile or payment review.</span>
+            </div>
+          {/if}
           <table class="omn-table">
             <thead>
               <tr>
@@ -1382,6 +1716,9 @@
               {/each}
             </tbody>
           </table>
+          {#if masjidDetail.paymentMethods.length === 0}
+            <p class="muted" style="margin-top: 10px;">No payment methods are currently listed for this masjid.</p>
+          {/if}
         </div>
 
         <form onsubmit={submitPaymentMethod} class="panel" style="display: flex; flex-direction: column; gap: 14px;">
@@ -1588,6 +1925,30 @@
   .manager-posts li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); padding: var(--space-sm) 0; border-top: var(--rule-hair) solid var(--color-rule); }
   .manager-posts li div { display: flex; flex-direction: column; gap: var(--space-3xs); }
   .manager-posts li span { font-size: var(--text-xs); text-transform: capitalize; }
+  .manager-post-actions { display: flex; gap: var(--space-xs); flex-wrap: wrap; }
+  .btn-danger { border-color: #b6473b; color: #96372d; }
+  .btn-danger:hover { background: #fff0ed; }
+  .manager-profile { display: flex; flex-direction: column; gap: var(--space-md); margin-top: var(--space-md); }
+  .profile-settings-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap; }
+  .profile-settings-head h2 { margin-top: var(--space-2xs); }
+  .profile-settings-head p:not(.eyebrow) { margin-top: var(--space-2xs); font-size: var(--text-sm); }
+  .profile-status { display: flex; align-items: center; gap: var(--space-xs); }
+  .profile-review-notice { margin: 0; }
+  .profile-edit-form { display: flex; flex-direction: column; gap: var(--space-lg); }
+  .profile-edit-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-lg); }
+  .profile-edit-fields { display: flex; flex-direction: column; gap: var(--space-md); }
+  .profile-location { display: flex; flex-direction: column; gap: var(--space-sm); min-width: 0; }
+  .profile-location h3, .profile-image-panel h3 { font-size: var(--text-title); }
+  .profile-location > p { font-size: var(--text-xs); }
+  .profile-coordinates { margin-top: var(--space-xs); }
+  .profile-form-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap; padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
+  .profile-form-actions > span { max-width: 520px; font-size: var(--text-xs); }
+  .profile-image-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 280px); gap: var(--space-md); align-items: start; }
+  .profile-image-panel > div:first-child { grid-column: 1 / -1; }
+  .profile-image-panel p { margin-top: var(--space-2xs); font-size: var(--text-xs); }
+  .profile-image-preview { display: block; width: 100%; max-height: 200px; object-fit: cover; border-radius: var(--radius-md); border: var(--rule-hair) solid var(--color-rule); }
+  .profile-image-controls { display: flex; flex-direction: column; gap: var(--space-sm); }
+  .profile-image-controls .field { display: flex; flex-direction: column; gap: var(--space-xs); }
   .form-actions, .doc-preview-head, .doc-preview-head > div { display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs); flex-wrap: wrap; }
   .image-remove { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-sm); }
   .current-image { display: flex; align-items: center; gap: var(--space-sm); font-size: var(--text-xs); }
@@ -1601,6 +1962,7 @@
     .two-col {
       grid-template-columns: minmax(0, 1fr);
     }
+    .profile-edit-grid { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 620px) {
     .registration-head { align-items: stretch; flex-direction: column; padding: var(--space-lg) var(--space-md); gap: var(--space-md); }
@@ -1616,5 +1978,10 @@
     .review-list > div { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xs); }
     .recommended-docs { grid-template-columns: minmax(0, 1fr); }
     .managed-masjids li, .invitation-inbox li, .team-invitations li { align-items: flex-start; flex-direction: column; }
+    .profile-status, .profile-form-actions { align-items: stretch; flex-direction: column; }
+    .profile-image-panel { grid-template-columns: minmax(0, 1fr); }
+    .profile-image-panel > div:first-child { grid-column: auto; }
+    .profile-image-preview { max-height: 240px; }
+    .manager-post-actions { width: 100%; }
   }
 </style>

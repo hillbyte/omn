@@ -14,6 +14,8 @@ export * from './communityEventUpdate';
 export * from './communityEventUpdateRemoveImage';
 export * from './healthStatus';
 export * from './listCommunityEventsParams';
+export * from './masjidProfileImageUpload';
+export * from './masjidProfileUpdate';
 export * from './verificationCaseSummary';
 export * from './verificationDocument';
 export * from './verificationDocumentDocType';

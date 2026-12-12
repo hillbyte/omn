@@ -1,5 +1,5 @@
-import { eq, inArray, asc } from 'drizzle-orm'
-import { db, fundPrograms, fundDays, claims } from '@workspace/db'
+import { eq, inArray, asc, and } from 'drizzle-orm'
+import { db, fundPrograms, fundDays, claims, events } from '@workspace/db'
 import { todayIsoDate } from './geo'
 
 export interface FundDaySummary {
@@ -47,9 +47,11 @@ export async function getProgramNightStrips(masjidIds: string[]): Promise<Map<st
   if (masjidIds.length === 0) return result
 
   const programs = await db
-    .select()
+    .select({ program: fundPrograms })
     .from(fundPrograms)
-    .where(inArray(fundPrograms.masjidId, masjidIds))
+    .innerJoin(events, eq(fundPrograms.eventId, events.id))
+    .where(and(inArray(fundPrograms.masjidId, masjidIds), eq(events.status, 'active')))
+    .then((rows) => rows.map((row) => row.program))
 
   if (programs.length === 0) return result
 
@@ -173,11 +175,12 @@ export async function getProgramNightStrips(masjidIds: string[]): Promise<Map<st
 
 export async function getProgramByEventId(eventId: string): Promise<ProgramNightStrip | null> {
   const [program] = await db
-    .select()
+    .select({ program: fundPrograms })
     .from(fundPrograms)
-    .where(eq(fundPrograms.eventId, eventId))
+    .innerJoin(events, eq(fundPrograms.eventId, events.id))
+    .where(and(eq(fundPrograms.eventId, eventId), eq(events.status, 'active')))
     .limit(1)
   if (!program) return null
-  const map = await getProgramNightStrips([program.masjidId])
-  return map.get(program.masjidId) ?? null
+  const map = await getProgramNightStrips([program.program.masjidId])
+  return map.get(program.program.masjidId) ?? null
 }
