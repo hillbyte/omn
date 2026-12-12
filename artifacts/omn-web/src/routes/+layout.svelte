@@ -6,6 +6,7 @@
 
   let { children } = $props()
   const currentPath = $derived($page.url.pathname)
+  const isWorkspace = $derived(currentPath === '/dashboard' || currentPath.startsWith('/dashboard/') || currentPath === '/admin' || currentPath.startsWith('/admin/'))
 
   let headerSearch = $state('')
   let mobileMenuOpen = $state(false)
@@ -26,7 +27,8 @@
   }
 </script>
 
-<div class="app-shell">
+<div class="app-shell" class:workspace-shell={isWorkspace}>
+  {#if !isWorkspace}
   <header class="site-header">
     <div class="container header-inner">
       <a href="/" class="brand" onclick={closeMenu}>
@@ -106,11 +108,13 @@
       </div>
     {/if}
   </header>
+  {/if}
 
   <main class="main-content">
     {@render children()}
   </main>
 
+  {#if !isWorkspace}
   <footer class="site-footer">
     <div class="container footer-grid">
       <div class="footer-about">
@@ -136,6 +140,7 @@
       </div>
     </div>
   </footer>
+  {/if}
 </div>
 
 <style>
@@ -144,6 +149,9 @@
     display: flex;
     flex-direction: column;
   }
+
+  .workspace-shell { background: #edf3ee; }
+  .workspace-shell .main-content { min-height: 100dvh; }
 
   .site-header {
     position: sticky;

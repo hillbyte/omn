@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte'
   import { apiBlob, apiFetch, formatMoney } from '$lib/api'
+  import Mascot from '$lib/components/Mascot.svelte'
 
   interface LaunchGoodStatus {
     configured: boolean
@@ -355,9 +356,10 @@
   onMount(loadAdmin)
 </script>
 
-<div class="container-dense" style="padding-top: 28px;">
+<div class="container-dense admin-workspace">
   <div class="admin-head">
     <div>
+      <a href="/" class="admin-identity" aria-label="Open the public OMN site"><Mascot variant="mark" size={34} /><span><small>OPEN MASJID NETWORK</small><strong>STAFF OPERATIONS</strong></span></a>
       <h1>OMN staff admin console</h1>
       <p class="muted" style="font-size: 14px; margin-top: 4px;">
         Separate admin token audience with MFA. Every decision writes an immutable audit log entry.
@@ -386,11 +388,11 @@
       <form onsubmit={loginAdmin} style="display: flex; flex-direction: column; gap: 12px;">
         <div class="field">
           <label class="label" for="adm-email">Staff email</label>
-          <input id="adm-email" class="input" type="email" bind:value={email} required />
+          <input id="adm-email" class="input" type="email" bind:value={email} autocomplete="username" required />
         </div>
         <div class="field">
           <label class="label" for="adm-pass">Password</label>
-          <input id="adm-pass" class="input" type="password" bind:value={password} required />
+          <input id="adm-pass" class="input" type="password" bind:value={password} autocomplete="current-password" required />
         </div>
         <button type="submit" class="btn btn-primary btn-pill">Continue to MFA</button>
       </form>
@@ -407,7 +409,7 @@
       <form onsubmit={verifyMfa} style="display: flex; flex-direction: column; gap: 12px;">
         <div class="field">
           <label class="label" for="mfa-input">6-digit code</label>
-          <input id="mfa-input" class="input num" bind:value={mfaCode} placeholder="482910" required />
+          <input id="mfa-input" class="input num" bind:value={mfaCode} autocomplete="one-time-code" inputmode="numeric" placeholder="482910" required />
         </div>
         <div style="display: flex; gap: 8px;">
           <button type="submit" class="btn btn-primary btn-pill">Verify MFA</button>
@@ -420,23 +422,30 @@
       <div class="notice notice-pine" style="margin-top: 14px;"><span>{statusMsg}</span></div>
     {/if}
 
-    <div class="tab-bar" role="tablist">
-      <button type="button" role="tab" aria-selected={tab === 'cases'} class="btn btn-sm btn-pill" class:btn-primary={tab === 'cases'} onclick={() => (tab = 'cases')}>
+    <div class="admin-console-grid" data-testid="admin-console-layout">
+    <aside class="admin-rail" aria-label="Staff operations navigation">
+      <div class="admin-rail-intro">
+        <span class="rail-kicker">REVIEW DESK</span>
+        <strong>Operational queues</strong>
+        <span>Pending work is surfaced beside each queue.</span>
+      </div>
+    <nav class="admin-nav-shell" aria-label="Admin console sections">
+    <div class="tab-bar admin-nav">
+      <button type="button" aria-current={tab === 'cases' ? 'page' : undefined} data-testid="admin-nav-cases" class="btn btn-sm btn-pill" class:btn-primary={tab === 'cases'} onclick={() => (tab = 'cases')}>
         Verification queue ({overview.cases.filter((c: any) => c.status === 'submitted' || c.status === 'in_review').length} pending)
       </button>
-      <button type="button" role="tab" aria-selected={tab === 'payments'} class="btn btn-sm btn-pill" class:btn-primary={tab === 'payments'} onclick={() => (tab = 'payments')}>
+      <button type="button" aria-current={tab === 'payments' ? 'page' : undefined} data-testid="admin-nav-payments" class="btn btn-sm btn-pill" class:btn-primary={tab === 'payments'} onclick={() => (tab = 'payments')}>
         Payment reviews ({overview.paymentReviews.filter((p: any) => p.status === 'pending').length} pending)
       </button>
-      <button type="button" role="tab" aria-selected={tab === 'reports'} class="btn btn-sm btn-pill" class:btn-primary={tab === 'reports'} onclick={() => (tab = 'reports')}>
+      <button type="button" aria-current={tab === 'reports' ? 'page' : undefined} data-testid="admin-nav-reports" class="btn btn-sm btn-pill" class:btn-primary={tab === 'reports'} onclick={() => (tab = 'reports')}>
         Reports ({overview.reports.filter((r: any) => r.status === 'open').length} open)
       </button>
-      <button type="button" role="tab" aria-selected={tab === 'masjids'} class="btn btn-sm btn-pill" class:btn-primary={tab === 'masjids'} onclick={() => (tab = 'masjids')}>
+      <button type="button" aria-current={tab === 'masjids' ? 'page' : undefined} data-testid="admin-nav-masjids" class="btn btn-sm btn-pill" class:btn-primary={tab === 'masjids'} onclick={() => (tab = 'masjids')}>
         Masjids ({overview.masjids.length})
       </button>
       <button
         type="button"
-        role="tab"
-        aria-selected={tab === 'launchgood'}
+        aria-current={tab === 'launchgood' ? 'page' : undefined}
         class="btn btn-sm btn-pill"
         class:btn-primary={tab === 'launchgood'}
         data-testid="admin-tab-launchgood"
@@ -447,10 +456,28 @@
       >
         LaunchGood ({lgFeatured.length} featured)
       </button>
-      <button type="button" role="tab" aria-selected={tab === 'audit'} class="btn btn-sm btn-pill" class:btn-primary={tab === 'audit'} onclick={() => (tab = 'audit')}>
+      <button type="button" aria-current={tab === 'audit' ? 'page' : undefined} data-testid="admin-nav-audit" class="btn btn-sm btn-pill" class:btn-primary={tab === 'audit'} onclick={() => (tab = 'audit')}>
         Audit log ({overview.auditLogs.length})
       </button>
     </div>
+    </nav>
+    <div class="admin-rail-note"><strong>Actions are audited</strong><span>Queue decisions and curation changes are recorded in the immutable audit history.</span></div>
+    </aside>
+    <section class="admin-queue-area" aria-label="Admin operations workspace">
+      <header class="queue-heading">
+        <div>
+          <span class="rail-kicker">STAFF WORKSPACE / {tab === 'cases' ? 'VERIFICATION' : tab === 'payments' ? 'PAYMENTS' : tab === 'reports' ? 'REPORTS' : tab === 'masjids' ? 'MODERATION' : tab === 'launchgood' ? 'CURATION' : 'AUDIT HISTORY'}</span>
+          <h2>{tab === 'cases' ? 'Verification queue' : tab === 'payments' ? 'Payment reviews' : tab === 'reports' ? 'Community reports' : tab === 'masjids' ? 'Masjid moderation' : tab === 'launchgood' ? 'LaunchGood curation' : 'Audit history'}</h2>
+          <p>{tab === 'cases' ? 'Review masjid identity, protected documents, and call notes before recording a decision.' : tab === 'payments' ? 'Check payment instructions and verify or reject pending methods.' : tab === 'reports' ? 'Resolve or dismiss incoming community reports.' : tab === 'masjids' ? 'Review public masjid status and moderation actions.' : tab === 'launchgood' ? 'Curate public external campaigns for OMN.' : 'Immutable record of staff decisions and changes.'}</p>
+        </div>
+        {#if tab === 'cases'}
+          <span class="queue-count">{overview.cases.filter((c: any) => c.status === 'submitted' || c.status === 'in_review').length}<small>pending</small></span>
+        {:else if tab === 'payments'}
+          <span class="queue-count">{overview.paymentReviews.filter((p: any) => p.status === 'pending').length}<small>pending</small></span>
+        {:else if tab === 'reports'}
+          <span class="queue-count">{overview.reports.filter((r: any) => r.status === 'open').length}<small>open</small></span>
+        {/if}
+      </header>
 
     {#if tab === 'cases'}
       <div class="table-card">
@@ -934,34 +961,83 @@
         </table>
       </div>
     {/if}
+    </section>
+    </div>
   {/if}
 </div>
 
 <style>
+  .admin-workspace { max-width:1600px; padding-top:32px; padding-bottom:80px; color:#243631; }
   .admin-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-md);
     flex-wrap: wrap;
+    padding:22px 26px; border:1px solid #cdd8d2; border-radius:16px;
+    background:linear-gradient(115deg,#183b34 0%,#244d42 100%);
+    border-color:#244d42; color:#edf5ef;
+    box-shadow:0 10px 28px #193a3020;
   }
+  .admin-identity { display:flex; align-items:center; gap:11px; color:#d4e4d8; text-decoration:none; }
+  .admin-identity:hover { color:#f3f7f2; text-decoration:none; }
+  .admin-identity span { display:grid; gap:2px; }
+  .admin-identity small { font-size:9px; font-weight:800; letter-spacing:.16em; }
+  .admin-identity strong { font-size:11px; letter-spacing:.12em; }
+  .admin-head h1 { margin-top:14px; font-size:clamp(1.8rem,3vw,2.5rem); letter-spacing:-.04em; color:#f3f7f2; }
+  .admin-head :global(.muted) { color:#c1d4c9; }
+  .admin-head :global(.badge-verified) { background:#dce9d9; color:#204c3a; border-color:#c5d8c5; }
+  .admin-console-grid { display:grid; grid-template-columns:minmax(235px,280px) minmax(0,1fr); gap:22px; align-items:start; margin-top:20px; }
+  .admin-rail {
+    position:sticky; top:16px; padding:16px; border:1px solid #cbd6d0; border-radius:15px;
+    background:#f7faf7; box-shadow:0 8px 24px #193a300c;
+  }
+  .admin-rail-intro { display:grid; gap:5px; padding:3px 7px 15px; border-bottom:1px solid #dce5de; }
+  .admin-rail-intro strong { color:#244b3e; font-size:16px; }
+  .admin-rail-intro > span:last-child { color:#697b72; font-size:12px; line-height:1.5; }
+  .rail-kicker { color:#718579; font-size:10px; font-weight:800; letter-spacing:.15em; }
+  .admin-rail .tab-bar {
+    display:flex; flex-direction:column; align-items:stretch; gap:4px; margin:13px 0; padding:0;
+    overflow:visible; border:0; border-radius:0; background:transparent;
+  }
+  .admin-rail .tab-bar .btn {
+    display:flex; width:100%; min-height:46px; justify-content:flex-start; text-align:left;
+    white-space:normal; line-height:1.35; padding:10px 12px; border-color:transparent;
+    border-radius:8px; background:transparent; color:#36584a; box-shadow:none;
+  }
+  .admin-rail .tab-bar .btn:hover:not(:disabled) { background:#e8efea; border-color:transparent; }
+  .admin-rail .tab-bar .btn-primary { color:#f6faf6; background:#284f43; border-color:#284f43; }
+  .admin-rail .tab-bar .btn-primary:hover:not(:disabled) { color:#fff; background:#1d4438; }
+  .admin-rail-note { display:grid; gap:4px; padding:12px; border-radius:9px; background:#eaf0eb; color:#60776a; font-size:12px; line-height:1.45; }
+  .admin-rail-note strong { color:#345b49; }
+  .admin-queue-area { min-width:0; }
+  .queue-heading {
+    display:flex; align-items:center; justify-content:space-between; gap:18px; margin:0 0 16px;
+    padding:18px 20px; border:1px solid #d1dbd5; border-radius:13px;
+    background:linear-gradient(120deg,#f8faf8,#edf2ee);
+  }
+  .queue-heading h2 { margin:5px 0; color:#203d34; font-size:clamp(1.35rem,2vw,1.75rem); letter-spacing:-.03em; }
+  .queue-heading p { max-width:70ch; color:#66766e; font-size:13px; line-height:1.5; }
+  .queue-count { display:grid; min-width:66px; text-align:center; color:#244f40; font-size:23px; font-weight:750; }
+  .queue-count small { color:#718378; font-size:10px; font-weight:700; letter-spacing:.11em; text-transform:uppercase; }
 
-  .tab-bar {
-    display: flex;
-    gap: var(--space-xs);
-    flex-wrap: wrap;
-    margin: var(--space-lg) 0 var(--space-md);
-    padding-bottom: var(--space-md);
-    border-bottom: var(--rule-hair) solid var(--color-rule);
-  }
 
   .table-card {
-    border: var(--rule-hair) solid var(--color-rule);
-    border-radius: var(--radius-md);
+    border:1px solid #d1dbd5;
+    border-radius:13px;
     overflow-x: auto;
     background: var(--color-surface);
-    box-shadow: var(--shadow-xs);
+    box-shadow:0 4px 16px #193a3008;
   }
+  .admin-workspace :global(.panel) { border-color:#d1dbd5; border-radius:13px; box-shadow:0 4px 16px #193a3008; }
+  .admin-workspace :global(.omn-table th) { background:#edf2ee; color:#566b61; }
+  .admin-workspace :global(.omn-table tbody tr:hover) { background:#f4f7f4; }
+  .admin-workspace :global(.badge-verified) { background:#e4f0e8; color:#245742; border-color:#bfd3c5; }
+  .admin-workspace :global(.btn-primary) { background:#285749; border-color:#285749; }
+  .admin-workspace :global(.btn-primary:hover:not(:disabled)) { background:#1d4438; border-color:#1d4438; }
+  .admin-workspace :global(.input:focus), .admin-workspace :global(.select:focus), .admin-workspace :global(.textarea:focus) { outline:3px solid #668d7c44; border-color:#456b5b; }
+  .admin-workspace :global(.notice-pine) { background:#e8f1ea; border-color:#c2d6c7; }
+  .admin-workspace :global(.preview-skeleton) { background:linear-gradient(90deg,#e8eeea,#f3f6f3,#e8eeea); }
 
   .lg-admin-stack {
     display: flex;
@@ -1027,5 +1103,19 @@
     .lg-status-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+  }
+  @media (max-width:720px) {
+    .admin-workspace { padding:16px 16px 56px; }
+    .admin-head { padding:18px; }
+    .admin-console-grid { grid-template-columns:minmax(0,1fr); gap:14px; }
+    .admin-rail { position:static; padding:12px; }
+    .admin-rail .tab-bar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin:12px 0 0; }
+    .admin-rail .tab-bar .btn { min-height:48px; padding:9px; font-size:12px; }
+    .queue-heading { padding:15px; }
+    .table-card { border-radius:10px; }
+  }
+  .admin-workspace :global(#mfa-input) { letter-spacing:.22em; font-weight:700; }
+  .admin-workspace :global(button:focus-visible), .admin-workspace :global(a:focus-visible) {
+    outline:3px solid #a4bcae; outline-offset:2px;
   }
 </style>

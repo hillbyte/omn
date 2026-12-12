@@ -2,6 +2,7 @@
   import { onDestroy, onMount } from 'svelte'
   import { ApiRequestError, apiBlob, apiFetch, formatMoney } from '$lib/api'
   import OsmMap from '$lib/components/OsmMap.svelte'
+  import Mascot from '$lib/components/Mascot.svelte'
 
   interface UserInfo {
     id: string
@@ -942,9 +943,10 @@
   onMount(loadSession)
 </script>
 
-<div class="container" style="padding-top: 28px;">
-  <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
+<div class="container manager-workspace">
+  <div class="manager-head">
     <div>
+      <a href="/" class="workspace-identity" aria-label="Open the public OMN site"><Mascot variant="mark" size={34} /><span><small>OPEN MASJID NETWORK</small><strong>MANAGER WORKSPACE</strong></span></a>
       <h1>Masjid manager</h1>
       <p class="muted" style="margin-top: 4px;">
         Confirm donations, edit daily iftar targets, update prayer times, and submit verification.
@@ -1024,37 +1026,54 @@
       <div class="notice" role="alert" style="margin-top: 16px;"><strong>[!]</strong><span>{errorMsg}</span></div>
     {/if}
 
-    <div class="tab-bar">
-      <button type="button" class="btn btn-sm" class:btn-primary={tab === 'inbox'} onclick={() => (tab = 'inbox')}>
+    <div class="manager-layout" data-testid="manager-workspace-layout">
+    <aside class="manager-rail" aria-label="Masjid operations navigation">
+      <div class="rail-section-label">WORKSPACE</div>
+      <nav class="tab-bar manager-nav" aria-label="Manager workspace sections">
+      <button type="button" class="btn btn-sm" data-testid="manager-nav-inbox" aria-current={tab === 'inbox' ? 'page' : undefined} class:btn-primary={tab === 'inbox'} onclick={() => (tab = 'inbox')}>
         Confirmations inbox ({inbox.filter((c) => c.status === 'paid' || c.status === 'pledged').length + eventContributions.filter((c) => c.status === 'pending').length})
       </button>
       {#if canManageMasjid(selectedMasjid?.role)}
-        <button type="button" class="btn btn-sm" class:btn-primary={tab === 'fund'} onclick={() => (tab = 'fund')}>
+        <button type="button" class="btn btn-sm" data-testid="manager-nav-fund" aria-current={tab === 'fund' ? 'page' : undefined} class:btn-primary={tab === 'fund'} onclick={() => (tab = 'fund')}>
           Needs, events &amp; fund
         </button>
-        <button type="button" class="btn btn-sm" class:btn-primary={tab === 'profile'} onclick={() => (tab = 'profile')}>
+        <button type="button" class="btn btn-sm" data-testid="manager-nav-profile" aria-current={tab === 'profile' ? 'page' : undefined} class:btn-primary={tab === 'profile'} onclick={() => (tab = 'profile')}>
           Masjid profile
         </button>
-        <button type="button" class="btn btn-sm" class:btn-primary={tab === 'documents'} onclick={() => (tab = 'documents')}>
+        <button type="button" class="btn btn-sm" data-testid="manager-nav-documents" aria-current={tab === 'documents' ? 'page' : undefined} class:btn-primary={tab === 'documents'} onclick={() => (tab = 'documents')}>
           Documents ({docs.length})
         </button>
-        <button type="button" class="btn btn-sm" class:btn-primary={tab === 'prayers'} onclick={() => (tab = 'prayers')}>
+        <button type="button" class="btn btn-sm" data-testid="manager-nav-prayers" aria-current={tab === 'prayers' ? 'page' : undefined} class:btn-primary={tab === 'prayers'} onclick={() => (tab = 'prayers')}>
           Prayer times
         </button>
-        <button type="button" class="btn btn-sm" class:btn-primary={tab === 'payments'} onclick={() => (tab = 'payments')}>
+        <button type="button" class="btn btn-sm" data-testid="manager-nav-payments" aria-current={tab === 'payments' ? 'page' : undefined} class:btn-primary={tab === 'payments'} onclick={() => (tab = 'payments')}>
           Payment methods
         </button>
       {/if}
       {#if selectedMasjid?.role === 'owner'}
-        <button type="button" class="btn btn-sm" class:btn-primary={tab === 'team'} onclick={() => (tab = 'team')}>
+        <button type="button" class="btn btn-sm" data-testid="manager-nav-team" aria-current={tab === 'team' ? 'page' : undefined} class:btn-primary={tab === 'team'} onclick={() => (tab = 'team')}>
           Managers
         </button>
       {/if}
-      <button type="button" class="btn btn-sm" class:btn-primary={tab === 'register'} onclick={startMasjidRegistration}>
+      <button type="button" class="btn btn-sm" data-testid="manager-nav-register" aria-current={tab === 'register' ? 'page' : undefined} class:btn-primary={tab === 'register'} onclick={startMasjidRegistration}>
         + Register masjid
       </button>
-    </div>
+      </nav>
 
+      {#if selectedMasjid}
+        <section class="selected-context" data-testid="manager-selected-context" aria-label="Active masjid context">
+          <span class="rail-section-label">ACTIVE MASJID</span>
+          <strong>{selectedMasjid.name}</strong>
+          <span>{selectedMasjid.city}</span>
+          <div class="context-badges">
+            <span class="badge" class:badge-verified={selectedMasjid.status === 'verified'}>{selectedMasjid.status}</span>
+            <span class="badge">{selectedMasjid.role}</span>
+          </div>
+          {#if masjidDetail?.paymentsPausedForReview}
+            <p class="context-alert">Payments paused for review</p>
+          {/if}
+        </section>
+      {/if}
     {#if managed.length > 0}
       <section class="panel managed-masjids" aria-labelledby="managed-masjids-title">
         <div class="managed-masjids-heading">
@@ -1084,6 +1103,8 @@
         </ul>
       </section>
     {/if}
+    </aside>
+    <section class="manager-main" aria-label="Manager workspace">
 
     {#if incomingInvitations.length > 0}
       <section class="panel invitation-inbox" aria-labelledby="manager-invitations-title">
@@ -1111,12 +1132,13 @@
     {/if}
 
     {#if selectedMasjid && tab !== 'register'}
-      <div style="display: flex; align-items: center; justify-content: space-between; margin: 16px 0; flex-wrap: wrap; gap: 12px;">
+      <div class="selected-masjid-bar" data-testid="manager-masjid-context">
         <div>
           <strong>{selectedMasjid.name}</strong>
           <span class="badge" class:badge-verified={selectedMasjid.status === 'verified'} style="margin-left: 8px;">
             {selectedMasjid.status}
           </span>
+          <span class="badge">{selectedMasjid.role}</span>
         </div>
         <a href="/masjid/{selectedMasjid.slug}" class="btn btn-sm">View public profile</a>
       </div>
@@ -1313,6 +1335,7 @@
 
       {#if inbox.length > 0}
         <h3 style="margin: 20px 0 10px;">Ramadan night claims</h3>
+        <div class="table-card">
         <table class="omn-table">
           <thead>
             <tr>
@@ -1358,6 +1381,7 @@
             {/each}
           </tbody>
         </table>
+        </div>
       {/if}
       {#if inbox.length === 0 && eventContributions.length === 0}
         <div class="panel"><p class="muted">No contributions to review yet.</p></div>
@@ -1410,7 +1434,7 @@
         <div>
           <h2 style="margin-bottom: 12px;">Edit daily targets</h2>
           {#if masjidDetail?.nightStrip?.days}
-            <div style="max-height: 480px; overflow-y: auto; border: 1px solid var(--line);">
+            <div class="table-card" style="max-height: 480px; overflow: auto; border: 1px solid var(--line);">
               <table class="omn-table">
                 <thead>
                   <tr>
@@ -1555,6 +1579,7 @@
           {#if docs.length === 0}
             <div class="panel"><p class="muted">No documents uploaded yet.</p></div>
           {:else}
+            <div class="table-card">
             <table class="omn-table">
               <thead>
                 <tr>
@@ -1599,6 +1624,7 @@
                 {/each}
               </tbody>
             </table>
+            </div>
           {/if}
           {#if documentPreviewLoading}
             <div class="panel doc-preview-state" aria-live="polite"><div class="preview-skeleton"></div><p class="muted">Loading protected document…</p></div>
@@ -1657,6 +1683,7 @@
     {:else if tab === 'prayers' && masjidDetail}
       <form onsubmit={savePrayerTimes} class="panel" style="max-width: 560px;">
         <h2 style="margin-bottom: 14px;">Jamaat &amp; adhan times</h2>
+        <div class="table-card">
         <table class="omn-table" style="margin-bottom: 16px;">
           <thead>
             <tr>
@@ -1680,6 +1707,7 @@
             </tr>
           </tbody>
         </table>
+        </div>
         <div class="field" style="margin-bottom: 16px;">
           <label class="label" for="prayer-method">Prayer time source or note</label>
           <input id="prayer-method" class="input" bind:value={masjidDetail.masjid.prayerTimes.method} maxlength="160" placeholder="e.g. Local masjid timetable" />
@@ -1696,6 +1724,7 @@
               <span>Public payment instructions are hidden until OMN staff finish the pending profile or payment review.</span>
             </div>
           {/if}
+          <div class="table-card">
           <table class="omn-table">
             <thead>
               <tr>
@@ -1716,6 +1745,7 @@
               {/each}
             </tbody>
           </table>
+          </div>
           {#if masjidDetail.paymentMethods.length === 0}
             <p class="muted" style="margin-top: 10px;">No payment methods are currently listed for this masjid.</p>
           {/if}
@@ -1849,10 +1879,91 @@
         </form>
       </section>
     {/if}
+    </section>
+    </div>
   {/if}
 </div>
 
 <style>
+  .manager-workspace {
+    max-width: 1440px;
+    padding-top: 34px;
+    padding-bottom: 72px;
+    color: #193d32;
+  }
+  .manager-head {
+    display:flex; align-items:center; justify-content:space-between; gap:20px;
+    flex-wrap:wrap; padding:22px 26px; border:1px solid #cbd9ce; border-radius:18px;
+    background:linear-gradient(115deg,#f8fbf7 0%,#e3eee5 100%);
+    box-shadow:0 8px 24px #1745340b;
+  }
+  .manager-head h1 { margin-top:16px; font-size:clamp(1.8rem,3vw,2.5rem); letter-spacing:-.04em; color:#173b30; }
+  .manager-head p { max-width:58ch; }
+  .manager-layout { display:grid; grid-template-columns:minmax(230px,270px) minmax(0,1fr); gap:22px; align-items:start; margin-top:20px; }
+  .manager-rail {
+    position:sticky; top:16px; padding:16px; border:1px solid #c9d8cd; border-radius:16px;
+    background:#f7faf6; box-shadow:0 8px 24px #1745340b;
+  }
+  .rail-section-label { display:block; margin:2px 8px 10px; color:#688273; font-size:10px; font-weight:800; letter-spacing:.15em; }
+  .manager-workspace :global(.manager-nav) {
+    display:flex; flex-direction:column; align-items:stretch; gap:4px; margin:0; padding:0;
+    border:0; border-radius:0; background:transparent; overflow:visible;
+  }
+  .manager-workspace :global(.manager-nav .btn) {
+    width:100%; min-height:42px; justify-content:flex-start; text-align:left; white-space:normal;
+    padding:10px 12px; color:#355c4b; border-color:transparent; border-radius:8px; background:transparent;
+  }
+  .manager-workspace :global(.manager-nav .btn:hover:not(:disabled)) { background:#e8f0e9; border-color:transparent; }
+  .manager-workspace :global(.manager-nav .btn-primary) { color:#f8fcf8; background:#235c48; border-color:#235c48; }
+  .manager-workspace :global(.manager-nav .btn-primary:hover:not(:disabled)) { background:#194b3b; color:#fff; }
+  .selected-context { display:grid; gap:5px; margin:18px 0 14px; padding:14px; border:1px solid #ccdbcf; border-radius:11px; background:#eaf2eb; }
+  .selected-context .rail-section-label { margin:0 0 3px; }
+  .selected-context strong { color:#1d4938; font-size:15px; line-height:1.3; }
+  .selected-context > span:not(.rail-section-label) { color:#60796b; font-size:13px; }
+  .context-badges { display:flex; flex-wrap:wrap; gap:5px; margin-top:5px; }
+  .context-alert { margin:4px 0 0; padding-top:8px; border-top:1px solid #d4c998; color:#775b16; font-size:12px; font-weight:650; }
+  .manager-main { min-width:0; }
+  .manager-main > :first-child { margin-top:0; }
+  .manager-main > .selected-masjid-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 16px; padding:12px 14px; flex-wrap:wrap; border:1px solid #d0ddd2; border-radius:11px; background:#f7faf6; }
+  .manager-main > .selected-masjid-bar > div { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+  .manager-main :global(.invitation-inbox) { margin-bottom:16px; }
+  .workspace-identity { display:flex; align-items:center; gap:11px; color:#245a48; text-decoration:none; }
+  .workspace-identity:hover { color:#194b3b; text-decoration:none; }
+  .workspace-identity span { display:grid; gap:2px; }
+  .workspace-identity small { font-size:9px; font-weight:800; letter-spacing:.16em; }
+  .workspace-identity strong { font-size:11px; letter-spacing:.12em; }
+  .manager-workspace :global(.tab-bar) {
+    display:flex; gap:6px; overflow-x:auto; flex-wrap:nowrap; margin:22px 0 16px; padding:7px;
+    border:1px solid #cad8ce; border-radius:13px; background:#dfe9e1; scrollbar-width:thin;
+  }
+  .manager-workspace :global(.tab-bar .btn) { flex:0 0 auto; border-color:transparent; background:transparent; box-shadow:none; }
+  .manager-workspace :global(.tab-bar .btn-primary) { background:#235c48; border-color:#235c48; color:#f8fcf8; box-shadow:0 2px 6px #173b3020; }
+  .manager-workspace :global(.panel), .manager-workspace :global(.manager-profile),
+  .manager-workspace :global(.registration), .manager-workspace :global(.table-card) {
+    border-color:#cfdbd1; border-radius:14px; box-shadow:0 4px 16px #173b3008;
+  }
+  .manager-workspace :global(.managed-masjids), .manager-workspace :global(.invitation-inbox) { margin-top:14px; }
+  .manager-workspace :global(.managed-masjids li), .manager-workspace :global(.invitation-inbox li) { border-color:#dce5de; }
+  .manager-workspace :global(.input:focus), .manager-workspace :global(.select:focus), .manager-workspace :global(.textarea:focus) {
+    outline:3px solid #73a88e55; border-color:#39775e;
+  }
+  .manager-workspace :global(.badge-verified) { background:#e4f1e8; color:#205a42; border-color:#b9d2c0; }
+  .manager-workspace :global(.notice-pine) { background:#e8f2e9; border-color:#c1d9c6; }
+  .manager-workspace :global(.btn-primary) { background:#245d49; border-color:#245d49; }
+  .manager-workspace :global(.btn-primary:hover:not(:disabled)) { background:#194b3b; border-color:#194b3b; }
+  .manager-workspace :global(.eyebrow) { color:#4f8067; }
+  .manager-workspace :global(.table-card) { overflow-x:auto; }
+  .manager-workspace :global(.omn-table th) { background:#edf3ee; color:#557366; }
+  .manager-workspace :global(.omn-table tbody tr:hover) { background:#f4f8f4; }
+  @media (max-width:720px) {
+    .manager-workspace { padding-top:16px; padding-inline:16px; }
+    .manager-head { padding:18px; }
+    .manager-layout { grid-template-columns:minmax(0,1fr); gap:14px; }
+    .manager-rail { position:static; padding:12px; }
+    .manager-workspace :global(.manager-nav) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .manager-workspace :global(.manager-nav .btn) { min-height:44px; padding:9px; }
+    .selected-context { margin:12px 0; }
+  }
   .table-card { overflow-x: auto; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-md); background: var(--color-surface); }
   .auth-intro { margin: 0 0 var(--space-md); padding: var(--space-sm) var(--space-md); border: var(--rule-hair) solid var(--color-accent-line); border-radius: var(--radius-sm); background: var(--color-accent-soft); color: var(--color-ink-2); font-size: var(--text-sm); }
   .registration { margin: var(--space-lg) 0 var(--space-xl); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-md); background: var(--color-surface); overflow: hidden; }
