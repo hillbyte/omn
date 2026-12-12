@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { page } from '$app/stores'
   import { apiFetch, formatMoney } from '$lib/api'
+  import Mascot from '$lib/components/Mascot.svelte'
   import OsmMap, { type MapPin } from '$lib/components/OsmMap.svelte'
 
   interface MasjidRow {
@@ -12,6 +13,7 @@
     address: string
     lat: number
     lng: number
+    distanceKm: number | null
     verified: boolean
     tonightShortageMinor: number
     currency: string
@@ -68,6 +70,9 @@
   let verifiedOnly = $state(false)
   let shortageOnly = $state(false)
   let activeView = $state<'all' | 'masjids' | 'launchgood'>('all')
+  let nearbyCoords = $state<{ lat: number; lng: number } | null>(null)
+  let locationBusy = $state(false)
+  let locationMessage = $state('')
 
   async function load() {
     loading = true
@@ -77,6 +82,10 @@
       if (q.trim()) sp.set('q', q.trim())
       if (verifiedOnly) sp.set('verifiedOnly', 'true')
       if (shortageOnly) sp.set('shortageOnly', 'true')
+      if (nearbyCoords) {
+        sp.set('lat', String(nearbyCoords.lat))
+        sp.set('lng', String(nearbyCoords.lng))
+      }
 
       const lgSp = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''
 
@@ -95,6 +104,42 @@
     }
   }
 
+  function findNearby() {
+    if (!navigator.geolocation) {
+      nearbyCoords = null
+      locationMessage = 'Location is unavailable in this browser. Search by masjid or city instead.'
+      load()
+      return
+    }
+
+    locationBusy = true
+    locationMessage = ''
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        nearbyCoords = { lat: position.coords.latitude, lng: position.coords.longitude }
+        locationBusy = false
+        locationMessage = 'Nearby masjids are sorted by distance for this search. Your location is not saved to your profile.'
+        load()
+      },
+      (positionError) => {
+        nearbyCoords = null
+        locationBusy = false
+        locationMessage =
+          positionError.code === positionError.PERMISSION_DENIED
+            ? 'Location permission was declined. Search for a masjid or city instead.'
+            : 'We could not get your location. Search for a masjid or city instead.'
+        load()
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
+    )
+  }
+
+  function clearNearbySort() {
+    nearbyCoords = null
+    locationMessage = 'Nearby sorting is off. Search by masjid or city, or choose Near me.'
+    load()
+  }
+
   onMount(() => {
     const initialQ = $page.url.searchParams.get('q') ?? ''
     if (initialQ) q = initialQ
@@ -109,10 +154,14 @@
       lat: m.lat,
       lng: m.lng,
       verified: m.verified,
-      subtitle:
+      subtitle: [
+        m.distanceKm !== null ? `${m.distanceKm} km away` : '',
         m.tonightShortageMinor > 0
           ? `${m.city}, ${formatMoney(m.tonightShortageMinor, m.currency)} needed tonight`
           : `${m.city}, ${m.verified ? 'Verified' : 'Pending verification'}`,
+      ]
+        .filter(Boolean)
+        .join(' · '),
     })),
   )
   const filteredEvents = $derived(
@@ -128,9 +177,12 @@
   <div class="container">
     <div class="discover-top">
       <div>
-        <h1>Discover masjids &amp; campaigns</h1>
+        <div class="discover-title">
+          <Mascot variant="badge" size={40} />
+          <h1>Discover masjids &amp; campaigns</h1>
+        </div>
         <p class="muted discover-sub">
-          Browse verified masjids on OpenStreetMap alongside staff-curated LaunchGood campaigns.
+          Find nearby verified masjids, search by city, explore the map, or browse staff-curated LaunchGood campaigns.
         </p>
       </div>
       <div class="view-tabs" role="tablist" aria-label="Discovery view">
@@ -189,8 +241,18 @@
         <input type="checkbox" bind:checked={shortageOnly} onchange={load} />
         <span>Has shortage tonight</span>
       </label>
+      <button type="button" class="btn btn-primary btn-sm btn-pill" onclick={findNearby} disabled={locationBusy}>
+        {locationBusy ? 'Finding nearby…' : 'Near me'}
+      </button>
+      {#if nearbyCoords}
+        <button type="button" class="btn btn-sm btn-pill" onclick={clearNearbySort}>Clear nearby sort</button>
+      {/if}
       <button type="submit" class="btn btn-primary btn-sm btn-pill">Apply</button>
     </form>
+
+    {#if locationMessage}
+      <p class="location-message" role="status">{locationMessage}</p>
+    {/if}
 
     {#if errorMsg}
       <div class="notice notice-top" role="alert">
@@ -207,7 +269,10 @@
       {#if loading}
         <p class="muted">Loading masjids…</p>
       {:else if masjids.length === 0}
-        <div class="panel"><p class="muted">No masjids matched your filter.</p></div>
+        <div class="panel discovery-empty">
+          <Mascot variant="badge" size={38} />
+          <p class="muted">No masjids matched your filter. Try another city or search term.</p>
+        </div>
       {:else}
         <div class="table-card">
           <table class="omn-table">
@@ -215,6 +280,7 @@
               <tr>
                 <th>Masjid</th>
                 <th>Address</th>
+                {#if nearbyCoords}<th class="col-right">Distance</th>{/if}
                 <th>Verification</th>
                 <th class="col-right">Tonight’s shortage</th>
                 <th class="col-right">Profile</th>
@@ -228,6 +294,9 @@
                     <div class="muted row-city">{m.city}</div>
                   </td>
                   <td class="muted">{m.address}</td>
+                  {#if nearbyCoords}
+                    <td class="num col-right">{m.distanceKm === null ? '—' : `${m.distanceKm} km`}</td>
+                  {/if}
                   <td>
                     {#if m.verified}
                       <span class="badge badge-verified">Verified</span>
@@ -260,7 +329,10 @@
         {#if loading}
           <p class="muted">Loading masjid needs…</p>
         {:else if filteredEvents.length === 0}
-          <div class="panel"><p class="muted">No active masjid needs or events match this search.</p></div>
+          <div class="panel discovery-empty">
+            <Mascot variant="badge" size={38} />
+            <p class="muted">No active masjid needs or events match this search.</p>
+          </div>
         {:else}
           <div class="omn-event-grid">
             {#each filteredEvents as event (event.id)}
@@ -410,6 +482,28 @@
   .discover-sub {
     margin-top: var(--space-xs);
     font-size: var(--text-sm);
+  }
+
+  .discover-title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+  }
+
+  .location-message {
+    margin-top: var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+    border: var(--rule-hair) solid var(--color-accent-line);
+    border-radius: var(--radius-sm);
+    background: var(--color-accent-soft);
+    color: var(--color-ink);
+    font-size: var(--text-sm);
+  }
+
+  .discovery-empty {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
   }
 
   .view-tabs {
@@ -620,5 +714,6 @@
       grid-template-columns: minmax(0, 1fr);
     }
     .omn-event-grid { grid-template-columns: minmax(0, 1fr); }
+    .discover-title { align-items: flex-start; }
   }
 </style>

@@ -118,6 +118,9 @@ export function registerMasjidRoutes(app: Hono) {
     const lat = query['lat'] ? Number(query['lat']) : null
     const lng = query['lng'] ? Number(query['lng']) : null
     const radiusKm = query['radiusKm'] ? Number(query['radiusKm']) : null
+    const hasValidOrigin =
+      lat !== null && lng !== null && Number.isFinite(lat) && Number.isFinite(lng) &&
+      lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180
 
     const rows = await db
       .select()
@@ -129,7 +132,7 @@ export function registerMasjidRoutes(app: Hono) {
     let enriched = rows.map((m) => {
       const strip = strips.get(m.id) ?? null
       const distanceKm =
-        lat !== null && lng !== null && Number.isFinite(lat) && Number.isFinite(lng)
+        hasValidOrigin && lat !== null && lng !== null
           ? haversineKm(lat, lng, m.lat, m.lng)
           : null
 
@@ -180,8 +183,12 @@ export function registerMasjidRoutes(app: Hono) {
       enriched = enriched.filter((m) => (m.distanceKm ?? Infinity) <= radiusKm)
     }
 
-    // Rank by tonight's shortage descending, then verified first, then distance ascending
+    // When visitors share a location, show the closest masjids first. Otherwise
+    // keep prioritizing tonight's open need, then verified profiles.
     enriched.sort((a, b) => {
+      if (hasValidOrigin && a.distanceKm !== b.distanceKm) {
+        return (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity)
+      }
       if (b.tonightShortageMinor !== a.tonightShortageMinor) {
         return b.tonightShortageMinor - a.tonightShortageMinor
       }

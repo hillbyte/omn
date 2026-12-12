@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { apiFetch, formatMoney } from '$lib/api'
+  import Mascot from '$lib/components/Mascot.svelte'
   import NightStrip, { type NightStripDay } from '$lib/components/NightStrip.svelte'
 
   interface MasjidRow {
@@ -78,6 +79,9 @@
   let error = $state('')
   let query = $state('')
   let selectedCity = $state('')
+  let locationBusy = $state(false)
+  let locationStatus = $state('')
+  let nearbyMode = $state<'device' | 'city' | null>(null)
 
   const cityPresets = [
     { name: 'All cities', city: '', lat: null, lng: null },
@@ -159,11 +163,15 @@
 
   function handleSearch(e: SubmitEvent) {
     e.preventDefault()
+    nearbyMode = null
+    locationStatus = ''
     loadMasjids({ q: query.trim(), city: selectedCity })
   }
 
   function pickCity(preset: (typeof cityPresets)[number]) {
     selectedCity = preset.city
+    nearbyMode = preset.lat !== null && preset.lng !== null ? 'city' : null
+    locationStatus = ''
     loadMasjids({
       q: query.trim(),
       city: preset.city,
@@ -174,17 +182,34 @@
 
   function useMyLocation() {
     if (!navigator.geolocation) {
-      error = 'Location unavailable. Select a city.'
+      nearbyMode = null
+      locationStatus = 'Location is unavailable in this browser. Search for a masjid or choose a city below.'
+      document.getElementById('shortages')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       return
     }
+    locationBusy = true
+    locationStatus = ''
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      async (pos) => {
         selectedCity = ''
-        loadMasjids({ q: query.trim(), lat: pos.coords.latitude, lng: pos.coords.longitude })
+        nearbyMode = 'device'
+        await loadMasjids({ q: query.trim(), lat: pos.coords.latitude, lng: pos.coords.longitude })
+        locationBusy = false
+        locationStatus = error
+          ? 'Nearby results could not load. Search for a masjid or choose a city below.'
+          : 'Sorted by distance for this search. Your location is not saved to your profile.'
+        document.getElementById('shortages')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       },
-      () => {
-        error = 'Location declined. Select a city.'
+      (positionError) => {
+        locationBusy = false
+        nearbyMode = null
+        locationStatus =
+          positionError.code === positionError.PERMISSION_DENIED
+            ? 'Location permission was declined. Search for a masjid or choose a city below.'
+            : 'We could not get your location. Search for a masjid or choose a city below.'
+        document.getElementById('shortages')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
     )
   }
 
@@ -220,9 +245,15 @@
       </p>
 
       <div class="hero-actions">
-        <a href="#campaigns" class="btn btn-primary btn-pill">Explore campaigns</a>
+        <button type="button" class="btn btn-primary btn-pill nearby-hero-button" onclick={useMyLocation} disabled={locationBusy}>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
+            <circle cx="12" cy="10" r="2.5" />
+          </svg>
+          {locationBusy ? 'Finding nearby masjids…' : 'Find a masjid near me'}
+        </button>
         <a href="#shortages" class="btn btn-banner-ghost btn-pill">Cover tonight’s gap</a>
-        <a href="/discover" class="hero-map-link">Open map</a>
+        <a href="#shortages" class="hero-map-link">Search by city</a>
       </div>
     </div>
   </div>
@@ -247,6 +278,36 @@
       <span class="impact-label">Masjid committee member?</span>
       <a href="/dashboard" class="impact-link">Register or post a need</a>
     </div>
+  </div>
+</section>
+
+<section class="section trust-section" aria-labelledby="trust-title">
+  <div class="container">
+    <div class="trust-heading">
+      <Mascot variant="badge" size={42} />
+      <div>
+        <h2 id="trust-title">Clear verification. Direct giving.</h2>
+        <p class="muted section-sub">Know what OMN checks, where money goes, and when progress changes.</p>
+      </div>
+    </div>
+    <div class="trust-grid">
+      <article class="trust-card">
+        <h3>What “verified” means</h3>
+        <p>OMN staff review the masjid details and submitted evidence, including approved payment information, before marking a profile verified.</p>
+        <p class="muted">Verification is a review of submitted information, not a guarantee of fundraising outcomes.</p>
+      </article>
+      <article class="trust-card">
+        <h3>Money goes to the masjid</h3>
+        <p>Donors send funds using the masjid’s approved payment method. OMN does not process or hold donor funds.</p>
+        <p class="muted">Giving pauses while changed payment details are reviewed.</p>
+      </article>
+      <article class="trust-card">
+        <h3>Masjid confirms receipt</h3>
+        <p>Donors can report a transfer with its payment reference. An authorized masjid member checks it and confirms receipt.</p>
+        <p class="muted">Pending reports stay separate; only confirmed transfers count as raised.</p>
+      </article>
+    </div>
+    <a class="trust-link" href="/legal">Read OMN’s trust and privacy details</a>
   </div>
 </section>
 
@@ -312,6 +373,7 @@
       </div>
     {:else if totalVisibleCampaigns === 0}
       <div class="panel empty-state">
+        <Mascot variant="badge" size={40} />
         <h3>No active campaigns in this view</h3>
         <p class="muted">
           {#if feedFilter === 'launchgood'}
@@ -333,7 +395,7 @@
                 <img class="card-image" src={item.imageUrl} alt="" loading="lazy" />
               {:else}
                 <div class="image-fallback" aria-label="No image provided">
-                  <span class="fallback-mark">OMN</span>
+                  <Mascot variant="badge" size={46} />
                   <span>{eventTypeLabel[item.type] ?? 'Community post'}</span>
                 </div>
               {/if}
@@ -487,9 +549,11 @@
   <div class="container">
     <div class="section-top">
       <div>
-        <h2>Masjids near you</h2>
+        <h2>{nearbyMode === 'device' ? 'Masjids near you' : 'Find a masjid'}</h2>
         <p class="muted section-sub">
-          Ranked by tonight’s remaining Ramadan iftar need. Open any masjid to inspect its 30-night strip and cover a gap directly.
+          {nearbyMode === 'device'
+            ? 'Sorted by distance from your current location. Open a masjid to review its profile and community needs.'
+            : 'Search by masjid or city, choose a city, or use your location to sort nearby results.'}
         </p>
       </div>
 
@@ -502,7 +566,9 @@
           aria-label="Search masjids"
         />
         <button type="submit" class="btn btn-primary btn-sm btn-pill">Search</button>
-        <button type="button" class="btn btn-sm btn-pill" onclick={useMyLocation}>Near me</button>
+        <button type="button" class="btn btn-sm btn-pill" onclick={useMyLocation} disabled={locationBusy}>
+          {locationBusy ? 'Finding…' : 'Near me'}
+        </button>
       </form>
     </div>
 
@@ -519,6 +585,10 @@
       {/each}
     </div>
 
+    {#if locationStatus}
+      <p class="nearby-status" role="status">{locationStatus}</p>
+    {/if}
+
     {#if error}
       <div class="notice notice-spaced">
         <strong>Notice</strong>
@@ -529,7 +599,10 @@
     {#if loading}
       <p class="muted">Loading masjids…</p>
     {:else if masjids.length === 0}
-      <div class="panel"><p class="muted">No masjids found for that filter.</p></div>
+      <div class="panel empty-masjids">
+        <Mascot variant="badge" size={38} />
+        <p class="muted">No masjids found for that filter. Try another city or search term.</p>
+      </div>
     {:else}
       <div class="table-card">
         <table class="omn-table">
@@ -552,7 +625,9 @@
                   <div class="muted masjid-city-meta">
                     <span>{m.city}</span>
                     {#if m.distanceKm !== null}
-                      <span class="num">({m.distanceKm} km)</span>
+                      <span class="num">
+                        ({m.distanceKm} km{nearbyMode === 'city' ? ' from city center' : ' away'})
+                      </span>
                     {/if}
                   </div>
                 </td>
@@ -669,6 +744,13 @@
     flex-wrap: wrap;
   }
 
+  .nearby-hero-button {
+    min-height: 50px;
+    padding-inline: var(--space-lg);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+
   .btn-banner-ghost {
     background: transparent;
     border-color: var(--color-banner-muted);
@@ -752,6 +834,65 @@
   .section-sub {
     font-size: var(--text-sm);
     margin-top: var(--space-xs);
+  }
+
+  .trust-section {
+    background: var(--color-paper-2);
+  }
+
+  .trust-heading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+    margin-bottom: var(--space-lg);
+  }
+
+  .trust-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-md);
+  }
+
+  .trust-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    padding: var(--space-lg);
+    border: var(--rule-hair) solid var(--color-rule);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .trust-card h3 {
+    font-size: var(--text-title);
+  }
+
+  .trust-card p {
+    font-size: var(--text-sm);
+    line-height: 1.55;
+  }
+
+  .trust-link {
+    display: inline-block;
+    margin-top: var(--space-md);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .nearby-status {
+    margin-bottom: var(--space-md);
+    padding: var(--space-sm) var(--space-md);
+    border: var(--rule-hair) solid var(--color-accent-line);
+    border-radius: var(--radius-sm);
+    background: var(--color-accent-soft);
+    color: var(--color-ink);
+    font-size: var(--text-sm);
+  }
+
+  .empty-masjids {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
   }
 
   .section-actions {
@@ -1010,6 +1151,9 @@
     .feed-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    .trust-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   @media (max-width: 680px) {
@@ -1021,6 +1165,9 @@
       gap: var(--space-md);
     }
     .feed-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .trust-grid {
       grid-template-columns: minmax(0, 1fr);
     }
     .search-input {

@@ -3,6 +3,7 @@
   import { onMount } from 'svelte'
   import QRCode from 'qrcode'
   import { apiFetch, formatMoney } from '$lib/api'
+  import Mascot from '$lib/components/Mascot.svelte'
   import NightStrip from '$lib/components/NightStrip.svelte'
   import EventContributionSheet from '$lib/components/EventContributionSheet.svelte'
   import type { ClaimDay } from '$lib/components/ClaimSheet.svelte'
@@ -180,7 +181,10 @@
             <section class="event-funding-card" aria-labelledby="event-funding-title">
               <div class="funding-heading">
                 <div>
-                  <h2 id="event-funding-title">Giving progress</h2>
+                  <div class="funding-title">
+                    <Mascot variant="badge" size={24} />
+                    <h2 id="event-funding-title">Giving progress</h2>
+                  </div>
                   <p class="muted">Only masjid-confirmed transfers count as raised.</p>
                 </div>
                 <button
@@ -221,7 +225,7 @@
             </figure>
           {:else}
             <div class="event-fallback" aria-label="No image provided for this post">
-              <span class="fallback-mark">OMN</span><span>No image provided</span>
+              <Mascot variant="badge" size={48} /><span>No image provided</span>
             </div>
           {/if}
 
@@ -245,7 +249,7 @@
 
           {#if qrDataUrl}
             <div class="poster-preview">
-              <div class="badge badge-verified" style="margin-bottom: 8px;">Verified masjid</div>
+              <div class="badge badge-verified poster-verified"><Mascot variant="badge" size={16} /> Verified masjid</div>
               <div style="font-family: var(--font-serif); font-size: 20px; font-weight: 600;">
                 {data.masjid?.name}
               </div>
@@ -295,6 +299,7 @@
   .event-funding-card { display: flex; flex-direction: column; gap: var(--space-md); margin-top: var(--space-lg); padding: var(--space-lg); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sm); }
   .funding-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-md); flex-wrap: wrap; }
   .funding-heading h2 { font-size: var(--text-title); }
+  .funding-title { display: flex; align-items: center; gap: var(--space-xs); }
   .funding-heading p, .pending-metric { font-size: var(--text-xs); }
   .funding-metrics { display: flex; justify-content: space-between; gap: var(--space-sm); font-size: var(--text-sm); }
   .pending-metric { margin-top: calc(var(--space-sm) * -1); }
@@ -314,7 +319,7 @@
   .event-image { margin: var(--space-lg) 0 0; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-sm); }
   .event-image img { display: block; width: 100%; max-height: 460px; object-fit: cover; }
   .event-fallback { margin-top: var(--space-lg); min-height: 220px; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-lg); background: var(--color-accent-soft); display: flex; flex-direction: column; gap: var(--space-xs); align-items: center; justify-content: center; color: var(--color-accent); font-size: var(--text-xs); }
-  .fallback-mark { font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 700; }
+  .poster-verified { display: inline-flex; align-items: center; gap: var(--space-2xs); }
 
   @media (max-width: 860px) {
     .two-col {

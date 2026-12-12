@@ -2,6 +2,7 @@
   import { page } from '$app/stores'
   import { onMount } from 'svelte'
   import { apiFetch, formatMoney } from '$lib/api'
+  import Mascot from '$lib/components/Mascot.svelte'
   import NightStrip from '$lib/components/NightStrip.svelte'
   import OsmMap from '$lib/components/OsmMap.svelte'
   import ClaimSheet, { type ClaimDay, type VerifiedPayment } from '$lib/components/ClaimSheet.svelte'
@@ -156,7 +157,7 @@
           <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
             <h1>{m.name}</h1>
             {#if m.verified}
-              <span class="badge badge-verified">Verified</span>
+              <span class="badge badge-verified verified-badge"><Mascot variant="badge" size={16} /> Verified</span>
             {:else}
               <span class="badge">Pending review</span>
             {/if}
@@ -182,6 +183,16 @@
           </button>
         </div>
       </div>
+
+      {#if m.verified}
+        <aside class="profile-trust-note">
+          <Mascot variant="badge" size={28} />
+          <div>
+            <strong>OMN-verified profile</strong>
+            <p class="muted">Staff reviewed the submitted masjid details and payment information. Verification does not guarantee fundraising outcomes.</p>
+          </div>
+        </aside>
+      {/if}
 
       {#if reportSuccess}
         <div class="notice notice-pine" style="margin-top: 14px;"><span>{reportSuccess}</span></div>
@@ -294,13 +305,13 @@
     <section class="section">
       <h2 style="margin-bottom: 12px;">Masjid needs &amp; events</h2>
       {#if data.events.length === 0}
-        <div class="profile-empty"><p class="muted">No active posts right now.</p></div>
+        <div class="profile-empty"><Mascot variant="badge" size={36} /><p class="muted">No active posts right now.</p></div>
       {:else}
         <div class="profile-feed">
           {#each data.events as ev (ev.id)}
             <article class="profile-post" data-testid="masjid-post-{ev.id}">
               <a href="/events/{ev.id}" class="profile-post-image" aria-label="View {ev.title}">
-                {#if ev.imageUrl}<img src={ev.imageUrl} alt="" loading="lazy" />{:else}<div class="image-fallback"><span class="fallback-mark">OMN</span><span>Community post</span></div>{/if}
+                {#if ev.imageUrl}<img src={ev.imageUrl} alt="" loading="lazy" />{:else}<div class="image-fallback"><Mascot variant="badge" size={42} /><span>Community post</span></div>{/if}
               </a>
               <div class="profile-post-copy">
                 <div class="profile-post-meta"><span class="badge">{ev.type.replaceAll('_', ' ')}</span><span class="num target">{ev.goalMinor > 0 ? formatMoney(ev.goalMinor, ev.currency) : 'Open target'}</span></div>
@@ -338,7 +349,7 @@
     <section class="section" style="border-bottom: none;">
       <h2 style="margin-bottom: 12px;">Transparency ledger</h2>
       {#if ledger.length === 0}
-        <p class="muted">No claims recorded yet.</p>
+        <div class="profile-empty"><Mascot variant="badge" size={32} /><p class="muted">No claims recorded yet.</p></div>
       {:else}
         <table class="omn-table">
           <thead>
@@ -399,6 +410,29 @@
     font-size: var(--text-display-s);
   }
 
+  .verified-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2xs);
+  }
+
+  .profile-trust-note {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-sm);
+    max-width: 720px;
+    margin-top: var(--space-md);
+    padding: var(--space-sm) var(--space-md);
+    border: var(--rule-hair) solid var(--color-accent-line);
+    border-radius: var(--radius-md);
+    background: var(--color-accent-soft);
+    font-size: var(--text-sm);
+  }
+
+  .profile-trust-note p {
+    margin-top: var(--space-2xs);
+  }
+
   .section-head {
     display: flex;
     align-items: flex-end;
@@ -418,7 +452,7 @@
   .profile-post-image { display: block; min-height: 170px; color: var(--color-accent); }
   .profile-post-image img, .profile-post-image .image-fallback { display: flex; width: 100%; height: 100%; min-height: 170px; object-fit: cover; }
   .image-fallback { align-items: center; justify-content: center; flex-direction: column; gap: var(--space-xs); background: var(--color-accent-soft); font-size: var(--text-xs); }
-  .fallback-mark { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 700; }
+  .profile-empty { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-md); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-md); background: var(--color-surface); }
   .profile-post-copy { padding: var(--space-md); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-sm); }
   .profile-post-copy h3 { font-size: var(--text-title); }
   .profile-post-copy h3 a { color: var(--color-ink); text-decoration: none; }
