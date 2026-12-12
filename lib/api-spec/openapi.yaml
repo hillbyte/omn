@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: masjids
+    description: Public masjid discovery and profiles
   - name: verification
     description: Private masjid verification documents
   - name: events
@@ -28,6 +30,29 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /v1/masjids/nearby-cities:
+    post:
+      operationId: lookupNearbyMasjidCities
+      tags: [masjids]
+      summary: Identify a visitor country and list its masjid cities
+      description: Called after the visitor chooses Near me. Coordinates are used for this lookup only and are not saved to a profile.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NearbyMasjidLocationInput"
+      responses:
+        "200":
+          description: Detected country and listed cities
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NearbyMasjidCitiesEnvelope"
+        "400":
+          description: Invalid location coordinates
+        "503":
+          description: OpenStreetMap country lookup unavailable
   /v1/masjids/{id}/documents:
     parameters:
       - name: id
@@ -411,6 +436,37 @@ paths:
           description: Private object storage is not configured
 components:
   schemas:
+    NearbyMasjidLocationInput:
+      type: object
+      properties:
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lng:
+          type: number
+          minimum: -180
+          maximum: 180
+      required: [lat, lng]
+    NearbyMasjidCitiesResult:
+      type: object
+      properties:
+        country:
+          type: string
+        cities:
+          type: array
+          items:
+            type: string
+      required: [country, cities]
+    NearbyMasjidCitiesEnvelope:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          const: true
+        data:
+          $ref: "#/components/schemas/NearbyMasjidCitiesResult"
+      required: [ok, data]
     HealthStatus:
       type: object
       properties:

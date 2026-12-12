@@ -3,3 +3,4 @@
 - [Private event image delivery](event-image-storage.md) — keep public event photos in the private shared bucket and serve them only through event-scoped API routes.
 - [Masjid onboarding consistency](masjid-onboarding.md) — create the masjid, owner membership, verification case, and initial payment method in one transaction.
 - [OpenAPI multipart uploads](openapi-multipart-uploads.md) — describe multipart file fields as strings with a binary description to avoid DOM-only generated types.
+- [Nominatim discovery](nominatim-discovery.md) — preserve explicit consent, app identification, caching, and the public one-request-per-second limit for country lookups.

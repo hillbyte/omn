@@ -5,12 +5,16 @@
   import Mascot from '$lib/components/Mascot.svelte'
   import LaunchGoodLogo from '$lib/components/LaunchGoodLogo.svelte'
   import NightStrip, { type NightStripDay } from '$lib/components/NightStrip.svelte'
+  import OsmMap, { type MapPin } from '$lib/components/OsmMap.svelte'
 
   interface MasjidRow {
     id: string
     name: string
     slug: string
+    country: string
     city: string
+    lat: number
+    lng: number
     verified: boolean
     distanceKm: number | null
     tonightShortageMinor: number
@@ -87,15 +91,8 @@
   let locationBusy = $state(false)
   let locationStatus = $state('')
   let nearbyMode = $state<'device' | 'city' | null>(null)
-
-  const cityPresets = [
-    { name: 'All cities', city: '', lat: null, lng: null },
-    { name: 'Bengaluru', city: 'Bengaluru', lat: 12.9716, lng: 77.5946 },
-    { name: 'Hyderabad', city: 'Hyderabad', lat: 17.385, lng: 78.4867 },
-    { name: 'Mumbai', city: 'Mumbai', lat: 19.076, lng: 72.8777 },
-    { name: 'New Delhi', city: 'Delhi', lat: 28.6139, lng: 77.209 },
-    { name: 'Lucknow', city: 'Lucknow', lat: 26.8467, lng: 80.9462 },
-  ]
+  let detectedCountry = $state('')
+  let countryCities = $state<string[]>([])
 
   const eventTypeLabel: Record<string, string> = {
     urgent_need: 'Masjid need',
@@ -133,9 +130,18 @@
     },
   ]
 
-  async function loadMasjids(params: { q?: string; city?: string; lat?: number; lng?: number } = {}) {
+  function formatCityName(city: string): string {
+    return city
+      .toLocaleLowerCase('en')
+      .replace(/(^|[\s-])\p{L}/gu, (letter) => letter.toLocaleUpperCase('en'))
+  }
+
+  async function loadMasjids(
+    params: { q?: string; city?: string; lat?: number; lng?: number } = {},
+  ): Promise<boolean> {
     loading = true
     error = ''
+    let succeeded = false
     try {
       const sp = new URLSearchParams({ limit: '20' })
       if (params.q) sp.set('q', params.q)
@@ -146,11 +152,13 @@
       }
       const res = await apiFetch<MasjidRow[]>(`/v1/masjids?${sp.toString()}`)
       masjids = res.data
+      succeeded = true
     } catch (err) {
       error = err instanceof Error ? err.message : 'Failed to load masjids.'
     } finally {
       loading = false
     }
+    return succeeded
   }
 
   async function loadDiscovery(filter = 'all') {
@@ -224,45 +232,66 @@
     loadMasjids({ q: query.trim(), city: selectedCity })
   }
 
-  function pickCity(preset: (typeof cityPresets)[number]) {
-    selectedCity = preset.city
-    nearbyMode = preset.lat !== null && preset.lng !== null ? 'city' : null
-    locationStatus = ''
-    loadMasjids({
-      q: query.trim(),
-      city: preset.city,
-      lat: preset.lat ?? undefined,
-      lng: preset.lng ?? undefined,
-    })
+  function pickCity(city: string) {
+    selectedCity = city
+    nearbyMode = 'city'
+    locationStatus = `Showing masjids in ${city}, ${detectedCountry}.`
+    void loadMasjids({ q: query.trim(), city })
   }
 
   function useMyLocation() {
     if (!navigator.geolocation) {
+      countryCities = []
+      detectedCountry = ''
       nearbyMode = null
-      locationStatus = 'Location is unavailable in this browser. Search for a masjid or choose a city below.'
+      locationStatus = 'Location is unavailable in this browser. Search for a masjid or city instead.'
       document.getElementById('shortages')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       return
     }
     locationBusy = true
-    locationStatus = ''
+    locationStatus = 'Requesting your location for nearby results and country-specific city suggestions…'
+    countryCities = []
+    detectedCountry = ''
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         selectedCity = ''
         nearbyMode = 'device'
-        await loadMasjids({ q: query.trim(), lat: pos.coords.latitude, lng: pos.coords.longitude })
+        const { latitude: lat, longitude: lng } = pos.coords
+        const [masjidResult, countryResult] = await Promise.allSettled([
+          loadMasjids({ q: query.trim(), lat, lng }),
+          apiFetch<{ country: string; cities: string[] }>('/v1/masjids/nearby-cities', {
+            method: 'POST',
+            body: JSON.stringify({ lat, lng }),
+          }),
+        ])
         locationBusy = false
-        locationStatus = error
-          ? 'Nearby results could not load. Search for a masjid or choose a city below.'
-          : 'Sorted by distance for this search. Your location is not saved to your profile.'
+        const masjidsLoaded = masjidResult.status === 'fulfilled' && masjidResult.value
+        if (countryResult.status === 'fulfilled') {
+          detectedCountry = countryResult.value.data.country
+          countryCities = countryResult.value.data.cities
+          if (!masjidsLoaded) {
+            locationStatus = `Country detected as ${detectedCountry}, but nearby masjids could not load. Search by masjid or city instead.`
+          } else if (countryCities.length === 0) {
+            locationStatus = `Country detected as ${detectedCountry}. No cities with listed masjids are available yet. Your location is used for this search only and is not saved to your profile.`
+          } else {
+            locationStatus = `Nearby results are sorted by distance. Country detected as ${detectedCountry}; city suggestions are based on OMN listings. Your location is not saved to your profile.`
+          }
+        } else if (masjidsLoaded) {
+          locationStatus = 'Nearby masjids are sorted by distance, but OpenStreetMap could not identify your country. Search by masjid or city instead; your location is not saved to your profile.'
+        } else {
+          locationStatus = 'Nearby results and country suggestions could not load. Search by masjid or city instead.'
+        }
         document.getElementById('shortages')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       },
       (positionError) => {
         locationBusy = false
         nearbyMode = null
+        countryCities = []
+        detectedCountry = ''
         locationStatus =
           positionError.code === positionError.PERMISSION_DENIED
-            ? 'Location permission was declined. Search for a masjid or choose a city below.'
-            : 'We could not get your location. Search for a masjid or choose a city below.'
+            ? 'Location permission was declined. Search by masjid or city instead.'
+            : 'We could not get your location. Search by masjid or city instead.'
         document.getElementById('shortages')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
@@ -273,9 +302,12 @@
     loadMasjids()
     loadDiscovery('all')
     loadRamadanFundraisers()
-    if (window.location.hash === '#ramadan-fundraisers') {
+    const initialSection = ['#ramadan-fundraisers', '#shortages'].find(
+      (sectionId) => sectionId === window.location.hash,
+    )
+    if (initialSection) {
       requestAnimationFrame(() =>
-        document.getElementById('ramadan-fundraisers')?.scrollIntoView({ block: 'start' }),
+        document.getElementById(initialSection.slice(1))?.scrollIntoView({ block: 'start' }),
       )
     }
   })
@@ -285,6 +317,32 @@
   )
   const verifiedMasjidCount = $derived(masjids.filter((m) => m.verified).length)
   const totalVisibleCampaigns = $derived(feed.length + launchGoodCampaigns.length)
+  const masjidPins = $derived<MapPin[]>(
+    masjids
+      .filter(
+        (masjid) =>
+          Number.isFinite(masjid.lat) &&
+          Number.isFinite(masjid.lng) &&
+          masjid.lat >= -90 &&
+          masjid.lat <= 90 &&
+          masjid.lng >= -180 &&
+          masjid.lng <= 180,
+      )
+      .map((masjid) => ({
+        id: masjid.id,
+        name: masjid.name,
+        slug: masjid.slug,
+        lat: masjid.lat,
+        lng: masjid.lng,
+        subtitle: `${formatCityName(masjid.city)}, ${masjid.country}`,
+        verified: masjid.verified,
+      })),
+  )
+  const masjidMapCenter = $derived<[number, number]>(
+    masjidPins.length > 0
+      ? [masjidPins[0]!.lat, masjidPins[0]!.lng]
+      : [20.5937, 78.9629],
+  )
 </script>
 
 <!-- Soft Moss Lime Hero with Forest-Frame Masjid Photography -->
@@ -858,7 +916,7 @@
         <p class="muted section-sub">
           {nearbyMode === 'device'
             ? 'Sorted by distance from your current location. Open a masjid to review its profile and community needs.'
-            : 'Search by masjid or city, choose a city, or use your location to sort nearby results.'}
+            : 'Search for a masjid or city, or use Near me to find nearby masjids and city suggestions in your country.'}
         </p>
       </div>
 
@@ -877,18 +935,29 @@
       </form>
     </div>
 
-    <div class="chip-row" use:reveal={{ delay: 60 }}>
-      {#each cityPresets as preset}
-        <button
-          type="button"
-          class="filter-chip"
-          class:active={selectedCity === preset.city}
-          onclick={() => pickCity(preset)}
-        >
-          {preset.name}
-        </button>
-      {/each}
-    </div>
+    {#if nearbyMode && detectedCountry && countryCities.length > 0}
+      <div class="city-suggestions" use:reveal={{ delay: 60 }}>
+        <div class="city-suggestions-heading">
+          <div>
+            <span class="section-eyebrow">Cities in {detectedCountry}</span>
+            <p class="muted">Popular in OMN’s directory. Choose one to narrow the results.</p>
+          </div>
+          <span class="city-suggestion-count">{countryCities.length} cities</span>
+        </div>
+        <div class="chip-row">
+          {#each countryCities as city (city)}
+            <button
+              type="button"
+              class="filter-chip"
+              class:active={selectedCity === city}
+              onclick={() => pickCity(city)}
+            >
+              {formatCityName(city)}
+            </button>
+          {/each}
+        </div>
+      </div>
+    {/if}
 
     {#if locationStatus}
       <p class="nearby-status" role="status">{locationStatus}</p>
@@ -900,6 +969,21 @@
         <span>{error}</span>
       </div>
     {/if}
+
+    <section class="directory-map-card" aria-labelledby="directory-map-title">
+      <div class="directory-map-heading">
+        <div>
+          <span class="section-eyebrow">Explore the directory</span>
+          <h3 id="directory-map-title">Masjids on the map</h3>
+          <p class="muted">Open a pin to view a masjid profile. Search or use Near me to update the map.</p>
+        </div>
+        <span class="map-count">{masjidPins.length} locations</span>
+      </div>
+      <OsmMap pins={masjidPins} center={masjidMapCenter} zoom={5} height="360px" />
+      <p class="map-note">
+        Map tiles and optional country lookup are provided by OpenStreetMap. Your location is used only for nearby search and country suggestions; OMN does not save it to your profile.
+      </p>
+    </section>
 
     {#if loading}
       <p class="muted">Loading masjids…</p>
@@ -928,7 +1012,7 @@
                     {m.name}
                   </a>
                   <div class="muted masjid-city-meta">
-                    <span>{m.city}</span>
+                    <span>{formatCityName(m.city)}</span>
                     {#if m.distanceKm !== null}
                       <span class="num">
                         ({m.distanceKm} km{nearbyMode === 'city' ? ' from city center' : ' away'})
@@ -1845,6 +1929,71 @@
     font-weight: 500;
   }
 
+  .city-suggestions {
+    margin: 0 0 var(--space-md);
+    padding: 18px 20px;
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+  }
+
+  .city-suggestions-heading,
+  .directory-map-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-md);
+  }
+
+  .city-suggestions-heading p,
+  .directory-map-heading p {
+    margin: 4px 0 0;
+    font-size: var(--text-sm);
+  }
+
+  .city-suggestion-count,
+  .map-count {
+    flex: 0 0 auto;
+    border-radius: var(--radius-pill);
+    padding: 6px 10px;
+    background: var(--color-lime-soft);
+    color: var(--color-forest);
+    font-size: var(--text-xs);
+    font-weight: 700;
+  }
+
+  .city-suggestions .chip-row {
+    margin-top: var(--space-sm);
+  }
+
+  .directory-map-card {
+    margin: 0 0 var(--space-lg);
+    padding: 20px;
+    overflow: hidden;
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: 0 16px 38px rgba(7, 34, 27, 0.06);
+  }
+
+  .directory-map-heading {
+    align-items: center;
+    margin-bottom: var(--space-md);
+  }
+
+  .directory-map-heading h3 {
+    margin: 5px 0 0;
+    color: var(--color-forest);
+    font-size: var(--text-title);
+  }
+
+  .map-note {
+    margin: 10px 0 0;
+    color: var(--color-muted);
+    font-size: var(--text-xs);
+    line-height: 1.5;
+  }
+
   .notice-spaced {
     margin-bottom: var(--space-md);
   }
@@ -1934,6 +2083,16 @@
       width: 100%;
       flex: 1;
       min-width: 160px;
+    }
+    .city-suggestions,
+    .directory-map-card {
+      padding: 16px;
+    }
+    .directory-map-heading {
+      align-items: flex-start;
+    }
+    .directory-map-card :global(.map-frame) {
+      height: 300px !important;
     }
     .trust-sanctuary {
       border-radius: var(--radius-lg);

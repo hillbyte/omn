@@ -3,7 +3,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { isValidPhoneNumber } from 'libphonenumber-js/max'
 import { randomUUID } from 'node:crypto'
-import { and, desc, eq, ne, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ne, sql } from 'drizzle-orm'
 import {
   db,
   users,
@@ -19,6 +19,7 @@ import {
 import { ok, paginated, fail, parsePagination } from '../../lib/response'
 import { getSession } from '../../lib/auth'
 import { haversineKm } from '../../lib/geo'
+import { lookupCountryFromCoordinates } from '../../lib/nominatim'
 import { getProgramNightStrips } from '../../lib/fund-summary'
 import { getEventFundingSummaries } from '../../lib/event-funding'
 import { writeAuditLog } from '../../lib/audit'
@@ -81,6 +82,11 @@ const paymentMethodSchema = z.object({
 
 const masjidInvitationSchema = z.object({
   email: z.string().email().max(255),
+})
+
+const nearbyMasjidCitiesSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
 })
 
 const ownerRegistrationLimitMessage =
@@ -167,6 +173,55 @@ function errorName(error: unknown): string {
 }
 
 export function registerMasjidRoutes(app: Hono) {
+  // Country lookup is called only after a visitor explicitly chooses Near me.
+  // Coordinates are used for this response and are never written to a profile.
+  app.post('/v1/masjids/nearby-cities', async (c) => {
+    const body = await c.req.json().catch(() => null)
+    const parsed = nearbyMasjidCitiesSchema.safeParse(body)
+    if (!parsed.success) {
+      return fail(c, 'INVALID_LOCATION', 'Provide a valid latitude and longitude.', 400)
+    }
+
+    let country: string
+    try {
+      country = await lookupCountryFromCoordinates(parsed.data.lat, parsed.data.lng)
+    } catch (error) {
+      logger.warn({ errorName: errorName(error) }, 'OpenStreetMap country lookup failed')
+      return fail(
+        c,
+        'COUNTRY_LOOKUP_UNAVAILABLE',
+        'We could not identify your country right now. Nearby masjid search can still continue.',
+        503,
+      )
+    }
+
+    const rows = await db
+      .select({ city: masjids.city })
+      .from(masjids)
+      .where(
+        and(
+          ne(masjids.status, 'suspended'),
+          sql`lower(trim(${masjids.country})) = lower(trim(${country}))`,
+        ),
+      )
+      .groupBy(masjids.city)
+      .orderBy(desc(count()), asc(masjids.city))
+      .limit(12)
+    const cities = [...new Set(rows.map((row) => row.city.trim()).filter(Boolean))].sort((a, b) =>
+      a.localeCompare(b),
+    )
+    const displayCities = [
+      ...new Set(
+        cities.map((city) =>
+          city
+            .toLocaleLowerCase('en')
+            .replace(/(^|[\s-])\p{L}/gu, (letter) => letter.toLocaleUpperCase('en')),
+        ),
+      ),
+    ]
+    return ok(c, { country, cities: displayCities })
+  })
+
   // Public Near-Me discovery ranked by tonight's shortage
   app.get('/v1/masjids', async (c) => {
     const query = c.req.query()

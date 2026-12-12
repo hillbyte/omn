@@ -36,6 +36,19 @@
   let markerLayer: L.LayerGroup | null = null
   let pickerMarker: L.Marker | null = null
 
+  function escapeHtml(value: string): string {
+    return value.replace(/[&<>"']/g, (character) => {
+      const entities: Record<string, string> = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      }
+      return entities[character] ?? character
+    })
+  }
+
   function createSquareIcon(isVerified = true) {
     return L.divIcon({
       className: 'omn-osm-pin',
@@ -55,13 +68,16 @@
       const m = L.marker([pin.lat, pin.lng], {
         icon: createSquareIcon(pin.verified ?? true),
       })
+      const safeName = escapeHtml(pin.name)
+      const safeSubtitle = pin.subtitle ? escapeHtml(pin.subtitle) : ''
+      const profileHref = pin.slug ? `/masjid/${encodeURIComponent(pin.slug)}` : ''
       const popupHtml = `
         <div style="font-family:var(--font-body);font-size:13px;color:var(--color-ink);min-width:160px;">
-          <div style="font-weight:600;margin-bottom:2px;">${pin.name}</div>
-          ${pin.subtitle ? `<div style="opacity:0.75;margin-bottom:6px;">${pin.subtitle}</div>` : ''}
+          <div style="font-weight:600;margin-bottom:2px;">${safeName}</div>
+          ${safeSubtitle ? `<div style="opacity:0.75;margin-bottom:6px;">${safeSubtitle}</div>` : ''}
           ${
-            pin.slug
-              ? `<a href="/masjid/${pin.slug}" style="color:var(--color-accent);text-decoration:underline;">Open masjid profile</a>`
+            profileHref
+              ? `<a href="${profileHref}" style="color:var(--color-accent);text-decoration:underline;">Open masjid profile</a>`
               : ''
           }
         </div>

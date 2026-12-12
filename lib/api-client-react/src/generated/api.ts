@@ -32,6 +32,8 @@ import type {
   ListCommunityEventsParams,
   MasjidProfileImageUpload,
   MasjidProfileUpdate,
+  NearbyMasjidCitiesEnvelope,
+  NearbyMasjidLocationInput,
   VerificationDocumentList,
   VerificationDocumentUpload,
   VerificationDocumentUploadResponse
@@ -197,6 +199,82 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
 
 
 
+
+export const getLookupNearbyMasjidCitiesUrl = () => {
+
+
+
+
+  return `/api/v1/masjids/nearby-cities`
+}
+
+/**
+ * Called after the visitor chooses Near me. Coordinates are used for this lookup only and are not saved to a profile.
+ * @summary Identify a visitor country and list its masjid cities
+ */
+export const lookupNearbyMasjidCities = async (nearbyMasjidLocationInput: NearbyMasjidLocationInput, options?: Parameters<typeof customFetch>[1]): Promise<NearbyMasjidCitiesEnvelope> => {
+
+  return customFetch<NearbyMasjidCitiesEnvelope>(getLookupNearbyMasjidCitiesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(nearbyMasjidLocationInput)
+  }
+);}
+
+
+
+
+
+export const getLookupNearbyMasjidCitiesMutationKey = () => ['lookupNearbyMasjidCities'] as const;
+
+export const getLookupNearbyMasjidCitiesMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof lookupNearbyMasjidCities>>, TError,LookupNearbyMasjidCitiesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof lookupNearbyMasjidCities>>, TError,LookupNearbyMasjidCitiesMutationVariables, TContext> => {
+
+const mutationKey = getLookupNearbyMasjidCitiesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof lookupNearbyMasjidCities>>, LookupNearbyMasjidCitiesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  lookupNearbyMasjidCities(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LookupNearbyMasjidCitiesMutationResult = NonNullable<Awaited<ReturnType<typeof lookupNearbyMasjidCities>>>
+    export type LookupNearbyMasjidCitiesMutationBody = BodyType<NearbyMasjidLocationInput>
+    export type LookupNearbyMasjidCitiesMutationError = ErrorType<void>
+    export type LookupNearbyMasjidCitiesMutationVariables = {data: BodyType<NearbyMasjidLocationInput>}
+
+    /**
+ * Called after the visitor chooses Near me. Coordinates are used for this lookup only and are not saved to a profile.
+ * @summary Identify a visitor country and list its masjid cities
+ */
+export const useLookupNearbyMasjidCities = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof lookupNearbyMasjidCities>>, TError,LookupNearbyMasjidCitiesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof lookupNearbyMasjidCities>>,
+        TError,
+        LookupNearbyMasjidCitiesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLookupNearbyMasjidCitiesMutationOptions(options), queryClient);
+    }
 
 export const getListMasjidVerificationDocumentsUrl = (id: string,) => {
 

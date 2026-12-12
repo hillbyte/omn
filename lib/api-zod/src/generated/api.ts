@@ -18,6 +18,32 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
+ * Called after the visitor chooses Near me. Coordinates are used for this lookup only and are not saved to a profile.
+ * @summary Identify a visitor country and list its masjid cities
+ */
+export const lookupNearbyMasjidCitiesBodyLatMin = -90;
+export const lookupNearbyMasjidCitiesBodyLatMax = 90;
+
+export const lookupNearbyMasjidCitiesBodyLngMin = -180;
+export const lookupNearbyMasjidCitiesBodyLngMax = 180;
+
+
+
+export const LookupNearbyMasjidCitiesBody = zod.object({
+  "lat": zod.number().min(lookupNearbyMasjidCitiesBodyLatMin).max(lookupNearbyMasjidCitiesBodyLatMax),
+  "lng": zod.number().min(lookupNearbyMasjidCitiesBodyLngMin).max(lookupNearbyMasjidCitiesBodyLngMax)
+})
+
+export const LookupNearbyMasjidCitiesResponse = zod.object({
+  "ok": zod.literal(true),
+  "data": zod.object({
+  "country": zod.string(),
+  "cities": zod.array(zod.string())
+})
+})
+
+
+/**
  * Available to masjid owners and managers. Volunteers and public users are denied.
  * @summary List verification documents
  */

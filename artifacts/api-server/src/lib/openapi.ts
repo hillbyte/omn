@@ -42,6 +42,33 @@ export const openApiSpec = {
         responses: { '201': { description: 'Masjid created' } },
       },
     },
+    '/v1/masjids/nearby-cities': {
+      post: {
+        summary: 'Identify a visitor country and list its masjid cities',
+        description: 'Called after the visitor chooses Near me. Coordinates are not saved to a profile.',
+        tags: ['masjids'],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['lat', 'lng'],
+                properties: {
+                  lat: { type: 'number', minimum: -90, maximum: 90 },
+                  lng: { type: 'number', minimum: -180, maximum: 180 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Detected country and listed cities' },
+          '400': { description: 'Invalid location coordinates' },
+          '503': { description: 'OpenStreetMap country lookup unavailable' },
+        },
+      },
+    },
     '/v1/masjids/{slug}': {
       get: {
         summary: 'Get masjid profile, prayer times, Night Strip, events, and verified payment methods',

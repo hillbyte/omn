@@ -5,6 +5,29 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface NearbyMasjidLocationInput {
+  /**
+     * @minimum -90
+     * @maximum 90
+     */
+  lat: number;
+  /**
+     * @minimum -180
+     * @maximum 180
+     */
+  lng: number;
+}
+
+export interface NearbyMasjidCitiesResult {
+  country: string;
+  cities: string[];
+}
+
+export interface NearbyMasjidCitiesEnvelope {
+  ok: true;
+  data: NearbyMasjidCitiesResult;
+}
+
 export interface HealthStatus {
   status: string;
 }
