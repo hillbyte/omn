@@ -1,6 +1,7 @@
 - [Hono response helper typing](hono-response-typing.md) — annotate Hono JSON response helpers with explicit `: Response` return types so `tsc` does not OOM expanding recursive `TypedResponse` unions.
 - [Database project references](db-project-references.md) — rebuild the composite database project before typechecking API consumers after schema exports change.
 - [Private event image delivery](event-image-storage.md) — keep public event photos in the private shared bucket and serve them only through event-scoped API routes.
+- [Judge demo admin gating](judge-demo-admin.md) — keep public judge admin credentials disabled on normal production because the admin role spans existing records.
 - [Masjid onboarding consistency](masjid-onboarding.md) — create the masjid, owner membership, verification case, and initial payment method in one transaction.
 - [OpenAPI multipart uploads](openapi-multipart-uploads.md) — describe multipart file fields as strings with a binary description to avoid DOM-only generated types.
 - [Nominatim discovery](nominatim-discovery.md) — preserve explicit consent, app identification, caching, and the public one-request-per-second limit for country lookups.

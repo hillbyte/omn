@@ -1,18 +1,47 @@
-import { pool } from '@workspace/db'
+import { count, eq, inArray } from 'drizzle-orm'
+import { db, events, masjids, pool, users } from '@workspace/db'
 import { config } from './config'
-import { seedIfEmpty } from './lib/seed'
+import { seedJudgeDemoData } from './lib/seed'
 
 async function runDemoSeed() {
   if (config.ENABLE_DEMO_SEED !== 'true') {
     throw new Error('Set ENABLE_DEMO_SEED=true to run the demo seed command.')
   }
 
-  const result = await seedIfEmpty()
+  const result = await seedJudgeDemoData()
   if (result === 'skipped') {
-    console.info('Demo seed skipped: existing records do not match the demo dataset. No data was changed.')
+    console.info('Demo seed skipped: a fixture conflict was found. No database records were changed.')
+  } else if (result === 'already-seeded') {
+    console.info('Demo fixture already exists; no duplicate records were added.')
   } else {
-    console.info(`Demo seed ${result}: demo records are ready.`)
+    console.info('Demo fixture added without deleting any existing database records.')
   }
+
+  const [demoMasjid] = await db
+    .select({ id: masjids.id })
+    .from(masjids)
+    .where(eq(masjids.slug, 'omn-judge-demo-masjid'))
+    .limit(1)
+  const [{ value: accountCount }] = await db
+    .select({ value: count() })
+    .from(users)
+    .where(
+      inArray(users.email, [
+        'judge-admin@openmasjid.org',
+        'judge-owner@openmasjid.org',
+        'judge-volunteer@openmasjid.org',
+      ]),
+    )
+  const [{ value: eventCount }] = demoMasjid
+    ? await db
+        .select({ value: count() })
+        .from(events)
+        .where(eq(events.masjidId, demoMasjid.id))
+    : [{ value: 0 }]
+
+  console.info(
+    `Demo fixture verification: ${Number(accountCount)}/3 accounts, ${Number(eventCount)}/8 events.`,
+  )
 }
 
 runDemoSeed()

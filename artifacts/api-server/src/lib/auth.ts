@@ -7,6 +7,7 @@ import { config } from '../config'
 
 const WEB_COOKIE = 'omn_web_session'
 const ADMIN_COOKIE = 'omn_admin_session'
+export const JUDGE_DEMO_ADMIN_EMAIL = 'judge-admin@openmasjid.org'
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex')
@@ -117,6 +118,7 @@ export async function getSession(
 
   const row = rows[0]
   if (!row || row.suspendedAt) return null
+  if (row.email === JUDGE_DEMO_ADMIN_EMAIL && config.DEMO_ADMIN_LOGIN_ENABLED !== 'true') return null
 
   return {
     sessionId: row.sessionId,

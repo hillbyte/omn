@@ -2,7 +2,7 @@ import { serve } from '@hono/node-server'
 import app from './app'
 import { config } from './config'
 import { logger } from './lib/logger'
-import { seedIfEmpty } from './lib/seed'
+import { seedJudgeDemoData } from './lib/seed'
 import { expireStaleClaims } from './lib/claim-expiration'
 
 async function runClaimExpiration() {
@@ -17,7 +17,7 @@ async function runClaimExpiration() {
 }
 
 async function boot() {
-  if (config.ENABLE_DEMO_SEED === 'true') await seedIfEmpty()
+  if (config.ENABLE_DEMO_SEED === 'true') await seedJudgeDemoData()
   await runClaimExpiration()
   setInterval(runClaimExpiration, 15 * 60 * 1000).unref()
 

@@ -21,7 +21,7 @@ Verified masjid profiles, prayer times, community events, and Ramadan iftar fund
 
 - `lib/db/src/schema/omn.ts` — Drizzle schema (UUID PKs, minor-unit integer money + currency, UTC timestamps)
 - `artifacts/api-server/src/app.ts` & `modules/*` — Hono API (`/api/v1/*`, `/api/docs`, `/api/openapi.json`)
-- `artifacts/api-server/src/lib/seed.ts` — Idempotent India-first seed data & demo accounts
+- `artifacts/api-server/src/lib/seed.ts` — opt-in additive judge fixture and legacy seed helpers
 - `artifacts/omn-web/src/lib/styles/tokens.css` — Editorial OMN design system (`paper`, `surface`, `ink`, `pine`, Source Serif 4 + Inter)
 - `artifacts/api-server/src/lib/launchgood.ts` & `artifacts/api-server/src/modules/launchgood/routes.ts` — Portable read-only LaunchGood OAuth client and admin-curated campaign routes
 - `artifacts/omn-web/src/lib/components/NightStrip.svelte` — 30-night Ramadan coverage strip

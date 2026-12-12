@@ -65,25 +65,25 @@ For Dokploy, deploy the repository as a Docker Compose project, add the `.env` v
 
 `docker-compose.yml` publishes the web container on host port `8080` by default; change `WEB_PORT` if that port is already in use. Back up the external PostgreSQL database independently before schema changes. Review schema changes before applying them to a production database.
 
-The Compose file sets `NODE_ENV=production` and disables demo seeding by default. For an isolated judge demo only, set `ENABLE_DEMO_SEED=true` and `VITE_DEMO_MODE=true`, then rebuild and deploy. The seed creates five sample masjids, eight events, an admin account, a masjid-owner account, a volunteer account, and image examples. It only seeds a fresh OMN database or enriches the known OMN demo records; it never clears existing data. Do not enable these demo flags on a real production database.
+The Compose file sets `NODE_ENV=production` and disables demo seeding and demo-admin login by default. The seed adds one clearly labeled sample masjid, eight events, three demo accounts, private sample images, and synthetic fundraising activity. It never clears or edits existing records. If a demo slug or login email already exists, it skips rather than overwrite that record. These public demo records and login shortcuts are intended for a judge/demo deployment, not a normal production site.
 
 Demo sign-in shortcuts appear only when `VITE_DEMO_MODE=true`:
 
 | Demo role | Email | Password | Additional step |
 | --- | --- | --- | --- |
-| Admin | `admin@openmasjid.org` | `OmnAdmin2026!` | MFA code `482910` |
-| Masjid owner | `manager@masjidebilal.org` | `OmnManager2026!` | None |
-| Volunteer | `volunteer@openmasjid.org` | `OmnVolunteer2026!` | None |
+| Admin | `judge-admin@openmasjid.org` | `OmnJudgeAdmin2026!` | MFA code `482910` |
+| Masjid owner | `judge-owner@openmasjid.org` | `OmnJudgeOwner2026!` | None |
+| Volunteer | `judge-volunteer@openmasjid.org` | `OmnJudgeVolunteer2026!` | None |
 
-The volunteer is attached to multiple sample masjids. The demo credentials are public by design and must only be enabled on an isolated judge/demo deployment. They are not production administrator credentials.
+The demo credentials are public by design. The judge admin account has global admin permissions, so it is blocked unless `DEMO_ADMIN_LOGIN_ENABLED=true`; only set that on an isolated judge/demo deployment. Keep it false on a normal production site. The sample UPI details are intentionally invalid and marked not payable; do not use them to receive real funds.
 
-To seed directly from the project shell after setting `DATABASE_URL` and the R2 variables:
+For an existing database, run the seed once from the project shell after setting `DATABASE_URL` and the R2 variables. Leave `ENABLE_DEMO_SEED=false` in the running service afterward. For normal production, keep `DEMO_ADMIN_LOGIN_ENABLED=false` and `VITE_DEMO_MODE=false`. On an isolated judge deployment only, set `VITE_DEMO_MODE=true` and `DEMO_ADMIN_LOGIN_ENABLED=true`:
 
 ```sh
 ENABLE_DEMO_SEED=true pnpm --filter @workspace/api-server run seed:demo
 ```
 
-The seed command does not delete existing data. It skips databases that contain unrelated users/masjids and only adds missing demo images or the volunteer account when it recognizes the known demo dataset.
+The seed command never deletes or edits existing records. It adds the judge fixture alongside current data only when its dedicated slug and login emails are unused; otherwise it skips without changing the database.
 
 For a combined Vercel deployment using Vercel Services, follow [VERCEL_DEPLOYMENT.md](./VERCEL_DEPLOYMENT.md). For another static host, build `@workspace/omn-web` as a static SvelteKit artifact and deploy the API separately; route the browser's `/api` requests to the API through the host's rewrite or proxy configuration.
 

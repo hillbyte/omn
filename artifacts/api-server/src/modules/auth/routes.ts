@@ -3,12 +3,14 @@ import { z } from 'zod'
 import { and, eq } from 'drizzle-orm'
 import { db, users, sessions, masjidMembers, masjidInvitations, masjids } from '@workspace/db'
 import { ok, fail } from '../../lib/response'
+import { config } from '../../config'
 import {
   hashPassword,
   verifyPassword,
   createSession,
   clearSession,
   getSession,
+  JUDGE_DEMO_ADMIN_EMAIL,
 } from '../../lib/auth'
 
 const registerSchema = z.object({
@@ -83,6 +85,13 @@ export function registerAuthRoutes(app: Hono) {
     }
     if (user.suspendedAt) {
       return fail(c, 'ACCOUNT_SUSPENDED', 'This account is suspended.', 403)
+    }
+    if (
+      parsed.data.audience === 'admin' &&
+      user.email === JUDGE_DEMO_ADMIN_EMAIL &&
+      config.DEMO_ADMIN_LOGIN_ENABLED !== 'true'
+    ) {
+      return fail(c, 'FORBIDDEN', 'Judge demo admin access is disabled on this deployment.', 403)
     }
     if (parsed.data.audience === 'admin' && user.role !== 'admin') {
       return fail(c, 'FORBIDDEN', 'Staff admin access required.', 403)

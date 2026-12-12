@@ -1,4 +1,5 @@
-import { count, eq } from 'drizzle-orm'
+import { count, eq, inArray } from 'drizzle-orm'
+import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import {
@@ -12,6 +13,7 @@ import {
   fundPrograms,
   fundDays,
   claims,
+  eventContributions,
   reports,
   auditLogs,
   type PrayerTimesConfig,
@@ -19,7 +21,7 @@ import {
 import { hashPassword } from './auth'
 import { todayIsoDate, addDaysIso } from './geo'
 import { logger } from './logger'
-import { putPrivateObject } from './object-storage'
+import { deletePrivateObject, putPrivateObject } from './object-storage'
 
 const defaultPrayerTimes = (offsetMin = 0): PrayerTimesConfig => ({
   fajr: { adhan: '05:12', jamaat: offsetMin ? '05:40' : '05:35' },
@@ -70,6 +72,320 @@ async function storeDemoImage(key: string, fileName: string) {
     sizeBytes: bytes.byteLength,
     updatedAt: new Date(),
   }
+}
+
+const judgeDemoAccounts = {
+  admin: {
+    id: randomUUID(),
+    email: 'judge-admin@openmasjid.org',
+    name: 'OMN Judge Demo Admin',
+    password: 'OmnJudgeAdmin2026!',
+    mfaCode: '482910',
+  },
+  owner: {
+    id: randomUUID(),
+    email: 'judge-owner@openmasjid.org',
+    name: 'OMN Judge Demo Masjid Owner',
+    password: 'OmnJudgeOwner2026!',
+  },
+  volunteer: {
+    id: randomUUID(),
+    email: 'judge-volunteer@openmasjid.org',
+    name: 'OMN Judge Demo Volunteer',
+    password: 'OmnJudgeVolunteer2026!',
+  },
+} as const
+
+const JUDGE_DEMO_SLUG = 'omn-judge-demo-masjid'
+const JUDGE_DEMO_EVENT_TEMPLATES = [
+  {
+    type: 'iftar_fund',
+    title: 'Demo: Community Iftar Fund',
+    description: 'Sample fundraiser for judging only. All totals and payment references are synthetic.',
+    goalMinor: 18_000_000,
+    image: 'home-banner.jpg',
+  },
+  {
+    type: 'urgent_need',
+    title: 'Demo: Prayer Hall Carpet Renewal',
+    description: 'Sample masjid need. This demo listing does not accept real payments.',
+    goalMinor: 8_000_000,
+    image: 'hero-arch-4.jpg',
+  },
+  {
+    type: 'fundraiser',
+    title: 'Demo: Ramadan Grocery Hampers',
+    description: 'Sample community fundraiser for review; all raised totals are fictional.',
+    goalMinor: 12_000_000,
+    image: 'hero-arch-1.jpg',
+  },
+  {
+    type: 'community',
+    title: 'Demo: Family Quran Learning Circle',
+    description: 'A sample community event for the hackathon walkthrough.',
+    goalMinor: 0,
+    image: 'hero-arch-5.jpg',
+  },
+  {
+    type: 'volunteer_drive',
+    title: 'Demo: Iftar Packing Volunteers',
+    description: 'Sample volunteer drive. No real donations or registrations are collected.',
+    goalMinor: 0,
+    image: 'hero-arch-4.jpg',
+  },
+  {
+    type: 'urgent_need',
+    title: 'Demo: Wudu Area Repairs',
+    description: 'Sample facilities need for the judge walkthrough; no real payment is accepted.',
+    goalMinor: 6_000_000,
+    image: 'hero-arch-2.jpg',
+  },
+  {
+    type: 'community',
+    title: 'Demo: Neighbourhood Open House',
+    description: 'Sample open-house event with fictional details for product review.',
+    goalMinor: 0,
+    image: 'home-banner.jpg',
+  },
+  {
+    type: 'fundraiser',
+    title: 'Demo: Youth Learning Supplies',
+    description: 'Sample learning-supplies fundraiser. All contribution figures are synthetic.',
+    goalMinor: 10_000_000,
+    image: 'hero-arch-1.jpg',
+  },
+] as const
+
+export async function seedJudgeDemoData(): Promise<'seeded' | 'already-seeded' | 'skipped'> {
+  const [existingMasjid] = await db
+    .select()
+    .from(masjids)
+    .where(eq(masjids.slug, JUDGE_DEMO_SLUG))
+    .limit(1)
+
+  if (existingMasjid) {
+    const existingEvents = await db.select().from(events).where(eq(events.masjidId, existingMasjid.id))
+    if (
+      existingMasjid.profileImageKey &&
+      existingEvents.length === JUDGE_DEMO_EVENT_TEMPLATES.length &&
+      existingEvents.every((event) => event.imageKey)
+    ) {
+      return 'already-seeded'
+    }
+    logger.warn('Judge demo masjid exists but is incomplete; seed skipped to avoid duplicate records.')
+    return 'skipped'
+  }
+
+  const demoEmails = [
+    judgeDemoAccounts.admin.email,
+    judgeDemoAccounts.owner.email,
+    judgeDemoAccounts.volunteer.email,
+  ]
+  const existingAccounts = await db
+    .select({ email: users.email })
+    .from(users)
+    .where(inArray(users.email, demoEmails))
+  if (existingAccounts.length > 0) {
+    logger.warn('Judge demo account email conflict found; seed skipped without changing existing accounts.')
+    return 'skipped'
+  }
+
+  const masjidId = randomUUID()
+  const paymentMethodId = randomUUID()
+  const verificationCaseId = randomUUID()
+  const programId = randomUUID()
+  const now = new Date()
+  const profileImageKey = `masjid-images/${masjidId}/judge-demo-profile.jpg`
+  const uploadedKeys: string[] = []
+
+  try {
+    const storedProfileImage = await storeDemoImage(profileImageKey, 'hero-arch-2.jpg')
+    uploadedKeys.push(storedProfileImage.key)
+    const eventRows: Array<typeof events.$inferInsert> = []
+    for (const [index, template] of JUDGE_DEMO_EVENT_TEMPLATES.entries()) {
+      const eventId = randomUUID()
+      const imageKey = `events/${masjidId}/judge-demo-${index + 1}.jpg`
+      const storedImage = await storeDemoImage(imageKey, template.image)
+      uploadedKeys.push(storedImage.key)
+      const startsAt = new Date(now.getTime() + (index + 1) * 86_400_000)
+      const endsAt = new Date(startsAt.getTime() + 7 * 86_400_000)
+
+      eventRows.push({
+        id: eventId,
+        masjidId,
+        type: template.type,
+        title: template.title,
+        description: template.description,
+        imageKey: storedImage.key,
+        imageMimeType: storedImage.mimeType,
+        imageSizeBytes: storedImage.sizeBytes,
+        imageUpdatedAt: storedImage.updatedAt,
+        startsAt,
+        endsAt,
+        status: 'active',
+        goalMinor: template.goalMinor,
+        currency: 'INR',
+      })
+    }
+
+    const iftarEvent = eventRows[0]!
+    const startDate = todayIsoDate()
+    const endDate = addDaysIso(startDate, 29)
+    const dailyTarget = 600_000
+    const sampleDays = Array.from({ length: 30 }, (_, index) => ({
+      programId,
+      dayNumber: index + 1,
+      date: addDaysIso(startDate, index),
+      targetMinor: dailyTarget,
+      needMeals: 120,
+      needWater: 15,
+      needVolunteers: 8,
+    }))
+
+    await db.transaction(async (tx) => {
+      await tx.insert(users).values([
+        {
+          id: judgeDemoAccounts.admin.id,
+          email: judgeDemoAccounts.admin.email,
+          name: judgeDemoAccounts.admin.name,
+          passwordHash: hashPassword(judgeDemoAccounts.admin.password),
+          role: 'admin',
+          emailVerifiedAt: now,
+          mfaEnabled: true,
+          mfaCode: judgeDemoAccounts.admin.mfaCode,
+        },
+        {
+          id: judgeDemoAccounts.owner.id,
+          email: judgeDemoAccounts.owner.email,
+          name: judgeDemoAccounts.owner.name,
+          passwordHash: hashPassword(judgeDemoAccounts.owner.password),
+          role: 'member',
+          emailVerifiedAt: now,
+        },
+        {
+          id: judgeDemoAccounts.volunteer.id,
+          email: judgeDemoAccounts.volunteer.email,
+          name: judgeDemoAccounts.volunteer.name,
+          passwordHash: hashPassword(judgeDemoAccounts.volunteer.password),
+          role: 'member',
+          emailVerifiedAt: now,
+        },
+      ])
+
+      await tx.insert(masjids).values({
+        id: masjidId,
+        name: 'OMN Judge Demo Masjid · Sample Only',
+        slug: JUDGE_DEMO_SLUG,
+        country: 'India',
+        city: 'Bengaluru',
+        address: 'Hackathon demo location, Bengaluru, Karnataka',
+        lat: 12.9716,
+        lng: 77.5946,
+        timezone: 'Asia/Kolkata',
+        status: 'verified',
+        description:
+          'A clearly labeled sample profile for hackathon judging. Events, raised totals, and payment details are synthetic. Do not send money.',
+        profileImageKey: storedProfileImage.key,
+        profileImageMimeType: storedProfileImage.mimeType,
+        profileImageSizeBytes: storedProfileImage.sizeBytes,
+        profileImageUpdatedAt: storedProfileImage.updatedAt,
+        prayerTimes: defaultPrayerTimes(),
+      })
+
+      await tx.insert(masjidMembers).values([
+        { userId: judgeDemoAccounts.owner.id, masjidId, role: 'owner' },
+        { userId: judgeDemoAccounts.volunteer.id, masjidId, role: 'manager' },
+      ])
+
+      await tx.insert(verificationCases).values({
+        id: verificationCaseId,
+        masjidId,
+        status: 'approved',
+        submittedAt: new Date(now.getTime() - 10 * 86_400_000),
+        reviewedBy: judgeDemoAccounts.admin.id,
+        reviewedAt: new Date(now.getTime() - 8 * 86_400_000),
+        callNotes: 'Demo verification record. No real organization or payment account was verified.',
+      })
+
+      await tx.insert(paymentMethods).values({
+        id: paymentMethodId,
+        masjidId,
+        type: 'upi',
+        label: 'DEMO ONLY — not payable',
+        details: {
+          upiId: 'demo-only-not-payable@invalid',
+          payeeName: 'OMN Judge Demo (Do not pay)',
+        },
+        status: 'verified',
+        verifiedAt: now,
+        verifiedBy: judgeDemoAccounts.admin.id,
+      })
+
+      await tx.insert(events).values(eventRows)
+      await tx.insert(fundPrograms).values({
+        id: programId,
+        eventId: iftarEvent.id!,
+        masjidId,
+        title: 'Demo Iftar Coverage',
+        monthTargetMinor: iftarEvent.goalMinor!,
+        currency: 'INR',
+        startDate,
+        endDate,
+      })
+      await tx.insert(fundDays).values(sampleDays)
+
+      await tx.insert(eventContributions).values([
+        {
+          eventId: iftarEvent.id!,
+          donorName: 'Demo donor A',
+          amountMinor: 4_500_000,
+          currency: 'INR',
+          paymentMethodId,
+          paymentMethodLabel: 'DEMO ONLY — not payable',
+          paymentRef: 'DEMO-REF-CONFIRMED-01',
+          status: 'confirmed',
+          reviewedAt: now,
+          reviewedBy: judgeDemoAccounts.owner.id,
+        },
+        {
+          eventId: iftarEvent.id!,
+          donorName: 'Demo donor B',
+          amountMinor: 1_500_000,
+          currency: 'INR',
+          paymentMethodId,
+          paymentMethodLabel: 'DEMO ONLY — not payable',
+          paymentRef: 'DEMO-REF-CONFIRMED-02',
+          status: 'confirmed',
+          reviewedAt: now,
+          reviewedBy: judgeDemoAccounts.owner.id,
+        },
+        {
+          eventId: iftarEvent.id!,
+          donorName: 'Demo donor C',
+          amountMinor: 3_000_000,
+          currency: 'INR',
+          paymentMethodId,
+          paymentMethodLabel: 'DEMO ONLY — not payable',
+          paymentRef: 'DEMO-REF-PENDING-03',
+          status: 'pending',
+        },
+      ])
+    })
+  } catch (error) {
+    await Promise.all(
+      uploadedKeys.map(async (key) => {
+        try {
+          await deletePrivateObject(key)
+        } catch {
+          logger.warn('Could not remove an unreferenced judge demo image after a failed seed.')
+        }
+      }),
+    )
+    throw error
+  }
+
+  logger.info('Seeded one judge demo masjid, three demo accounts, and eight sample events.')
+  return 'seeded'
 }
 
 async function enrichKnownDemoData(): Promise<boolean> {
