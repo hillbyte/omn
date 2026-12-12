@@ -101,7 +101,7 @@ export const openApiSpec = {
       post: { summary: 'Create event and optional 30-day Ramadan iftar fund', tags: ['events'], responses: { '201': { description: 'Created' } } },
     },
     '/v1/events/{id}': {
-      get: { summary: 'Get event detail, giving progress, and verified payment methods', tags: ['events'], responses: { '200': { description: 'Event detail' } } },
+      get: { summary: 'Get event detail, giving progress, payment methods, and masjid location', tags: ['events'], responses: { '200': { description: 'Event detail with city and nullable country' } } },
       delete: { summary: 'Archive a need or event while preserving giving records', tags: ['events'], responses: { '200': { description: 'Event archived' } } },
     },
     '/v1/events/{id}/contributions': {

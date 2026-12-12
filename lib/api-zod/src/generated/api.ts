@@ -252,6 +252,7 @@ export const ListCommunityEventsResponse = zod.object({
   "masjidName": zod.string(),
   "masjidSlug": zod.string(),
   "masjidCity": zod.string(),
+  "masjidCountry": zod.string().nullable(),
   "verified": zod.boolean(),
   "imageUrl": zod.string().nullable()
 }))
@@ -283,13 +284,28 @@ export const CreateCommunityEventResponse = zod.void()
 
 
 /**
- * @summary Get an event and its public image URL
+ * The masjid location includes its city and nullable country.
+ * @summary Get an event, giving details, and its masjid location
  */
 export const GetCommunityEventParams = zod.object({
   "id": zod.uuid()
 })
 
-export const GetCommunityEventResponse = zod.unknown()
+export const GetCommunityEventResponse = zod.object({
+  "ok": zod.literal(true),
+  "data": zod.object({
+  "event": zod.record(zod.string(), zod.unknown()),
+  "masjid": zod.union([zod.object({
+  "id": zod.uuid(),
+  "name": zod.string(),
+  "slug": zod.string(),
+  "city": zod.string(),
+  "country": zod.string().nullable().describe('Country name from the associated masjid; null when unavailable.'),
+  "address": zod.string(),
+  "verified": zod.boolean()
+}),zod.null()])
+})
+})
 
 
 /**

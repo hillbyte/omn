@@ -5,6 +5,7 @@
   import Mascot from '$lib/components/Mascot.svelte'
   import LaunchGoodLogo from '$lib/components/LaunchGoodLogo.svelte'
   import OsmMap, { type MapPin } from '$lib/components/OsmMap.svelte'
+  import CountryLocation from '$lib/components/CountryLocation.svelte'
 
   interface MasjidRow {
     id: string
@@ -51,6 +52,7 @@
     masjidName: string
     masjidSlug: string
     masjidCity: string
+    masjidCountry: string | null
     verified: boolean
     imageUrl: string | null
     funding: {
@@ -345,7 +347,7 @@
                 </div>
                 <h3><a href="/events/{event.id}">{event.title}</a></h3>
                 <a class="org-link" href="/masjid/{event.masjidSlug}">{event.masjidName}</a>
-                <p class="muted">{event.masjidCity}</p>
+                <p class="muted event-location"><CountryLocation city={event.masjidCity} country={event.masjidCountry} /></p>
                 {#if event.description}<p class="muted omn-event-description">{event.description}</p>{/if}
                 {#if event.funding && event.funding.goalMinor > 0}
                   <div

@@ -351,10 +351,15 @@ paths:
     get:
       operationId: getCommunityEvent
       tags: [events]
-      summary: Get an event and its public image URL
+      summary: Get an event, giving details, and its masjid location
+      description: The masjid location includes its city and nullable country.
       responses:
         "200":
           description: Event details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommunityEventDetailEnvelope"
         "404":
           description: Event not found
     patch:
@@ -582,11 +587,13 @@ components:
           type: string
         masjidCity:
           type: string
+        masjidCountry:
+          type: ["string", "null"]
         verified:
           type: boolean
         imageUrl:
           type: ["string", "null"]
-      required: [id, masjidId, type, title, description, goalMinor, currency, masjidName, masjidSlug, masjidCity, verified, imageUrl]
+      required: [id, masjidId, type, title, description, goalMinor, currency, masjidName, masjidSlug, masjidCity, masjidCountry, verified, imageUrl]
     CommunityEventList:
       type: object
       properties:
@@ -597,6 +604,42 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CommunityEventCard"
+      required: [ok, data]
+    CommunityEventDetailEnvelope:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          const: true
+        data:
+          type: object
+          properties:
+            event:
+              type: object
+              additionalProperties: true
+            masjid:
+              oneOf:
+                - type: object
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    name:
+                      type: string
+                    slug:
+                      type: string
+                    city:
+                      type: string
+                    country:
+                      type: ["string", "null"]
+                      description: Country name from the associated masjid; null when unavailable.
+                    address:
+                      type: string
+                    verified:
+                      type: boolean
+                  required: [id, name, slug, city, country, address, verified]
+                - type: "null"
+          required: [event, masjid]
       required: [ok, data]
     CommunityEventCreate:
       type: object

@@ -6,6 +6,7 @@
   import LaunchGoodLogo from '$lib/components/LaunchGoodLogo.svelte'
   import NightStrip, { type NightStripDay } from '$lib/components/NightStrip.svelte'
   import OsmMap, { type MapPin } from '$lib/components/OsmMap.svelte'
+  import CountryLocation from '$lib/components/CountryLocation.svelte'
 
   interface MasjidRow {
     id: string
@@ -37,6 +38,7 @@
     masjidName: string
     masjidSlug: string
     masjidCity: string
+    masjidCountry: string | null
     verified: boolean
     imageUrl: string | null
     funding: {
@@ -577,7 +579,7 @@
               <div class="card-org">
                 <a href="/masjid/{item.masjidSlug}" class="org-link">{item.masjidName}</a>
                 <span class="org-sep" aria-hidden="true">·</span>
-                <span class="muted">{item.masjidCity}</span>
+                <CountryLocation city={item.masjidCity} country={item.masjidCountry} />
               </div>
 
               <h3><a href="/events/{item.id}">{item.title}</a></h3>
@@ -790,7 +792,7 @@
               <div class="card-org">
                 <a href="/masjid/{item.masjidSlug}" class="org-link">{item.masjidName}</a>
                 <span class="org-sep" aria-hidden="true">·</span>
-                <span class="muted">{item.masjidCity}</span>
+                <CountryLocation city={item.masjidCity} country={item.masjidCountry} />
                 {#if item.verified}<span class="badge badge-verified">Verified</span>{/if}
               </div>
               <h3><a href="/events/{item.id}">{item.title}</a></h3>

@@ -120,6 +120,8 @@ export interface CommunityEventCard {
   masjidName: string;
   masjidSlug: string;
   masjidCity: string;
+  /** @nullable */
+  masjidCountry: string | null;
   verified: boolean;
   /** @nullable */
   imageUrl: string | null;
@@ -128,6 +130,32 @@ export interface CommunityEventCard {
 export interface CommunityEventList {
   ok: true;
   data: CommunityEventCard[];
+}
+
+export type CommunityEventDetailEnvelopeDataEvent = { [key: string]: unknown };
+
+export type CommunityEventDetailEnvelopeDataMasjid = {
+  id: string;
+  name: string;
+  slug: string;
+  city: string;
+  /**
+     * Country name from the associated masjid; null when unavailable.
+     * @nullable
+     */
+  country: string | null;
+  address: string;
+  verified: boolean;
+} | null;
+
+export type CommunityEventDetailEnvelopeData = {
+  event: CommunityEventDetailEnvelopeDataEvent;
+  masjid: CommunityEventDetailEnvelopeDataMasjid;
+};
+
+export interface CommunityEventDetailEnvelope {
+  ok: true;
+  data: CommunityEventDetailEnvelopeData;
 }
 
 export type CommunityEventCreateType = typeof CommunityEventCreateType[keyof typeof CommunityEventCreateType];

@@ -140,6 +140,7 @@ export function registerEventRoutes(app: Hono) {
         masjidName: masjids.name,
         masjidSlug: masjids.slug,
         masjidCity: masjids.city,
+        masjidCountry: masjids.country,
         masjidVerified: masjids.status,
       })
       .from(events)
@@ -153,6 +154,7 @@ export function registerEventRoutes(app: Hono) {
       c,
       rows.map((row) => ({
         ...toPublicEvent(row),
+        masjidCountry: row.masjidCountry ?? null,
         verified: row.masjidVerified === 'verified',
         funding: funding.get(row.id) ?? null,
       })),
@@ -202,6 +204,7 @@ export function registerEventRoutes(app: Hono) {
             name: masjid.name,
             slug: masjid.slug,
             city: masjid.city,
+            country: masjid.country ?? null,
             address: masjid.address,
             verified: masjid.status === 'verified',
           }

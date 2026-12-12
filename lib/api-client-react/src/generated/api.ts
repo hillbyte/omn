@@ -26,6 +26,7 @@ import type {
 
 import type {
   CommunityEventCreate,
+  CommunityEventDetailEnvelope,
   CommunityEventList,
   CommunityEventUpdate,
   HealthStatus,
@@ -1220,11 +1221,12 @@ export const getGetCommunityEventUrl = (id: string,) => {
 }
 
 /**
- * @summary Get an event and its public image URL
+ * The masjid location includes its city and nullable country.
+ * @summary Get an event, giving details, and its masjid location
  */
-export const getCommunityEvent = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+export const getCommunityEvent = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<CommunityEventDetailEnvelope> => {
 
-  return customFetch<void>(getGetCommunityEventUrl(id),
+  return customFetch<CommunityEventDetailEnvelope>(getGetCommunityEventUrl(id),
   {
     ...options,
     method: 'GET'
@@ -1266,7 +1268,10 @@ export type GetCommunityEventQueryResult = NonNullable<Awaited<ReturnType<typeof
 export type GetCommunityEventQueryError = ErrorType<void>
 
 
-/** @summary Get an event and its public image URL */
+/**
+ * The masjid location includes its city and nullable country.
+ * @summary Get an event, giving details, and its masjid location
+ */
 export function useGetCommunityEvent<TData = Awaited<ReturnType<typeof getCommunityEvent>>, TError = ErrorType<void>>(
  id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCommunityEvent>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1277,7 +1282,10 @@ export function useGetCommunityEvent<TData = Awaited<ReturnType<typeof getCommun
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Get an event and its public image URL */
+/**
+ * The masjid location includes its city and nullable country.
+ * @summary Get an event, giving details, and its masjid location
+ */
 export function useGetCommunityEvent<TData = Awaited<ReturnType<typeof getCommunityEvent>>, TError = ErrorType<void>>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCommunityEvent>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1288,12 +1296,18 @@ export function useGetCommunityEvent<TData = Awaited<ReturnType<typeof getCommun
       >, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Get an event and its public image URL */
+/**
+ * The masjid location includes its city and nullable country.
+ * @summary Get an event, giving details, and its masjid location
+ */
 export function useGetCommunityEvent<TData = Awaited<ReturnType<typeof getCommunityEvent>>, TError = ErrorType<void>>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCommunityEvent>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Get an event and its public image URL */
+/**
+ * The masjid location includes its city and nullable country.
+ * @summary Get an event, giving details, and its masjid location
+ */
 export function useGetCommunityEvent<TData = Awaited<ReturnType<typeof getCommunityEvent>>, TError = ErrorType<void>>(
  id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCommunityEvent>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient

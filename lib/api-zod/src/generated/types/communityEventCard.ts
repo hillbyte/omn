@@ -18,6 +18,8 @@ export interface CommunityEventCard {
   masjidName: string;
   masjidSlug: string;
   masjidCity: string;
+  /** @nullable */
+  masjidCountry: string | null;
   verified: boolean;
   /** @nullable */
   imageUrl: string | null;

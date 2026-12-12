@@ -6,6 +6,7 @@
   import Mascot from '$lib/components/Mascot.svelte'
   import NightStrip from '$lib/components/NightStrip.svelte'
   import EventContributionSheet from '$lib/components/EventContributionSheet.svelte'
+  import CountryLocation from '$lib/components/CountryLocation.svelte'
   import { paymentMethodTypeLabel } from '$lib/payment-methods'
   import type { ClaimDay } from '$lib/components/ClaimSheet.svelte'
 
@@ -31,6 +32,7 @@
       name: string
       slug: string
       city: string
+      country: string | null
       address: string
       verified: boolean
     } | null
@@ -179,6 +181,9 @@
           {#if data.masjid}
             <p class="muted" style="margin-top: 8px;">
               {data.masjid.name}, {data.masjid.address}
+            </p>
+            <p class="muted event-location" style="margin-top: 4px;">
+              <CountryLocation city={data.masjid.city} country={data.masjid.country} />
             </p>
           {/if}
           {#if data.event.description}
