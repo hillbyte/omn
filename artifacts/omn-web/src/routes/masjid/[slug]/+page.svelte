@@ -4,6 +4,7 @@
   import { apiFetch, formatMoney } from '$lib/api'
   import Mascot from '$lib/components/Mascot.svelte'
   import PublicReportForm from '$lib/components/PublicReportForm.svelte'
+  import PublicShareAction from '$lib/components/PublicShareAction.svelte'
   import NightStrip from '$lib/components/NightStrip.svelte'
   import OsmMap from '$lib/components/OsmMap.svelte'
   import ClaimSheet, { type ClaimDay, type VerifiedPayment } from '$lib/components/ClaimSheet.svelte'
@@ -279,6 +280,11 @@
         </div>
 
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <PublicShareAction
+            href={`/masjid/${m.slug}`}
+            title={m.name}
+            text={`Find ${m.name} on Open Masjid Network.`}
+          />
           {#if strip?.tonight}
             <button
               type="button"

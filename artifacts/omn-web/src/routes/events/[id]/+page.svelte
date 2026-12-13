@@ -5,6 +5,7 @@
   import { apiFetch, formatMoney } from '$lib/api'
   import Mascot from '$lib/components/Mascot.svelte'
   import PublicReportForm from '$lib/components/PublicReportForm.svelte'
+  import PublicShareAction from '$lib/components/PublicShareAction.svelte'
   import NightStrip from '$lib/components/NightStrip.svelte'
   import ClaimSheet, { type ClaimDay, type VerifiedPayment } from '$lib/components/ClaimSheet.svelte'
   import EventContributionSheet from '$lib/components/EventContributionSheet.svelte'
@@ -172,6 +173,11 @@
     {/if}
 
     <div class="event-report-control">
+      <PublicShareAction
+        href={`/events/${data.event.id}`}
+        title={data.event.title}
+        text={data.masjid ? `${data.event.title} at ${data.masjid.name}` : data.event.title}
+      />
       <button
         type="button"
         class="btn btn-sm"
@@ -407,7 +413,7 @@
 </div>
 
 <style>
-  .event-report-control { display:flex; justify-content:flex-end; margin-top:10px; }
+  .event-report-control { display:flex; justify-content:flex-end; align-items:flex-start; gap:var(--space-xs); flex-wrap:wrap; margin-top:10px; }
   @media (max-width: 640px) { .event-report-control { justify-content:flex-start; } }
   .event-funding-card { display: flex; flex-direction: column; gap: var(--space-md); margin-top: var(--space-lg); padding: var(--space-lg); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sm); }
   .funding-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-md); flex-wrap: wrap; }
