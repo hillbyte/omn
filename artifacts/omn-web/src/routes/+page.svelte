@@ -434,6 +434,8 @@
         campaigns.
       </p>
 
+      <p class="hero-faith-line">Give for the sake of <span>Allah</span>.</p>
+
       <div class="hero-actions">
         <button
           type="button"
@@ -1306,6 +1308,23 @@
     line-height: 1.55;
     color: var(--color-muted);
     max-width: 54ch;
+  }
+
+  .hero-faith-line {
+    margin-top: 12px;
+    color: var(--color-forest-2);
+    font-size: clamp(1rem, 1.7vw, 1.2rem);
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .hero-faith-line span {
+    color: #805719;
+    font-weight: 750;
+    text-decoration: underline;
+    text-decoration-color: #b89550;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
   }
 
   .hero-actions {
