@@ -28,4 +28,4 @@ channel = "stable-25_05"
 VITE_DEMO_MODE = "true"
 
 [userenv.shared]
-DOMAIN = "https://openmasjidnetwork.ahb.dpdns.org"
+DOMAIN = "https://openmasjidnetwork.ahbdesk.space"

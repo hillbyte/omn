@@ -31,7 +31,7 @@ Set these values in the environment that runs the API server:
 
 The S3 client uses the configured endpoint and credentials directly. Keep the R2 bucket private. Verification documents and event images are stored under private object keys; the database keeps the object key and file metadata, not the bytes. Authorized manager and MFA-verified admin sessions retrieve verification files through the API, which checks access before reading from storage. Public event images are served through an event-specific API route that only reads the image currently attached to an active event; do not expose the bucket's public URL for this bucket.
 
-Account verification, password reset, and volunteer invitations use Resend and absolute links based on `DOMAIN`. Set `DOMAIN` to the canonical public site origin (currently `https://openmasjidnetwork.ahb.dpdns.org`), with no path. The manager document upload can still succeed when Resend is not configured; its receipt email is skipped and the API logs the missing configuration.
+Account verification, password reset, and volunteer invitations use Resend and absolute links based on `DOMAIN`. Set `DOMAIN` to the canonical public site origin (currently `https://openmasjidnetwork.ahbdesk.space`), with no path. The manager document upload can still succeed when Resend is not configured; its receipt email is skipped and the API logs the missing configuration.
 
 ## Database setup
 
