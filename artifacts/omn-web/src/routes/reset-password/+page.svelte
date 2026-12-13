@@ -11,7 +11,22 @@
   let pageState = $state<'loading'|'ready'|'success'|'error'>('loading')
   let message = $state('Checking your reset link…')
   let showPassword = $state(false)
-  onMount(() => { token = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('token') ?? ''; if (token) { replaceState(window.location.pathname, page.state); pageState = 'ready'; message = '' } else { pageState = 'error'; message = 'This reset link is missing its token.' } })
+  onMount(() => {
+    token = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('token') ?? ''
+    if (!token) {
+      pageState = 'error'
+      message = 'This reset link is missing its token.'
+      return
+    }
+
+    pageState = 'ready'
+    message = ''
+    try {
+      replaceState(window.location.pathname, page.state)
+    } catch {
+      // Keep the token in the fragment if SvelteKit cannot update browser history.
+    }
+  })
   async function reset(event: SubmitEvent) {
     event.preventDefault(); message = ''
     if (password !== confirmation) { message = 'Passwords do not match.'; return }

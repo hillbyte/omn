@@ -7,14 +7,39 @@
 
   let pageState = $state<'loading' | 'success' | 'error'>('loading')
   let message = $state('Checking your verification link…')
+
+  function clearTokenFromAddress() {
+    try {
+      replaceState(window.location.pathname, page.state)
+    } catch {
+      // The verification request can still proceed if URL cleanup is unavailable.
+    }
+  }
+
   onMount(async () => {
     const token = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('token')
     if (!token) { pageState = 'error'; message = 'This verification link is missing its token.'; return }
-    replaceState(window.location.pathname, page.state)
+
+    const controller = new AbortController()
+    const timeout = window.setTimeout(() => controller.abort(), 20_000)
     try {
-      await apiFetch('/v1/auth/verify-email', { method: 'POST', body: JSON.stringify({ token }) })
+      await apiFetch('/v1/auth/verify-email', {
+        method: 'POST',
+        body: JSON.stringify({ token }),
+        signal: controller.signal,
+      })
       pageState = 'success'; message = 'Your email is verified. You can now sign in to OMN.'
-    } catch (err) { pageState = 'error'; message = err instanceof Error ? err.message : 'This link is invalid or has expired.' }
+    } catch (err) {
+      pageState = 'error'
+      message = controller.signal.aborted
+        ? 'The verification service did not respond. Please request a new link and try again.'
+        : err instanceof Error
+          ? err.message
+          : 'This link is invalid or has expired.'
+    } finally {
+      window.clearTimeout(timeout)
+      clearTokenFromAddress()
+    }
   })
 </script>
 <svelte:head><title>Verify your email · Open Masjid Network</title></svelte:head>

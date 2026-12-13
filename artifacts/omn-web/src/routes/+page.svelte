@@ -84,10 +84,15 @@
   let loading = $state(true)
   let feedLoading = $state(true)
   let ramadanLoading = $state(true)
+  let launchGoodLoading = $state(true)
   let feedError = $state('')
   let ramadanError = $state('')
   let lgError = $state('')
   let error = $state('')
+  let launchGoodQuery = $state('')
+  let launchGoodCategory = $state('')
+  let launchGoodCountry = $state('')
+  let launchGoodZakatOnly = $state(false)
   let query = $state('')
   let selectedCity = $state('')
   let locationBusy = $state(false)
@@ -138,6 +143,30 @@
       .replace(/(^|[\s-])\p{L}/gu, (letter) => letter.toLocaleUpperCase('en'))
   }
 
+  function formatCountryName(country: string): string {
+    try {
+      return new Intl.DisplayNames(['en'], { type: 'region' }).of(country) ?? country
+    } catch {
+      return country
+    }
+  }
+
+  function formatLaunchGoodCategory(category: string): string {
+    return category
+      .replaceAll('-', ' ')
+      .split(' ')
+      .map((word) => word ? `${word[0].toLocaleUpperCase()}${word.slice(1)}` : '')
+      .join(' ')
+  }
+
+  function formatLaunchGoodLocation(campaign: LaunchGoodCampaignRow): string {
+    const location = campaign.location?.trim() ?? ''
+    const country = campaign.country?.trim() ? formatCountryName(campaign.country.trim()) : ''
+    if (!location) return country
+    if (!country || location.toLocaleLowerCase().includes(country.toLocaleLowerCase())) return location
+    return `${location}, ${country}`
+  }
+
   async function loadMasjids(
     params: { q?: string; city?: string; lat?: number; lng?: number } = {},
   ): Promise<boolean> {
@@ -167,41 +196,37 @@
     feedFilter = filter
     feedLoading = true
     feedError = ''
-    lgError = ''
-
-    const wantsOmn = filter !== 'launchgood'
-    const wantsLg = filter === 'all' || filter === 'launchgood'
-    const omnTypeParam =
-      filter === 'all' || filter === 'omn' || filter === 'launchgood'
-        ? ''
-        : `?type=${encodeURIComponent(filter)}`
-
-    const [omnResult, lgResult] = await Promise.allSettled([
-      wantsOmn ? apiFetch<CommunityEventRow[]>(`/v1/events${omnTypeParam}`) : Promise.resolve({ data: [] as CommunityEventRow[] }),
-      wantsLg ? apiFetch<LaunchGoodCampaignRow[]>('/v1/launchgood/campaigns') : Promise.resolve({ data: [] as LaunchGoodCampaignRow[] }),
-    ])
-
-    if (omnResult.status === 'fulfilled') {
-      feed = omnResult.value.data
-    } else {
+    const typeParam = filter === 'all' ? '' : `?type=${encodeURIComponent(filter)}`
+    try {
+      const result = await apiFetch<CommunityEventRow[]>(`/v1/events${typeParam}`)
+      feed = result.data
+    } catch (err) {
       feed = []
-      feedError =
-        omnResult.reason instanceof Error
-          ? omnResult.reason.message
-          : 'Could not load OMN community posts.'
+      feedError = err instanceof Error ? err.message : 'Could not load OMN community posts.'
+    } finally {
+      feedLoading = false
     }
+  }
 
-    if (lgResult.status === 'fulfilled') {
-      launchGoodCampaigns = lgResult.value.data
-    } else {
+  async function loadLaunchGoodCampaigns() {
+    launchGoodLoading = true
+    lgError = ''
+    try {
+      const result = await apiFetch<LaunchGoodCampaignRow[]>('/v1/launchgood/campaigns')
+      launchGoodCampaigns = result.data
+    } catch (err) {
       launchGoodCampaigns = []
-      lgError =
-        lgResult.reason instanceof Error
-          ? lgResult.reason.message
-          : 'Could not load featured LaunchGood campaigns.'
+      lgError = err instanceof Error ? err.message : 'Could not load featured LaunchGood campaigns.'
+    } finally {
+      launchGoodLoading = false
     }
+  }
 
-    feedLoading = false
+  function clearLaunchGoodFilters() {
+    launchGoodQuery = ''
+    launchGoodCategory = ''
+    launchGoodCountry = ''
+    launchGoodZakatOnly = false
   }
 
   async function loadRamadanFundraisers() {
@@ -301,16 +326,24 @@
   }
 
   onMount(() => {
-    loadMasjids()
-    loadDiscovery('all')
-    loadRamadanFundraisers()
-    const initialSection = ['#ramadan-fundraisers', '#shortages'].find(
+    const initialSection = ['#campaigns', '#launchgood-campaigns', '#ramadan-fundraisers', '#shortages'].find(
       (sectionId) => sectionId === window.location.hash,
     )
+
+    const pageDataReady = Promise.all([
+      loadMasjids(),
+      loadDiscovery('all'),
+      loadLaunchGoodCampaigns(),
+      loadRamadanFundraisers(),
+    ])
+
     if (initialSection) {
-      requestAnimationFrame(() =>
-        document.getElementById(initialSection.slice(1))?.scrollIntoView({ block: 'start' }),
-      )
+      const scrollToInitialSection = () =>
+        requestAnimationFrame(() =>
+          document.getElementById(initialSection.slice(1))?.scrollIntoView({ block: 'start' }),
+        )
+      scrollToInitialSection()
+      void pageDataReady.then(() => window.setTimeout(scrollToInitialSection, 50))
     }
   })
 
@@ -318,7 +351,43 @@
     masjids.reduce((acc, m) => acc + (m.tonightShortageMinor || 0), 0),
   )
   const verifiedMasjidCount = $derived(masjids.filter((m) => m.verified).length)
-  const totalVisibleCampaigns = $derived(feed.length + launchGoodCampaigns.length)
+  const launchGoodCategories = $derived(
+    [...new Set(launchGoodCampaigns.flatMap((campaign) => campaign.categories))].sort((a, b) =>
+      a.localeCompare(b),
+    ),
+  )
+  const launchGoodCountries = $derived(
+    [
+      ...new Set(
+        launchGoodCampaigns
+          .map((campaign) => campaign.country?.trim())
+          .filter((country): country is string => Boolean(country)),
+      ),
+    ].sort((a, b) => formatCountryName(a).localeCompare(formatCountryName(b))),
+  )
+  const filteredLaunchGoodCampaigns = $derived(
+    launchGoodCampaigns.filter((campaign) => {
+      const search = launchGoodQuery.trim().toLocaleLowerCase()
+      const searchableText = [
+        campaign.name,
+        campaign.tagline ?? '',
+        campaign.organization?.name ?? '',
+        campaign.creatorName ?? '',
+        campaign.location ?? '',
+        campaign.country ?? '',
+        campaign.country ? formatCountryName(campaign.country) : '',
+        campaign.categories.join(' '),
+      ]
+        .join(' ')
+        .toLocaleLowerCase()
+      return (
+        (!search || searchableText.includes(search)) &&
+        (!launchGoodCategory || campaign.categories.includes(launchGoodCategory)) &&
+        (!launchGoodCountry || campaign.country === launchGoodCountry) &&
+        (!launchGoodZakatOnly || campaign.zakatVerified)
+      )
+    }),
+  )
   const masjidPins = $derived<MapPin[]>(
     masjids
       .filter(
@@ -472,29 +541,29 @@
   </div>
 </section>
 
-<!-- Combined Campaign & Community Discovery (OMN Direct + Admin-Curated LaunchGood) -->
+<!-- Masjid needs and community events -->
 <section id="campaigns" class="section campaigns-section">
   <div class="container">
     <div class="section-top" use:reveal>
       <div>
         <h2>Fundraising &amp; community needs</h2>
         <p class="muted section-sub">
-          OMN direct masjid needs and staff-curated
-          <span class="launchgood-inline"><LaunchGoodLogo width={94} officialLink /></span>
-          campaigns in one place. Each card shows where your donation is completed.
+          Browse needs, fundraisers, and community events posted by masjids.
         </p>
       </div>
       <div class="section-actions">
         <a href="/discover" class="btn btn-sm btn-pill">Discover all</a>
         <a href="/dashboard" class="btn btn-primary btn-sm btn-pill">Post a masjid need</a>
+        <a href="#launchgood-campaigns" class="btn btn-sm btn-pill" aria-label="Jump to LaunchGood campaigns">
+          <LaunchGoodLogo width={72} compact />
+          campaigns
+        </a>
       </div>
     </div>
 
-    <div class="chip-row" role="tablist" aria-label="Filter campaigns and needs" use:reveal={{ delay: 60 }}>
+    <div class="chip-row" role="tablist" aria-label="Filter masjid posts" use:reveal={{ delay: 60 }}>
       {#each [
         { id: 'all', label: 'All' },
-        { id: 'omn', label: 'OMN Direct' },
-        { id: 'launchgood', label: 'LaunchGood' },
         { id: 'urgent_need', label: 'Masjid needs' },
         { id: 'iftar_fund', label: 'Iftar funds' },
         { id: 'community', label: 'Events' },
@@ -508,15 +577,7 @@
           class:active={feedFilter === tab.id}
           onclick={() => loadDiscovery(tab.id)}
         >
-          {#if tab.id === 'launchgood'}
-            <LaunchGoodLogo
-              width={82}
-              compact
-              tone={feedFilter === tab.id ? 'light' : 'default'}
-            />
-          {:else}
-            {tab.label}
-          {/if}
+          {tab.label}
         </button>
       {/each}
     </div>
@@ -529,32 +590,17 @@
       </div>
     {/if}
 
-    {#if lgError}
-      <div class="notice notice-spaced" role="alert">
-        <strong>Notice</strong>
-        <span>{lgError}</span>
-      </div>
-    {/if}
-
     {#if feedLoading}
-      <div class="feed-grid" aria-label="Loading campaigns and community posts">
+      <div class="feed-grid" aria-label="Loading masjid posts">
         {#each [1, 2, 3] as _}
           <div class="feed-skeleton" aria-hidden="true"></div>
         {/each}
       </div>
-    {:else if totalVisibleCampaigns === 0}
+    {:else if feed.length === 0}
       <div class="panel empty-state">
         <Mascot variant="badge" size={44} />
-        <h3>No active campaigns in this view</h3>
-        <p class="muted">
-          {#if feedFilter === 'launchgood'}
-            OMN staff haven’t featured any
-          <span class="launchgood-inline"><LaunchGoodLogo width={90} compact officialLink /></span>
-            campaigns yet. Browse OMN direct masjid needs or check back soon.
-          {:else}
-            No active posts in this category yet. Try viewing all campaigns.
-          {/if}
-        </p>
+        <h3>No masjid posts in this view</h3>
+        <p class="muted">Try another category or view all community posts.</p>
         {#if feedFilter !== 'all'}
           <button type="button" class="btn btn-primary btn-sm btn-pill" onclick={() => loadDiscovery('all')}>Show all</button>
         {/if}
@@ -638,8 +684,117 @@
           </article>
         {/each}
 
-        {#each launchGoodCampaigns as camp, i (camp.id)}
-          <article class="feed-card" data-testid="launchgood-campaign-{camp.externalId}" use:reveal={{ delay: ((feed.length + i) % 3) * 65 }}>
+      </div>
+
+    {/if}
+  </div>
+</section>
+
+<!-- Separate public search and filters for staff-featured LaunchGood campaigns -->
+<section id="launchgood-campaigns" class="section launchgood-section" aria-labelledby="launchgood-section-title">
+  <div class="container">
+    <div class="section-top launchgood-section-top" use:reveal>
+      <div>
+        <div class="launchgood-section-title">
+          <LaunchGoodLogo width={136} officialLink />
+          <h2 id="launchgood-section-title">campaigns</h2>
+        </div>
+        <p class="muted section-sub">
+          Search and filter campaigns selected by OMN staff. Donations are completed on LaunchGood.
+        </p>
+      </div>
+      <span class="launchgood-count" aria-live="polite">
+        {filteredLaunchGoodCampaigns.length} of {launchGoodCampaigns.length} campaigns
+      </span>
+    </div>
+
+    <form
+      class="launchgood-filters"
+      role="search"
+      aria-label="Search and filter LaunchGood campaigns"
+      onsubmit={(event) => event.preventDefault()}
+    >
+      <label class="launchgood-search">
+        <span class="launchgood-sr-only">Search campaigns, causes, or locations</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m16.2 16.2 4.3 4.3"></path>
+        </svg>
+        <input
+          type="search"
+          bind:value={launchGoodQuery}
+          placeholder="Search campaigns, causes, or locations"
+          autocomplete="off"
+        />
+      </label>
+
+      <label class="launchgood-select">
+        <span class="launchgood-sr-only">Filter by cause</span>
+        <select bind:value={launchGoodCategory} aria-label="Filter by cause">
+          <option value="">All causes</option>
+          {#each launchGoodCategories as category (category)}
+            <option value={category}>{formatLaunchGoodCategory(category)}</option>
+          {/each}
+        </select>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"></path></svg>
+      </label>
+
+      <label class="launchgood-select">
+        <span class="launchgood-sr-only">Filter by country</span>
+        <select bind:value={launchGoodCountry} aria-label="Filter by country">
+          <option value="">All countries</option>
+          {#each launchGoodCountries as country (country)}
+            <option value={country}>{formatCountryName(country)}</option>
+          {/each}
+        </select>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"></path></svg>
+      </label>
+
+      <label class="launchgood-zakat-filter">
+        <input type="checkbox" bind:checked={launchGoodZakatOnly} />
+        <span>Zakat verified</span>
+      </label>
+
+      {#if launchGoodQuery || launchGoodCategory || launchGoodCountry || launchGoodZakatOnly}
+        <button class="launchgood-clear" type="button" onclick={clearLaunchGoodFilters}>Clear filters</button>
+      {/if}
+    </form>
+
+    {#if lgError}
+      <div class="notice notice-spaced" role="alert">
+        <strong>Could not load LaunchGood campaigns</strong>
+        <span>{lgError}</span>
+        <button class="btn btn-sm btn-pill" type="button" onclick={loadLaunchGoodCampaigns}>Retry</button>
+      </div>
+    {:else if launchGoodLoading}
+      <div class="feed-grid" aria-label="Loading LaunchGood campaigns">
+        {#each [1, 2, 3] as _}
+          <div class="feed-skeleton" aria-hidden="true"></div>
+        {/each}
+      </div>
+    {:else if launchGoodCampaigns.length === 0}
+      <div class="panel empty-state">
+        <Mascot variant="badge" size={44} />
+        <h3>No featured LaunchGood campaigns yet</h3>
+        <p class="muted">Check back soon for campaigns selected by OMN staff.</p>
+      </div>
+    {:else if filteredLaunchGoodCampaigns.length === 0}
+      <div class="panel empty-state">
+        <Mascot variant="badge" size={44} />
+        <h3>No campaigns match these filters</h3>
+        <p class="muted">Try another search or clear a filter to see more campaigns.</p>
+        <button class="btn btn-primary btn-sm btn-pill" type="button" onclick={clearLaunchGoodFilters}>
+          Clear filters
+        </button>
+      </div>
+    {:else}
+      <div class="feed-grid">
+        {#each filteredLaunchGoodCampaigns as camp, i (camp.id)}
+          <article
+            class="feed-card"
+            data-testid="launchgood-campaign-{camp.externalId}"
+            use:reveal={{ delay: (i % 3) * 65 }}
+          >
             <a
               href={camp.url}
               target="_blank"
@@ -656,11 +811,11 @@
                 </div>
               {/if}
               <div class="card-floating-badges">
-                  <span class="badge badge-launchgood"><LaunchGoodLogo width={76} compact /></span>
+                <span class="badge badge-launchgood"><LaunchGoodLogo width={76} compact /></span>
                 {#if camp.zakatVerified}
                   <span class="badge badge-zakat">Zakat verified</span>
                 {:else if camp.categories[0]}
-                  <span class="badge badge-glass">{camp.categories[0].replaceAll('-', ' ')}</span>
+                  <span class="badge badge-glass">{formatLaunchGoodCategory(camp.categories[0])}</span>
                 {/if}
               </div>
             </a>
@@ -668,9 +823,9 @@
             <div class="card-content">
               <div class="card-org">
                 <span class="org-name">{camp.organization?.name || camp.creatorName || 'LaunchGood Organizer'}</span>
-                {#if camp.location}
+                {#if camp.location || camp.country}
                   <span class="org-sep" aria-hidden="true">·</span>
-                  <span class="muted">{camp.location}</span>
+                  <span class="muted">{formatLaunchGoodLocation(camp)}</span>
                 {/if}
               </div>
 
@@ -690,7 +845,14 @@
                     <span class="num card-amount">{formatMoney(camp.raised.amountMinor, camp.raised.currency)}</span>
                     <span class="funding-pct num">{Math.min(100, Math.max(0, camp.fundedPercentage))}%</span>
                   </div>
-                  <div class="progress-track" aria-label="{camp.fundedPercentage}% funded">
+                  <div
+                    class="progress-track"
+                    role="progressbar"
+                    aria-label="{Math.min(100, Math.max(0, camp.fundedPercentage))}% funded"
+                    aria-valuenow={Math.min(100, Math.max(0, camp.fundedPercentage))}
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                  >
                     <div class="progress-fill" style="width: {Math.min(100, Math.max(0, camp.fundedPercentage))}%;"></div>
                   </div>
                   <div class="card-metric-row">
@@ -711,7 +873,7 @@
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <span>Donate on</span>
+                  <span>Give on</span>
                   <LaunchGoodLogo width={78} compact />
                   <svg class="cta-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path d="M7 17 17 7M7 7h10v10" />
@@ -723,12 +885,9 @@
         {/each}
       </div>
 
-      {#if launchGoodCampaigns.length > 0}
-        <p class="muted source-footnote">
-          Donations to campaigns carrying the <span class="launchgood-inline"><LaunchGoodLogo width={84} compact officialLink /></span>
-          mark are completed on LaunchGood.com and tracked separately from OMN direct masjid claims.
-        </p>
-      {/if}
+      <p class="muted source-footnote">
+        Donations are completed on LaunchGood.com. OMN does not process or hold these campaign funds.
+      </p>
     {/if}
   </div>
 </section>
@@ -1443,6 +1602,150 @@
     max-width: 60ch;
   }
 
+  .launchgood-section {
+    scroll-margin-top: 96px;
+    background:
+      radial-gradient(60% 70% at 90% 0%, rgba(212, 232, 169, 0.24), transparent 72%),
+      var(--color-paper-2);
+    border-block: var(--rule-hair) solid var(--color-rule);
+  }
+
+  .launchgood-section-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .launchgood-section-title h2 {
+    margin: 0;
+    color: var(--color-forest);
+    font-size: clamp(1.8rem, 3vw, 2.5rem);
+  }
+
+  .launchgood-count {
+    color: var(--color-muted);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .launchgood-filters {
+    display: grid;
+    grid-template-columns: minmax(220px, 1.5fr) minmax(145px, 0.85fr) minmax(150px, 0.9fr) auto auto;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: var(--space-lg);
+    padding: 12px;
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-lg);
+    background: rgba(255, 255, 255, 0.78);
+    box-shadow: var(--shadow-xs);
+  }
+
+  .launchgood-search,
+  .launchgood-select {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    height: 44px;
+    align-items: center;
+    border-radius: 11px;
+    background: var(--color-paper);
+  }
+
+  .launchgood-search {
+    gap: 9px;
+    padding: 0 12px;
+  }
+
+  .launchgood-search > svg {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+    fill: none;
+    stroke: var(--color-subtle);
+    stroke-width: 1.7;
+  }
+
+  .launchgood-search input {
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--color-ink);
+    font: inherit;
+    font-size: var(--text-sm);
+  }
+
+  .launchgood-search input::placeholder { color: var(--color-subtle); }
+
+  .launchgood-select select {
+    width: 100%;
+    height: 100%;
+    appearance: none;
+    padding: 0 34px 0 12px;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    color: var(--color-ink-2);
+    font: inherit;
+    font-size: var(--text-xs);
+    cursor: pointer;
+  }
+
+  .launchgood-select > svg {
+    position: absolute;
+    right: 10px;
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: var(--color-muted);
+    pointer-events: none;
+  }
+
+  .launchgood-zakat-filter {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 8px;
+    color: var(--color-ink-2);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .launchgood-zakat-filter input {
+    width: 17px;
+    height: 17px;
+    accent-color: var(--color-forest);
+  }
+
+  .launchgood-clear {
+    min-height: 38px;
+    padding: 0 8px;
+    border: 0;
+    background: transparent;
+    color: var(--color-accent);
+    font: inherit;
+    font-size: var(--text-xs);
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .launchgood-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
   .ramadan-section {
     scroll-margin-top: 96px;
     background:
@@ -2025,11 +2328,32 @@
     .trust-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    .launchgood-filters {
+      grid-template-columns: minmax(0, 1fr) minmax(140px, 0.7fr);
+    }
+    .launchgood-search { grid-column: 1 / -1; }
     .float-pill-lime { left: 0; top: 10px; }
     .float-pill-white { right: 0; top: 10px; }
   }
 
   @media (max-width: 760px) {
+    .launchgood-section-title {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .launchgood-section-top {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .launchgood-filters {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+      padding: 10px;
+    }
+    .launchgood-search { grid-column: auto; }
+    .launchgood-clear { justify-self: start; }
     .hero-arcade {
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 10px;

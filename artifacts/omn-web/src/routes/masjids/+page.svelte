@@ -143,35 +143,17 @@
   <div class="container">
     <header class="directory-hero">
       <div class="hero-copy">
-        <div class="eyebrow"><span class="eyebrow-rule"></span> Open Masjid Network directory</div>
-        <h1>Find your <em>masjid.</em></h1>
+        <h1>Find a <em>masjid.</em></h1>
         <p class="hero-intro">
-          A trusted place to find the masjids serving your community — with details reviewed by
-          people, not just pulled from a map.
+          Search by masjid, city, or country. Use Near me to see places close to you.
         </p>
-        <div class="trust-note">
-          <span class="trust-mark"><Mascot variant="mark" size={24} /></span>
-          <span>Community-rooted. Human-verified. Open to all.</span>
-        </div>
-      </div>
-      <aside class="hero-aside" aria-label="About this directory">
-        <div class="aside-kicker">A directory with care</div>
-        <p>Every profile is a doorway to a real local community.</p>
-        <div class="aside-rule"></div>
-        <span>Find a place. Get to know it. Support it.</span>
-      </aside>
-      <div class="hero-ornament" aria-hidden="true">
-        <div class="ornament-arch"><div class="ornament-inner"></div></div>
-        <span class="ornament-dot dot-one"></span>
-        <span class="ornament-dot dot-two"></span>
       </div>
     </header>
 
     <section class="directory-body" aria-label="Masjid directory">
       <div class="directory-heading">
         <div>
-          <div class="section-kicker">Browse the directory</div>
-          <h2>Masjids, near and far</h2>
+          <h2>Masjid directory</h2>
         </div>
         {#if !loading && !errorMsg}
           <p class="result-count" aria-live="polite" data-testid="text-masjid-result-count">
@@ -324,23 +306,22 @@
           {#each filteredMasjids as masjid, index (masjid.id)}
             <article class="masjid-card" data-testid="card-directory-masjid-{masjid.id}" style={`--card-index: ${Math.min(index, 8)}`}>
               <div class="card-topline">
-                <span class="card-index">{String(index + 1).padStart(2, '0')}</span>
                 {#if masjid.verified}
                   <span class="verified-badge">
                     <svg viewBox="0 0 16 16" aria-hidden="true">
                       <path d="m3.5 8.2 2.7 2.6 6.3-6"></path>
                     </svg>
-                    Human-verified
+                    Verified
                   </span>
                 {:else}
-                  <span class="pending-badge">Verification in progress</span>
+                  <span class="pending-badge">Verification pending</span>
                 {/if}
               </div>
-               <h3><a href="/masjid/{masjid.slug}" data-testid="link-directory-masjid-name-{masjid.id}">{masjid.name}</a></h3>
+              <h3><a href="/masjid/{masjid.slug}" data-testid="link-directory-masjid-name-{masjid.id}">{masjid.name}</a></h3>
               <p class="card-location">
                 <CountryLocation city={masjid.city} country={masjid.country} />
               </p>
-              <p class="card-address">{masjid.address}</p>
+              {#if masjid.address}<p class="card-address">{masjid.address}</p>{/if}
               <div class="card-footer">
                 {#if nearbyCoords && masjid.distanceKm !== null}
                   <span class="distance">
@@ -350,8 +331,6 @@
                     </svg>
                     {masjid.distanceKm < 10 ? masjid.distanceKm.toFixed(1) : Math.round(masjid.distanceKm)} km away
                   </span>
-                {:else}
-                  <span class="community-label">Local community</span>
                 {/if}
                 <a class="profile-link" href="/masjid/{masjid.slug}" aria-label="View {masjid.name} profile" data-testid="link-directory-masjid-profile-{masjid.id}">
                   View profile
@@ -365,10 +344,6 @@
         </div>
       {/if}
 
-      <div class="directory-footnote">
-        <span class="footnote-mark"><Mascot variant="mark" size={20} /></span>
-        <p>Know a masjid that belongs here? <a href="/dashboard">Help bring your community onto OMN.</a></p>
-      </div>
     </section>
   </div>
 </section>
@@ -385,31 +360,17 @@
 
   .directory-hero {
     position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(180px, 245px);
-    align-items: end;
-    gap: 48px;
-    min-height: 275px;
-    padding: 18px 0 45px;
-    overflow: hidden;
+    min-height: auto;
+    padding: 18px 0 30px;
     border-bottom: 1px solid var(--color-lime-line);
   }
 
   .hero-copy { position: relative; z-index: 1; max-width: 740px; }
-  .eyebrow, .section-kicker, .aside-kicker {
-    color: var(--color-accent);
-    font-size: 0.7rem;
-    font-weight: 800;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-  }
-  .eyebrow { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
-  .eyebrow-rule { width: 26px; height: 1px; background: var(--color-accent); }
   h1 {
     margin: 0;
     color: var(--color-forest);
     font-family: var(--font-display);
-    font-size: clamp(3rem, 7vw, 6.25rem);
+    font-size: clamp(2.7rem, 6vw, 4.75rem);
     font-weight: 700;
     letter-spacing: -0.075em;
     line-height: 0.98;
@@ -422,56 +383,14 @@
   }
   .hero-intro {
     max-width: 555px;
-    margin: 20px 0 0;
+    margin: 14px 0 0;
     color: var(--color-muted);
-    font-size: clamp(1rem, 1.2vw, 1.13rem);
-    line-height: 1.7;
+    font-size: clamp(0.95rem, 1.2vw, 1.05rem);
+    line-height: 1.6;
   }
-  .trust-note { display: flex; align-items: center; gap: 9px; margin-top: 24px; color: var(--color-forest); font-size: 0.79rem; font-weight: 700; }
-  .trust-mark { display: inline-flex; padding: 4px; border-radius: 10px; background: var(--color-lime-soft); }
-  .hero-aside {
-    position: relative;
-    z-index: 1;
-    margin-bottom: 9px;
-    padding: 19px 0 0 19px;
-    border-left: 1px solid var(--color-lime-line);
-  }
-  .aside-kicker { font-size: 0.62rem; }
-  .hero-aside p {
-    max-width: 220px;
-    margin: 13px 0 18px;
-    color: var(--color-forest);
-    font-family: var(--font-serif-accent);
-    font-size: 1.55rem;
-    line-height: 1.15;
-  }
-  .aside-rule { width: 30px; height: 2px; margin-bottom: 10px; background: var(--color-lime-line); }
-  .hero-aside > span { color: var(--color-muted); font-size: 0.72rem; line-height: 1.5; }
-  .hero-ornament { position: absolute; width: 230px; height: 230px; top: -35px; right: 220px; opacity: 0.42; pointer-events: none; }
-  .ornament-arch {
-    position: absolute;
-    width: 112px;
-    height: 145px;
-    right: 42px;
-    bottom: 0;
-    border: 1px solid var(--color-lime-line);
-    border-bottom: 0;
-    border-radius: 58px 58px 0 0;
-  }
-  .ornament-inner {
-    position: absolute;
-    inset: 24px 24px 0;
-    border: 1px solid var(--color-lime-line);
-    border-bottom: 0;
-    border-radius: 42px 42px 0 0;
-  }
-  .ornament-dot { position: absolute; display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--color-lime-line); }
-  .dot-one { top: 31px; right: 95px; }
-  .dot-two { top: 81px; right: 188px; width: 4px; height: 4px; }
 
-  .directory-body { padding-top: clamp(34px, 5vw, 62px); }
+  .directory-body { padding-top: clamp(26px, 4vw, 42px); }
   .directory-heading { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 20px; }
-  .section-kicker { margin-bottom: 8px; font-size: 0.65rem; }
   h2 { margin: 0; color: var(--color-forest); font-family: var(--font-display); font-size: clamp(1.55rem, 2.7vw, 2.2rem); font-weight: 700; letter-spacing: -0.055em; }
   .result-count { margin: 0 0 3px; color: var(--color-muted); font-size: 0.82rem; }
   .result-count strong { color: var(--color-forest); font-variant-numeric: tabular-nums; }
@@ -578,8 +497,7 @@
   .masjid-card::before { position: absolute; top: 0; left: 20px; width: 30px; height: 2px; background: var(--color-lime-line); content: ''; transition: width var(--dur-short) var(--ease-out); }
   .masjid-card:hover { transform: translateY(-3px); border-color: var(--color-lime-line); box-shadow: var(--shadow-md); }
   .masjid-card:hover::before { width: 58px; }
-  .card-topline { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
-  .card-index { color: var(--color-subtle); font-family: var(--font-serif-accent); font-size: 1rem; }
+  .card-topline { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 22px; }
   .verified-badge, .pending-badge { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border-radius: 20px; font-size: 0.63rem; font-weight: 700; white-space: nowrap; }
   .verified-badge { background: var(--color-lime-soft); color: var(--color-forest); }
   .verified-badge svg { width: 13px; height: 13px; fill: none; stroke: var(--color-accent); stroke-width: 2; }
@@ -590,16 +508,12 @@
   .card-location { margin: 0; font-size: 0.77rem; }
   .card-address { display: -webkit-box; margin: 10px 0 18px; overflow: hidden; color: var(--color-muted); font-size: 0.77rem; line-height: 1.55; line-clamp: 2; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .card-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--color-paper-2); }
-  .distance, .community-label { display: inline-flex; align-items: center; gap: 5px; color: var(--color-muted); font-size: 0.69rem; }
+  .distance { display: inline-flex; align-items: center; gap: 5px; color: var(--color-muted); font-size: 0.69rem; }
   .distance svg { width: 14px; height: 14px; fill: none; stroke: var(--color-accent); stroke-width: 1.4; }
   .profile-link { display: inline-flex; align-items: center; gap: 6px; color: var(--color-accent); font-size: 0.75rem; font-weight: 700; text-decoration: none; }
   .profile-link svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; transition: transform var(--dur-short) var(--ease-out); }
   .profile-link:hover { text-decoration: underline; text-underline-offset: 3px; }
   .profile-link:hover svg { transform: translateX(3px); }
-  .directory-footnote { display: flex; align-items: center; gap: 10px; margin-top: 26px; padding: 17px 0 4px; border-top: 1px solid var(--color-rule); }
-  .footnote-mark { display: inline-flex; padding: 4px; border-radius: 8px; background: var(--color-lime-soft); }
-  .directory-footnote p { margin: 0; color: var(--color-muted); font-size: 0.78rem; line-height: 1.6; }
-  .directory-footnote a { color: var(--color-accent); font-weight: 700; text-decoration-thickness: 1px; text-underline-offset: 3px; }
   .state-card { display: flex; align-items: center; gap: 18px; margin-top: 22px; padding: 25px; border: 1px solid var(--color-rule); border-radius: 17px; background: var(--color-surface); }
   .state-icon { display: grid; width: 46px; height: 46px; flex: 0 0 auto; place-items: center; border-radius: 14px; background: var(--color-paper-2); color: var(--color-accent); }
   .state-icon svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -631,8 +545,6 @@
   @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 
   @media (max-width: 980px) {
-    .directory-hero { gap: 26px; }
-    .hero-ornament { right: 195px; opacity: 0.27; }
     .filter-panel { flex-wrap: wrap; }
     .search-field { flex-basis: calc(100% - 204px); }
     .country-field { flex: 1 1 170px; }
@@ -642,14 +554,9 @@
   @media (max-width: 640px) {
     .directory { padding-top: 29px; }
     .directory-hero { display: block; min-height: auto; padding: 12px 0 29px; }
-    .hero-aside { display: none; }
-    .hero-ornament { top: 0; right: -80px; transform: scale(0.72); transform-origin: top right; opacity: 0.23; }
     .hero-copy { max-width: 100%; }
-    .eyebrow { margin-bottom: 15px; font-size: 0.61rem; }
     h1 { font-size: clamp(3rem, 14vw, 4.5rem); }
     .hero-intro { max-width: 440px; margin-top: 16px; font-size: 0.95rem; }
-    .trust-note { align-items: flex-start; margin-top: 18px; font-size: 0.73rem; }
-    .trust-mark { margin-top: -4px; }
     .directory-body { padding-top: 32px; }
     .directory-heading { align-items: flex-end; margin-bottom: 16px; }
     .result-count { flex: 0 0 auto; font-size: 0.72rem; }
@@ -667,8 +574,6 @@
     .state-card { align-items: flex-start; gap: 12px; padding: 18px; }
     .state-icon { width: 40px; height: 40px; }
     .empty-mascot { width: 50px; height: 50px; border-radius: 15px; }
-    .directory-footnote { align-items: flex-start; }
-    .footnote-mark { flex: 0 0 auto; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
