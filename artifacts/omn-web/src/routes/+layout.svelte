@@ -1,10 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { page } from '$app/stores'
-  import { goto } from '$app/navigation'
+  import { afterNavigate, goto } from '$app/navigation'
+  import { apiFetch } from '$lib/api'
   import OmnLogo from '$lib/components/OmnLogo.svelte'
   import LaunchGoodLogo from '$lib/components/LaunchGoodLogo.svelte'
   import '$lib/styles/app.css'
+
+  interface CommunityUser {
+    name: string
+    email: string
+  }
 
   let { children } = $props()
   const currentPath = $derived($page.url.pathname)
@@ -21,6 +27,22 @@
   let headerSearch = $state('')
   let mobileMenuOpen = $state(false)
   let scrolled = $state(false)
+  let workspaceMenuOpen = $state(false)
+  let workspaceMenuElement = $state<HTMLDetailsElement | undefined>(undefined)
+  let communityUser = $state<CommunityUser | null>(null)
+
+  async function refreshCommunitySession() {
+    try {
+      const response = await apiFetch<{ user: CommunityUser | null }>('/v1/auth/me?audience=web')
+      communityUser = response.data.user
+    } catch {
+      communityUser = null
+    }
+  }
+
+  afterNavigate(() => {
+    void refreshCommunitySession()
+  })
 
   function submitHeaderSearch(e: SubmitEvent) {
     e.preventDefault()
@@ -37,13 +59,40 @@
     mobileMenuOpen = false
   }
 
+  function closeWorkspaceMenu() {
+    workspaceMenuOpen = false
+  }
+
   onMount(() => {
     const onScroll = () => {
       scrolled = window.scrollY > 28
     }
+    const onDocumentPointerDown = (event: PointerEvent) => {
+      if (
+        workspaceMenuOpen &&
+        workspaceMenuElement &&
+        event.target instanceof Node &&
+        !workspaceMenuElement.contains(event.target)
+      ) {
+        closeWorkspaceMenu()
+      }
+    }
+    const onDocumentKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && workspaceMenuOpen) {
+        closeWorkspaceMenu()
+        workspaceMenuElement?.querySelector('summary')?.focus()
+      }
+    }
+
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    document.addEventListener('pointerdown', onDocumentPointerDown)
+    document.addEventListener('keydown', onDocumentKeyDown)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      document.removeEventListener('pointerdown', onDocumentPointerDown)
+      document.removeEventListener('keydown', onDocumentKeyDown)
+    }
   })
 </script>
 
@@ -81,7 +130,12 @@
       </nav>
 
       <div class="header-cta">
-        <details class="workspace-menu">
+        <details
+          bind:this={workspaceMenuElement}
+          bind:open={workspaceMenuOpen}
+          class="workspace-menu"
+          data-testid="workspace-menu"
+        >
           <summary class="workspace-menu-trigger">
             Workspaces
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -89,25 +143,33 @@
             </svg>
           </summary>
           <div class="workspace-menu-panel">
-            <span class="workspace-menu-label">DONOR ACCESS</span>
-            <a href="/account" class="workspace-menu-link" class:active={currentPath.startsWith('/account')} data-testid="nav-community-account">
-              <span>Community account</span>
-              <small>Sign in or create an account</small>
+            <span class="workspace-menu-label">YOUR ACCOUNT</span>
+            <a
+              href="/account"
+              class="workspace-menu-link"
+              class:active={currentPath.startsWith('/account')}
+              onclick={closeWorkspaceMenu}
+              data-testid="nav-community-account"
+            >
+              <span>{communityUser ? 'My account' : 'Community account'}</span>
+              <small>{communityUser ? communityUser.name : 'Sign in or create an account'}</small>
             </a>
-            <a href="/giving" class="workspace-menu-link" class:active={currentPath.startsWith('/giving')} data-testid="nav-my-giving">
-              <span>My giving</span>
-              <small>Check your contribution status</small>
-            </a>
-            <a href="/following" class="workspace-menu-link" class:active={currentPath.startsWith('/following')} data-testid="nav-followed-masjids">
-              <span>Followed masjids</span>
-              <small>Choose public email alerts</small>
-            </a>
+            {#if communityUser}
+              <a href="/giving" class="workspace-menu-link" class:active={currentPath.startsWith('/giving')} onclick={closeWorkspaceMenu} data-testid="nav-my-giving">
+                <span>My giving</span>
+                <small>Check your contribution status</small>
+              </a>
+              <a href="/following" class="workspace-menu-link" class:active={currentPath.startsWith('/following')} onclick={closeWorkspaceMenu} data-testid="nav-followed-masjids">
+                <span>Followed masjids</span>
+                <small>Manage your masjid alerts</small>
+              </a>
+            {/if}
             <span class="workspace-menu-label">MASJID ACCESS</span>
-            <a href="/dashboard" class="workspace-menu-link" class:active={currentPath.startsWith('/dashboard')}>
+            <a href="/dashboard" class="workspace-menu-link" class:active={currentPath.startsWith('/dashboard')} onclick={closeWorkspaceMenu}>
               <span>Volunteer workspace</span>
               <small>Accept invitations to help masjids</small>
             </a>
-            <a href="/admin" class="workspace-menu-link" class:active={currentPath.startsWith('/admin')}>
+            <a href="/admin" class="workspace-menu-link" class:active={currentPath.startsWith('/admin')} onclick={closeWorkspaceMenu}>
               <span>Staff admin</span>
               <small>OMN operations</small>
             </a>
