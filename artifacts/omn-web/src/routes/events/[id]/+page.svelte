@@ -4,6 +4,7 @@
   import QRCode from 'qrcode'
   import { apiFetch, formatMoney } from '$lib/api'
   import Mascot from '$lib/components/Mascot.svelte'
+  import PublicReportForm from '$lib/components/PublicReportForm.svelte'
   import NightStrip from '$lib/components/NightStrip.svelte'
   import EventContributionSheet from '$lib/components/EventContributionSheet.svelte'
   import CountryLocation from '$lib/components/CountryLocation.svelte'
@@ -73,6 +74,8 @@
   let liveUrl = $state('')
   let showContributionSheet = $state(false)
   let selectedPaymentMethodId = $state('')
+  let showReport = $state(false)
+  let reportSuccess = $state('')
 
   const id = $derived($page.params.id ?? '')
 
@@ -101,6 +104,11 @@
   function openContributionSheet(paymentMethodId = '') {
     selectedPaymentMethodId = paymentMethodId
     showContributionSheet = true
+  }
+
+  function onReportSubmitted() {
+    reportSuccess = 'Thank you. OMN staff will review your report.'
+    showReport = false
   }
 
   function downloadPosterPng() {
@@ -169,6 +177,36 @@
       <a href="/masjid/{data.masjid.slug}" class="muted" style="font-size: 14px;">
         Back to {data.masjid.name}
       </a>
+    {/if}
+
+    <div class="event-report-control">
+      <button
+        type="button"
+        class="btn btn-sm"
+        aria-expanded={showReport}
+        aria-controls={`event-report-${data.event.id}`}
+        onclick={() => {
+          showReport = !showReport
+          reportSuccess = ''
+        }}
+      >
+        {showReport ? 'Close report form' : 'Report this event'}
+      </button>
+    </div>
+    {#if reportSuccess}
+      <div class="notice notice-pine" role="status" style="margin-top: 12px;">
+        <span>{reportSuccess}</span>
+      </div>
+    {/if}
+    {#if showReport}
+      <PublicReportForm
+        formId={`event-report-${data.event.id}`}
+        targetType="event"
+        targetId={data.event.id}
+        targetName={data.event.title}
+        onCancel={() => (showReport = false)}
+        onSubmitted={onReportSubmitted}
+      />
     {/if}
 
     <section class="section" style="padding-top: 16px;">
@@ -348,6 +386,8 @@
 </div>
 
 <style>
+  .event-report-control { display:flex; justify-content:flex-end; margin-top:10px; }
+  @media (max-width: 640px) { .event-report-control { justify-content:flex-start; } }
   .event-funding-card { display: flex; flex-direction: column; gap: var(--space-md); margin-top: var(--space-lg); padding: var(--space-lg); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sm); }
   .funding-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-md); flex-wrap: wrap; }
   .funding-heading h2 { font-size: var(--text-title); }

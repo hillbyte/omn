@@ -148,10 +148,23 @@ export const openApiSpec = {
       post: { summary: 'Submit verification case with documents', tags: ['verification'], responses: { '201': { description: 'Submitted' } } },
     },
     '/v1/reports': {
-      post: { summary: 'Report a masjid or event for moderation', tags: ['reports'], responses: { '201': { description: 'Reported' } } },
+      post: {
+        summary: 'Report an existing public masjid profile or active event for moderation',
+        tags: ['reports'],
+        responses: {
+          '201': { description: 'Report accepted for staff review' },
+          '400': { description: 'Invalid report details' },
+          '404': { description: 'The masjid or event is no longer publicly available' },
+        },
+      },
     },
     '/v1/admin/overview': {
-      get: { summary: 'Admin verification queue, payment reviews, reports, and audit log', tags: ['admin'], responses: { '200': { description: 'Admin data' } } },
+      get: {
+        summary: 'Admin verification queue, payment reviews, reports, and audit log',
+        description: 'Report rows include the target name, public page link, and location when the target still exists.',
+        tags: ['admin'],
+        responses: { '200': { description: 'Admin data' } },
+      },
     },
     '/v1/admin/cases/{id}/decision': {
       post: { summary: 'Approve, reject, or request info on a verification case', tags: ['admin'], responses: { '200': { description: 'Decision recorded' } } },

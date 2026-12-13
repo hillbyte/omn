@@ -3,6 +3,7 @@
   import { onMount } from 'svelte'
   import { apiFetch, formatMoney } from '$lib/api'
   import Mascot from '$lib/components/Mascot.svelte'
+  import PublicReportForm from '$lib/components/PublicReportForm.svelte'
   import NightStrip from '$lib/components/NightStrip.svelte'
   import OsmMap from '$lib/components/OsmMap.svelte'
   import ClaimSheet, { type ClaimDay, type VerifiedPayment } from '$lib/components/ClaimSheet.svelte'
@@ -87,9 +88,6 @@
   let activeClaimDay = $state<ClaimDay | null>(null)
 
   let showReport = $state(false)
-  let reporterName = $state('')
-  let reportReason = $state('')
-  let reportDetails = $state('')
   let reportSuccess = $state('')
 
   const slug = $derived($page.params.slug ?? '')
@@ -136,23 +134,8 @@
     }
   }
 
-  async function submitReport(e: SubmitEvent) {
-    e.preventDefault()
-    if (!data) return
-    await apiFetch('/v1/reports', {
-      method: 'POST',
-      body: JSON.stringify({
-        targetType: 'masjid',
-        targetId: data.masjid.id,
-        reporterName,
-        reason: reportReason,
-        details: reportDetails,
-      }),
-    })
-    reportSuccess = 'Report sent to OMN staff.'
-    reporterName = ''
-    reportReason = ''
-    reportDetails = ''
+  function onReportSubmitted() {
+    reportSuccess = 'Thank you. OMN staff will review your report.'
     showReport = false
   }
 
@@ -208,8 +191,17 @@
           {#if strip?.eventId}
             <a href="/events/{strip.eventId}" class="btn">QR poster</a>
           {/if}
-          <button type="button" class="btn" onclick={() => (showReport = !showReport)}>
-            Report
+          <button
+            type="button"
+            class="btn"
+            aria-expanded={showReport}
+            aria-controls={`masjid-report-${m.id}`}
+            onclick={() => {
+              showReport = !showReport
+              reportSuccess = ''
+            }}
+          >
+            {showReport ? 'Close report form' : 'Report a problem'}
           </button>
         </div>
       </div>
@@ -225,22 +217,18 @@
       {/if}
 
       {#if reportSuccess}
-        <div class="notice notice-pine" style="margin-top: 14px;"><span>{reportSuccess}</span></div>
+        <div class="notice notice-pine" role="status" style="margin-top: 14px;"><span>{reportSuccess}</span></div>
       {/if}
 
       {#if showReport}
-        <form onsubmit={submitReport} class="panel" style="margin-top: 14px; max-width: 520px;">
-          <h3 style="margin-bottom: 10px;">Report an issue</h3>
-          <div style="display: flex; flex-direction: column; gap: 10px;">
-            <input class="input" bind:value={reporterName} placeholder="Your name" required />
-            <input class="input" bind:value={reportReason} placeholder="Reason" required />
-            <textarea class="textarea" bind:value={reportDetails} placeholder="Details"></textarea>
-            <div style="display: flex; gap: 8px;">
-              <button type="submit" class="btn btn-primary btn-sm">Submit</button>
-              <button type="button" class="btn btn-sm" onclick={() => (showReport = false)}>Cancel</button>
-            </div>
-          </div>
-        </form>
+        <PublicReportForm
+          formId={`masjid-report-${m.id}`}
+          targetType="masjid"
+          targetId={m.id}
+          targetName={m.name}
+          onCancel={() => (showReport = false)}
+          onSubmitted={onReportSubmitted}
+        />
       {/if}
     </section>
 

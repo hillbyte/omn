@@ -1,9 +1,10 @@
 import { Hono, type Context } from 'hono'
 import { z } from 'zod'
-import { desc, eq } from 'drizzle-orm'
+import { and, desc, eq, inArray, ne } from 'drizzle-orm'
 import {
   db,
   masjids,
+  events,
   verificationCases,
   verificationDocuments,
   paymentMethods,
@@ -68,6 +69,34 @@ export function registerAdminAndReportRoutes(app: Hono) {
       return fail(c, 'VALIDATION_ERROR', 'Please provide a reason and your name.', 400)
     }
 
+    if (parsed.data.targetType === 'masjid') {
+      const [target] = await db
+        .select({ id: masjids.id })
+        .from(masjids)
+        .where(
+          and(
+            eq(masjids.id, parsed.data.targetId),
+            ne(masjids.status, 'suspended'),
+          ),
+        )
+        .limit(1)
+      if (!target) return fail(c, 'NOT_FOUND', 'This masjid is not available for reporting.', 404)
+    } else {
+      const [target] = await db
+        .select({ id: events.id })
+        .from(events)
+        .innerJoin(masjids, eq(events.masjidId, masjids.id))
+        .where(
+          and(
+            eq(events.id, parsed.data.targetId),
+            eq(events.status, 'active'),
+            ne(masjids.status, 'suspended'),
+          ),
+        )
+        .limit(1)
+      if (!target) return fail(c, 'NOT_FOUND', 'This event is not available for reporting.', 404)
+    }
+
     const [created] = await db
       .insert(reports)
       .values({
@@ -112,6 +141,25 @@ export function registerAdminAndReportRoutes(app: Hono) {
       ])
 
     const masjidById = new Map(allMasjids.map((m) => [m.id, m]))
+    const eventReportIds = [
+      ...new Set(
+        allReports
+          .filter((report) => report.targetType === 'event')
+          .map((report) => report.targetId),
+      ),
+    ]
+    const reportedEvents =
+      eventReportIds.length > 0
+        ? await db
+            .select({
+              id: events.id,
+              title: events.title,
+              masjidId: events.masjidId,
+            })
+            .from(events)
+            .where(inArray(events.id, eventReportIds))
+        : []
+    const eventById = new Map(reportedEvents.map((event) => [event.id, event]))
     const docsByCase = new Map<string, typeof allDocs>()
     for (const doc of allDocs) {
       const list = docsByCase.get(doc.caseId) ?? []
@@ -156,7 +204,26 @@ export function registerAdminAndReportRoutes(app: Hono) {
     return ok(c, {
       cases,
       paymentReviews,
-      reports: allReports,
+      reports: allReports.map((report) => {
+        if (report.targetType === 'masjid') {
+          const masjid = masjidById.get(report.targetId)
+          return {
+            ...report,
+            targetName: masjid?.name ?? 'Masjid no longer available',
+            targetPath: masjid ? `/masjid/${masjid.slug}` : null,
+            targetContext: masjid ? `${masjid.city}, ${masjid.country}` : '',
+          }
+        }
+
+        const event = eventById.get(report.targetId)
+        const masjid = event ? masjidById.get(event.masjidId) : undefined
+        return {
+          ...report,
+          targetName: event?.title ?? 'Event no longer available',
+          targetPath: event ? `/events/${event.id}` : null,
+          targetContext: masjid ? `${masjid.name} · ${masjid.city}, ${masjid.country}` : '',
+        }
+      }),
       masjids: allMasjids,
       users: allUsers,
       auditLogs: logs,

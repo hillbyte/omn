@@ -744,7 +744,24 @@
               </tr>
               {#each group.rows as rep (rep.id)}
                 <tr data-testid="admin-report-{rep.id}">
-                  <td>{rep.targetType}</td>
+                  <td>
+                    <div class="admin-report-target">
+                      <span class="badge">{rep.targetType === 'masjid' ? 'Masjid' : 'Event'}</span>
+                      {#if rep.targetPath}
+                        <a
+                          class="admin-report-target-link"
+                          href={rep.targetPath}
+                          target="_blank"
+                          rel="noreferrer"
+                        >{rep.targetName}</a>
+                      {:else}
+                        <strong>{rep.targetName ?? 'Listing no longer available'}</strong>
+                      {/if}
+                      {#if rep.targetContext}
+                        <span class="muted admin-report-target-context">{rep.targetContext}</span>
+                      {/if}
+                    </div>
+                  </td>
                   <td>{rep.reporterName}</td>
                   <td>
                     <strong>{rep.reason}</strong>
@@ -1209,7 +1226,10 @@
   .admin-workspace :global(.omn-table .num) { white-space:nowrap; }
   .admin-workspace :global(.admin-cases-table) { min-width:1080px; }
   .admin-workspace :global(.admin-payment-reviews-table) { min-width:820px; }
-  .admin-workspace :global(.admin-reports-table) { min-width:760px; }
+  .admin-workspace :global(.admin-reports-table) { min-width:900px; }
+  .admin-report-target { display:flex; flex-direction:column; align-items:flex-start; gap:5px; min-width:170px; max-width:260px; }
+  .admin-report-target-link { font-weight:700; color:var(--color-forest); text-decoration:underline; text-underline-offset:2px; overflow-wrap:anywhere; }
+  .admin-report-target-context { font-size:11px; line-height:1.35; overflow-wrap:anywhere; }
   .admin-workspace :global(.admin-masjids-table) { min-width:620px; }
   .admin-workspace :global(.admin-audit-table) { min-width:900px; }
   .admin-workspace :global(.table-actions) { display:flex; align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:6px; }
