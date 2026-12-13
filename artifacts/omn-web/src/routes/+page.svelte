@@ -428,13 +428,16 @@
         <em class="hero-serif-lime">trusted campaigns.</em>
       </h1>
 
+      <p class="hero-faith-line">
+        <span>Give for the sake of</span>
+        <strong>Allah</strong>
+      </p>
+
       <p class="hero-lead">
         Cover tonight’s Ramadan iftar gaps and local masjid needs directly, alongside staff-curated
         <span class="launchgood-inline"><LaunchGoodLogo width={92} compact officialLink /></span>
         campaigns.
       </p>
-
-      <p class="hero-faith-line">Give for the sake of <span>Allah</span>.</p>
 
       <div class="hero-actions">
         <button
@@ -1311,20 +1314,27 @@
   }
 
   .hero-faith-line {
-    margin-top: 12px;
-    color: var(--color-forest-2);
-    font-size: clamp(1rem, 1.7vw, 1.2rem);
-    font-weight: 600;
-    line-height: 1.4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-top: 14px;
+    line-height: 1;
   }
 
   .hero-faith-line span {
-    color: #805719;
-    font-weight: 750;
-    text-decoration: underline;
-    text-decoration-color: #b89550;
-    text-decoration-thickness: 2px;
-    text-underline-offset: 4px;
+    color: var(--color-forest-2);
+    font-size: clamp(1rem, 1.5vw, 1.125rem);
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .hero-faith-line strong {
+    color: var(--color-accent-bright);
+    font-family: var(--font-serif-accent);
+    font-size: clamp(2.75rem, 5vw, 4rem);
+    font-weight: 400;
+    letter-spacing: -0.035em;
+    line-height: 0.95;
   }
 
   .hero-actions {
