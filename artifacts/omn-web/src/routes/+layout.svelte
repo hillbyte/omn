@@ -12,7 +12,10 @@
     currentPath === '/dashboard' ||
       currentPath.startsWith('/dashboard/') ||
       currentPath === '/admin' ||
-      currentPath.startsWith('/admin/'),
+      currentPath.startsWith('/admin/') ||
+      currentPath === '/verify-email' ||
+      currentPath === '/forgot-password' ||
+      currentPath === '/reset-password',
   )
 
   let headerSearch = $state('')
@@ -51,6 +54,7 @@
       <a href="/" class="brand" onclick={closeMenu} aria-label="Open Masjid Network home">
         <OmnLogo size={44} />
         <span class="brand-name">Open Masjid Network</span>
+        <span class="beta-badge">Early beta</span>
       </a>
 
       <form class="header-search" onsubmit={submitHeaderSearch} role="search" aria-label="Search masjids and cities">
@@ -178,10 +182,6 @@
             <span class="footer-logo"><LaunchGoodLogo width={96} officialLink /></span>
             campaigns are clearly labeled and link out for giving.
           </p>
-          <div class="footer-pill-row">
-            <span class="footer-badge">0% platform fee</span>
-            <span class="footer-badge">Human-verified trusts</span>
-          </div>
         </div>
         <div class="footer-col">
           <div class="footer-heading">Explore</div>
@@ -267,6 +267,21 @@
   }
 
   .brand:hover .brand-name { color: var(--color-accent); }
+
+  .beta-badge {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid #d3dfb6;
+    border-radius: var(--radius-pill);
+    padding: 4px 9px;
+    background: #eef4dd;
+    color: #355e3c;
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    letter-spacing: 0.01em;
+  }
 
   .header-search {
     flex: 1;
@@ -553,25 +568,6 @@
     color: var(--color-muted);
     max-width: 46ch;
     line-height: 1.6;
-  }
-
-  .footer-pill-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-xs);
-    margin-top: var(--space-md);
-  }
-
-  .footer-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 4px 12px;
-    border-radius: var(--radius-pill);
-    font-size: var(--text-xs);
-    font-weight: 600;
-    background: rgba(255, 255, 255, 0.66);
-    border: 1px solid var(--color-lime-line);
-    color: var(--color-forest);
   }
 
   .footer-col {

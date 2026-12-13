@@ -33,6 +33,7 @@ Required for the production API:
 | `S3_SECRET_KEY` | Matching R2 secret key. |
 | `RESEND_API_KEY` | Resend API key. |
 | `EMAIL_FROM` | Sender address on a domain verified in Resend. |
+| `DOMAIN` | Canonical HTTPS site origin for verification, password-reset, and volunteer invitation email links. |
 
 Optional:
 
@@ -52,8 +53,9 @@ Optional:
 1. Create a PostgreSQL database and use its serverless-friendly pooled connection URL. Set `DATABASE_URL` securely, then run `pnpm --filter @workspace/db run push` once against that database before sending users to the site. Review schema changes before applying them.
 2. Create a private R2 bucket and a key with only the bucket permissions OMN needs. Add the endpoint, bucket, region, and credentials above. Keep `S3_PUBLIC_URL` empty; this bucket also stores private verification documents.
 3. Verify a sending domain in Resend, create an API key, and set `RESEND_API_KEY` plus `EMAIL_FROM`.
-4. Generate separate values for `SESSION_SECRET` and `CRON_SECRET`. Do not reuse the same value.
-5. If the LaunchGood integration is enabled, add its two credentials as server-side Vercel environment variables. Never use public `VITE_`-prefixed names for secrets.
+4. Set `DOMAIN` to the canonical public site origin, currently `https://openmasjidnetwork.ahb.dpdns.org`; use your custom domain here if you replace it.
+5. Generate separate values for `SESSION_SECRET` and `CRON_SECRET`. Do not reuse the same value.
+6. If the LaunchGood integration is enabled, add its two credentials as server-side Vercel environment variables. Never use public `VITE_`-prefixed names for secrets.
 
 The app caps each uploaded file at 3 MiB. API request limits include a small multipart allowance, keeping uploads below Vercel Functions' default 4.5 MB request limit.
 

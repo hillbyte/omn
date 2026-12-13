@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte'
-  import { apiBlob, apiFetch, formatMoney } from '$lib/api'
+  import { ApiRequestError, apiBlob, apiFetch, formatMoney } from '$lib/api'
   import OmnLogo from '$lib/components/OmnLogo.svelte'
   import LaunchGoodLogo from '$lib/components/LaunchGoodLogo.svelte'
   import { groupRecords } from '$lib/table-groups'
@@ -55,6 +55,9 @@
   let adminUser = $state<{ email: string; name: string; mfaVerified: boolean } | null>(null)
   let email = $state('')
   let password = $state('')
+  let showAdminPassword = $state(false)
+  let resendAvailable = $state(false)
+  let resendSubmitting = $state(false)
   let mfaCode = $state('')
   let errorMsg = $state('')
   let statusMsg = $state('')
@@ -316,10 +319,23 @@
         method: 'POST',
         body: JSON.stringify({ email, password, audience: 'admin' }),
       })
+      resendAvailable = false
       await loadAdmin()
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : 'Admin login failed.'
+      resendAvailable = Boolean(err instanceof ApiRequestError && err.code === 'EMAIL_NOT_VERIFIED')
     }
+  }
+
+  async function resendVerification() {
+    resendSubmitting = true
+    errorMsg = ''
+    try {
+      await apiFetch('/v1/auth/resend-verification', { method: 'POST', body: JSON.stringify({ email }) })
+      statusMsg = 'If this address is registered, a fresh verification link is on its way.'
+      resendAvailable = false
+    } catch (err) { errorMsg = err instanceof Error ? err.message : 'Could not resend verification.' }
+    finally { resendSubmitting = false }
   }
 
   async function verifyMfa(e: SubmitEvent) {
@@ -427,10 +443,12 @@
   <div class="admin-head" class:admin-auth-head={!adminUser || !adminUser.mfaVerified}>
     <div>
       <a href="/" class="admin-identity" aria-label="Open the public Open Masjid Network site"><OmnLogo size={34} /><span><small>OPEN MASJID NETWORK</small><strong>STAFF OPERATIONS</strong></span></a>
-      <h1>OMN staff admin console</h1>
-      <p class="muted" style="font-size: 14px; margin-top: 4px;">
-        Separate admin token audience with MFA. Every decision writes an immutable audit log entry.
-      </p>
+      {#if adminUser}
+        <h1>OMN staff admin console</h1>
+        <p class="muted" style="font-size: 14px; margin-top: 4px;">
+          Separate admin session with MFA. Every decision is recorded.
+        </p>
+      {/if}
     </div>
     {#if adminUser}
       <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
@@ -446,13 +464,6 @@
   {:else if !adminUser}
     <section class="admin-auth-stage" aria-labelledby="admin-login-title">
       <div class="panel admin-auth-card">
-        <div class="admin-auth-brand">
-          <OmnLogo size={50} />
-          <div>
-            <span>OPEN MASJID NETWORK</span>
-            <strong>STAFF OPERATIONS</strong>
-          </div>
-        </div>
         <div class="admin-auth-copy">
           <span class="admin-auth-kicker">SECURE STAFF ACCESS</span>
           <h2 id="admin-login-title">Staff sign in</h2>
@@ -461,38 +472,32 @@
         {#if demoShortcuts}
           <div class="admin-auth-demo">
             <div>
-              <strong>Judge demo admin</strong>
+              <strong>Demo admin</strong>
               <small>{demoShortcuts.admin.email} · MFA is filled too</small>
             </div>
             <button type="button" class="btn btn-sm btn-pill" onclick={fillDemoAdmin}>Fill admin login</button>
           </div>
         {/if}
-        {#if errorMsg}
-          <div class="notice" role="alert"><strong>!</strong><span>{errorMsg}</span></div>
-        {/if}
+        {#if errorMsg}<div class="notice" role="alert" data-testid="admin-auth-error"><span>{errorMsg}</span></div>{/if}
+        {#if statusMsg}<div class="notice notice-pine" role="status" data-testid="admin-auth-status">{statusMsg}</div>{/if}
         <form onsubmit={loginAdmin} class="admin-auth-form">
           <div class="field">
             <label class="label" for="adm-email">Staff email</label>
-            <input id="adm-email" class="input" type="email" bind:value={email} autocomplete="username" required />
+            <input id="adm-email" data-testid="admin-email" class="input" type="email" bind:value={email} autocomplete="username" required />
           </div>
           <div class="field">
             <label class="label" for="adm-pass">Password</label>
-            <input id="adm-pass" class="input" type="password" bind:value={password} autocomplete="current-password" required />
+            <div class="password-control"><input id="adm-pass" data-testid="admin-password" class="input" type={showAdminPassword ? 'text' : 'password'} bind:value={password} autocomplete="current-password" required /><button type="button" class="password-toggle" data-testid="admin-password-toggle" aria-label={showAdminPassword ? 'Hide password' : 'Show password'} aria-pressed={showAdminPassword} onclick={() => (showAdminPassword = !showAdminPassword)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="3" />{#if showAdminPassword}<path d="m4 4 16 16" />{/if}</svg></button></div>
           </div>
-          <button type="submit" class="btn btn-primary btn-pill">Continue to MFA</button>
+          <a class="admin-recovery" data-testid="admin-forgot-password" href="/forgot-password">Forgot password?</a>
+          <button type="submit" data-testid="admin-login-submit" class="btn btn-primary btn-pill">Continue to MFA</button>
+          {#if resendAvailable}<button type="button" class="btn btn-pill" data-testid="admin-resend-verification" onclick={resendVerification} disabled={resendSubmitting}>{resendSubmitting ? 'Sending…' : 'Resend verification email'}</button>{/if}
         </form>
       </div>
     </section>
   {:else if !adminUser.mfaVerified}
     <section class="admin-auth-stage" aria-labelledby="admin-mfa-title">
       <div class="panel admin-auth-card">
-        <div class="admin-auth-brand">
-          <OmnLogo size={50} />
-          <div>
-            <span>OPEN MASJID NETWORK</span>
-            <strong>STAFF OPERATIONS</strong>
-          </div>
-        </div>
         <div class="admin-auth-copy">
           <span class="admin-auth-kicker">SECOND STEP</span>
           <h2 id="admin-mfa-title">Multi-factor verification</h2>
@@ -1136,10 +1141,6 @@
   .admin-head.admin-auth-head h1 { margin-top:12px; }
   .admin-auth-stage { display:grid; place-items:center; margin-top:clamp(24px,4vw,48px); }
   .admin-auth-card { width:min(100%,540px); display:grid; gap:18px; padding:clamp(20px,4vw,34px); border:1px solid var(--color-lime-line); border-radius:24px; background:linear-gradient(155deg,var(--color-surface),#fbfdf8); box-shadow:var(--shadow-md); }
-  .admin-auth-brand { display:flex; align-items:center; gap:12px; padding-bottom:16px; border-bottom:1px solid var(--color-rule); }
-  .admin-auth-brand > div { display:grid; gap:3px; }
-  .admin-auth-brand span { color:var(--color-subtle); font-size:9px; font-weight:800; letter-spacing:.16em; }
-  .admin-auth-brand strong { color:var(--color-forest); font-size:11px; letter-spacing:.12em; }
   .admin-auth-copy { display:grid; gap:7px; }
   .admin-auth-kicker { color:var(--color-accent); font-size:10px; font-weight:800; letter-spacing:.14em; }
   .admin-auth-copy h2 { color:var(--color-forest); font-size:clamp(1.45rem,3vw,1.8rem); letter-spacing:-.035em; }
@@ -1149,7 +1150,12 @@
    .admin-auth-demo strong { color:var(--color-forest); font-size:13px; }
    .admin-auth-demo small { color:var(--color-muted); font-size:12px; overflow-wrap:anywhere; }
   .admin-auth-form { display:grid; gap:14px; }
+  .password-control { position:relative; }
+  .password-control .input { padding-right:68px; }
+  .password-toggle { position:absolute; right:8px; top:6px; min-height:34px; padding:0 10px; border:0; border-radius:8px; background:transparent; color:var(--color-accent); font-weight:700; cursor:pointer; }
   .admin-auth-form .input { width:100%; min-height:46px; }
+  .admin-recovery { justify-self:end; color:var(--color-accent); font-size:13px; font-weight:700; text-decoration:none; }
+  .admin-recovery:hover { text-decoration:underline; }
   .admin-auth-form > .btn { width:100%; min-height:48px; }
   .admin-auth-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .admin-console-grid { display:grid; grid-template-columns:minmax(235px,280px) minmax(0,1fr); gap:22px; align-items:start; margin-top:20px; min-width:0; }

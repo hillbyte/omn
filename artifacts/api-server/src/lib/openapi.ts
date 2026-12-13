@@ -12,10 +12,22 @@ export const openApiSpec = {
       get: { summary: 'Health check', tags: ['system'], responses: { '200': { description: 'OK' } } },
     },
     '/v1/auth/register': {
-      post: { summary: 'Register masjid manager account', tags: ['auth'], responses: { '201': { description: 'Registered' } } },
+      post: { summary: 'Register an account pending email verification', tags: ['auth'], responses: { '201': { description: 'Account created; verification email may be sent' } } },
     },
     '/v1/auth/login': {
       post: { summary: 'Sign in (web or admin)', tags: ['auth'], responses: { '200': { description: 'Authenticated' } } },
+    },
+    '/v1/auth/verify-email': {
+      post: { summary: 'Verify an email address with a one-time token', tags: ['auth'], responses: { '200': { description: 'Email verified' }, '400': { description: 'Token invalid or expired' } } },
+    },
+    '/v1/auth/resend-verification': {
+      post: { summary: 'Request another verification email', tags: ['auth'], responses: { '200': { description: 'Request accepted' } } },
+    },
+    '/v1/auth/request-password-reset': {
+      post: { summary: 'Request a password reset email', tags: ['auth'], responses: { '200': { description: 'Request accepted' } } },
+    },
+    '/v1/auth/confirm-password-reset': {
+      post: { summary: 'Reset a password using a one-time token', tags: ['auth'], responses: { '200': { description: 'Password updated and sessions revoked' }, '400': { description: 'Token invalid or expired' } } },
     },
     '/v1/auth/admin/mfa': {
       post: { summary: 'Verify admin MFA code', tags: ['auth'], responses: { '200': { description: 'MFA verified' } } },

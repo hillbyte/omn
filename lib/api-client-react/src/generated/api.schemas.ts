@@ -5,6 +5,85 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface RegisterAccountInput {
+  /** @maxLength 255 */
+  email: string;
+  /**
+     * @minLength 2
+     * @maxLength 160
+     */
+  name: string;
+  /**
+     * @minLength 8
+     * @maxLength 128
+     */
+  password: string;
+  /**
+     * International E.164 number with country code.
+     * @pattern ^\+[1-9][0-9]{6,14}$
+     */
+  phone: string;
+}
+
+export type LoginAccountInputAudience = typeof LoginAccountInputAudience[keyof typeof LoginAccountInputAudience];
+
+
+export const LoginAccountInputAudience = {
+  web: 'web',
+  admin: 'admin',
+} as const;
+
+export interface LoginAccountInput {
+  email: string;
+  /** @minLength 1 */
+  password: string;
+  audience?: LoginAccountInputAudience;
+}
+
+export interface AuthActionEmailInput {
+  /** @maxLength 255 */
+  email: string;
+}
+
+export interface AuthActionTokenInput {
+  /**
+     * @minLength 32
+     * @maxLength 256
+     */
+  token: string;
+}
+
+export interface PasswordResetConfirmationInput {
+  /**
+     * @minLength 32
+     * @maxLength 256
+     */
+  token: string;
+  /**
+     * @minLength 8
+     * @maxLength 128
+     */
+  password: string;
+}
+
+export type RegistrationResultEnvelopeDataUser = {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  emailVerified: boolean;
+};
+
+export type RegistrationResultEnvelopeData = {
+  user: RegistrationResultEnvelopeDataUser;
+  emailSent: boolean;
+};
+
+export interface RegistrationResultEnvelope {
+  ok: true;
+  data: RegistrationResultEnvelopeData;
+}
+
 export interface NearbyMasjidLocationInput {
   /**
      * @minimum -90

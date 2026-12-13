@@ -7,10 +7,43 @@ export class EmailConfigurationError extends Error {
   }
 }
 
+export function escapeEmailHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => {
+    const entities: Record<string, string> = {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;',
+    }
+    return entities[char] ?? char
+  })
+}
+
+export function publicAppUrl(path: string): string {
+  if (!config.DOMAIN) throw new EmailConfigurationError(['DOMAIN'])
+
+  const origin = new URL(config.DOMAIN)
+  if (
+    !['http:', 'https:'].includes(origin.protocol) ||
+    origin.username ||
+    origin.password ||
+    origin.pathname !== '/' ||
+    origin.search ||
+    origin.hash ||
+    (config.NODE_ENV === 'production' && origin.protocol !== 'https:')
+  ) {
+    throw new EmailConfigurationError(['DOMAIN must be a public HTTPS origin in production'])
+  }
+
+  return new URL(path.startsWith('/') ? path : `/${path}`, origin.origin).toString()
+}
+
 export async function sendTransactionalEmail(input: {
   to: string
   subject: string
   text: string
+  html?: string
 }): Promise<void> {
   const missing = [
     !config.RESEND_API_KEY && 'RESEND_API_KEY',
@@ -30,6 +63,7 @@ export async function sendTransactionalEmail(input: {
       to: [input.to],
       subject: input.subject,
       text: input.text,
+      ...(input.html ? { html: input.html } : {}),
     }),
   })
 

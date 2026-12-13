@@ -37,6 +37,7 @@ export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
   email: varchar('email', { length: 255 }).notNull().unique(),
   name: varchar('name', { length: 160 }).notNull(),
+  phone: varchar('phone', { length: 40 }),
   passwordHash: text('password_hash').notNull(),
   role: varchar('role', { length: 32 }).notNull().default('member'),
   emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
@@ -45,6 +46,25 @@ export const users = pgTable('users', {
   suspendedAt: timestamp('suspended_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
+
+export const authActionTokens = pgTable(
+  'auth_action_tokens',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    purpose: varchar('purpose', { length: 32 }).notNull(),
+    tokenHash: varchar('token_hash', { length: 64 }).notNull().unique(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('auth_action_tokens_user_purpose_idx').on(table.userId, table.purpose),
+    index('auth_action_tokens_expiry_idx').on(table.expiresAt),
+  ],
+)
 
 export const sessions = pgTable(
   'sessions',

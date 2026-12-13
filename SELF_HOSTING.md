@@ -1,6 +1,6 @@
 # Self-hosting OMN
 
-The API uses standard PostgreSQL, S3-compatible object storage, and Resend's HTTP API. No service credential belongs in source control or in browser code.
+The API uses standard PostgreSQL, S3-compatible object storage, and Resend's HTTP API. No service credential belongs in source control or in browser code. New accounts require a country-aware phone number and email verification before sign-in; password recovery and volunteer invitations also send email links.
 
 ## Environment
 
@@ -18,6 +18,7 @@ Set these values in the environment that runs the API server:
 | `S3_PUBLIC_URL`            | Leave blank       | OMN keeps this shared bucket private and serves images through the API.                                                         |
 | `RESEND_API_KEY`           | Yes for email     | Resend API key.                                                                                                                 |
 | `EMAIL_FROM`               | Yes for email     | Verified sender address in Resend.                                                                                              |
+| `DOMAIN`                   | Yes for auth email | Canonical HTTPS site origin used for verification, password-reset, and volunteer invitation links.                              |
 | `PORT`                     | No                | API listen port; defaults to `8080`.                                                                                            |
 | `NODE_ENV`                 | No                | Runtime mode; defaults to `development`.                                                                                        |
 | `CORS_ORIGINS`             | No                | Comma-separated browser origins allowed to call the API cross-origin. Same-origin proxy deployments can leave it empty.         |
@@ -30,7 +31,7 @@ Set these values in the environment that runs the API server:
 
 The S3 client uses the configured endpoint and credentials directly. Keep the R2 bucket private. Verification documents and event images are stored under private object keys; the database keeps the object key and file metadata, not the bytes. Authorized manager and MFA-verified admin sessions retrieve verification files through the API, which checks access before reading from storage. Public event images are served through an event-specific API route that only reads the image currently attached to an active event; do not expose the bucket's public URL for this bucket.
 
-The manager document upload can still succeed when Resend is not configured. In that case the receipt email is not sent and the API logs the missing configuration. The email sender reports exactly which environment variable names are missing when a caller attempts delivery.
+Account verification, password reset, and volunteer invitations use Resend and absolute links based on `DOMAIN`. Set `DOMAIN` to the canonical public site origin (currently `https://openmasjidnetwork.ahb.dpdns.org`), with no path. The manager document upload can still succeed when Resend is not configured; its receipt email is skipped and the API logs the missing configuration.
 
 ## Database setup
 
@@ -47,7 +48,7 @@ The Compose setup runs the static SvelteKit site behind Nginx and the Hono API. 
 1. Copy `.env.example` to `.env`.
 2. Set `DATABASE_URL` to the connection string from your PostgreSQL provider. Keep its SSL parameters and URL-encode special characters in credentials when required. Generate the session secret with `openssl rand -hex 32`.
 3. Set `CORS_ORIGINS` to the public site origin, or leave it empty when all browser requests go through the same-origin Nginx proxy.
-4. Configure the S3-compatible variables before relying on image and document uploads. Leave `S3_PUBLIC_URL` blank so verification documents and event images remain in the private bucket. Email and LaunchGood variables are optional unless those integrations are used.
+4. Configure the S3-compatible variables before relying on image and document uploads. Leave `S3_PUBLIC_URL` blank so verification documents and event images remain in the private bucket. Configure `RESEND_API_KEY`, `EMAIL_FROM`, and `DOMAIN` before enabling account registration, recovery, or volunteer invitations.
 5. Apply the schema once before serving traffic:
 
    ```sh
@@ -71,9 +72,9 @@ Demo sign-in shortcuts appear only when `VITE_DEMO_MODE=true`:
 
 | Demo role | Email | Password | Additional step |
 | --- | --- | --- | --- |
-| Admin | `judge-admin@openmasjidnetwork.org` | `OmnJudgeAdmin2026!` | MFA code `482910` |
-| Masjid owner | `judge-owner@openmasjidnetwork.org` | `OmnJudgeOwner2026!` | None |
-| Volunteer | `judge-volunteer@openmasjidnetwork.org` | `OmnJudgeVolunteer2026!` | None |
+| Admin | `admin0@openmasjidnetwork.org` | `OmnJudgeAdmin2026!` | MFA code `482910` |
+| Masjid owner | `masjid0@openmasjidnetwork.org` | `OmnJudgeOwner2026!` | None |
+| Volunteer | `volunteer0@openmasjidnetwork.org` | `OmnJudgeVolunteer2026!` | None |
 
 The demo credentials are public by design. The judge admin account has global admin permissions, so it is blocked unless `DEMO_ADMIN_LOGIN_ENABLED=true`; only set that on an isolated judge/demo deployment. Keep it false on a normal production site. The sample UPI details are intentionally invalid and marked not payable; do not use them to receive real funds.
 

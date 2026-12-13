@@ -25,16 +25,22 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AuthActionEmailInput,
+  AuthActionTokenInput,
   CommunityEventCreate,
   CommunityEventDetailEnvelope,
   CommunityEventList,
   CommunityEventUpdate,
   HealthStatus,
   ListCommunityEventsParams,
+  LoginAccountInput,
   MasjidProfileImageUpload,
   MasjidProfileUpdate,
   NearbyMasjidCitiesEnvelope,
   NearbyMasjidLocationInput,
+  PasswordResetConfirmationInput,
+  RegisterAccountInput,
+  RegistrationResultEnvelope,
   VerificationDocumentList,
   VerificationDocumentUpload,
   VerificationDocumentUploadResponse
@@ -200,6 +206,446 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
 
 
 
+
+export const getRegisterAccountUrl = () => {
+
+
+
+
+  return `/api/v1/auth/register`
+}
+
+/**
+ * @summary Create an account and send an email verification link
+ */
+export const registerAccount = async (registerAccountInput: RegisterAccountInput, options?: Parameters<typeof customFetch>[1]): Promise<RegistrationResultEnvelope> => {
+
+  return customFetch<RegistrationResultEnvelope>(getRegisterAccountUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(registerAccountInput)
+  }
+);}
+
+
+
+
+
+export const getRegisterAccountMutationKey = () => ['registerAccount'] as const;
+
+export const getRegisterAccountMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerAccount>>, TError,RegisterAccountMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof registerAccount>>, TError,RegisterAccountMutationVariables, TContext> => {
+
+const mutationKey = getRegisterAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof registerAccount>>, RegisterAccountMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  registerAccount(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegisterAccountMutationResult = NonNullable<Awaited<ReturnType<typeof registerAccount>>>
+    export type RegisterAccountMutationBody = BodyType<RegisterAccountInput>
+    export type RegisterAccountMutationError = ErrorType<void>
+    export type RegisterAccountMutationVariables = {data: BodyType<RegisterAccountInput>}
+
+    /** @summary Create an account and send an email verification link */
+export const useRegisterAccount = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerAccount>>, TError,RegisterAccountMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof registerAccount>>,
+        TError,
+        RegisterAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRegisterAccountMutationOptions(options), queryClient);
+    }
+
+export const getLoginAccountUrl = () => {
+
+
+
+
+  return `/api/v1/auth/login`
+}
+
+/**
+ * @summary Sign in to a web or admin session
+ */
+export const loginAccount = async (loginAccountInput: LoginAccountInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getLoginAccountUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(loginAccountInput)
+  }
+);}
+
+
+
+
+
+export const getLoginAccountMutationKey = () => ['loginAccount'] as const;
+
+export const getLoginAccountMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginAccount>>, TError,LoginAccountMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof loginAccount>>, TError,LoginAccountMutationVariables, TContext> => {
+
+const mutationKey = getLoginAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof loginAccount>>, LoginAccountMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  loginAccount(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LoginAccountMutationResult = NonNullable<Awaited<ReturnType<typeof loginAccount>>>
+    export type LoginAccountMutationBody = BodyType<LoginAccountInput>
+    export type LoginAccountMutationError = ErrorType<void>
+    export type LoginAccountMutationVariables = {data: BodyType<LoginAccountInput>}
+
+    /** @summary Sign in to a web or admin session */
+export const useLoginAccount = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginAccount>>, TError,LoginAccountMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof loginAccount>>,
+        TError,
+        LoginAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLoginAccountMutationOptions(options), queryClient);
+    }
+
+export const getVerifyAccountEmailUrl = () => {
+
+
+
+
+  return `/api/v1/auth/verify-email`
+}
+
+/**
+ * @summary Verify an account email with a one-time token
+ */
+export const verifyAccountEmail = async (authActionTokenInput: AuthActionTokenInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getVerifyAccountEmailUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(authActionTokenInput)
+  }
+);}
+
+
+
+
+
+export const getVerifyAccountEmailMutationKey = () => ['verifyAccountEmail'] as const;
+
+export const getVerifyAccountEmailMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyAccountEmail>>, TError,VerifyAccountEmailMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof verifyAccountEmail>>, TError,VerifyAccountEmailMutationVariables, TContext> => {
+
+const mutationKey = getVerifyAccountEmailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof verifyAccountEmail>>, VerifyAccountEmailMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  verifyAccountEmail(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type VerifyAccountEmailMutationResult = NonNullable<Awaited<ReturnType<typeof verifyAccountEmail>>>
+    export type VerifyAccountEmailMutationBody = BodyType<AuthActionTokenInput>
+    export type VerifyAccountEmailMutationError = ErrorType<void>
+    export type VerifyAccountEmailMutationVariables = {data: BodyType<AuthActionTokenInput>}
+
+    /** @summary Verify an account email with a one-time token */
+export const useVerifyAccountEmail = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyAccountEmail>>, TError,VerifyAccountEmailMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof verifyAccountEmail>>,
+        TError,
+        VerifyAccountEmailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getVerifyAccountEmailMutationOptions(options), queryClient);
+    }
+
+export const getResendAccountVerificationUrl = () => {
+
+
+
+
+  return `/api/v1/auth/resend-verification`
+}
+
+/**
+ * Returns the same response whether the account exists or is already verified.
+ * @summary Request another verification email
+ */
+export const resendAccountVerification = async (authActionEmailInput: AuthActionEmailInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getResendAccountVerificationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(authActionEmailInput)
+  }
+);}
+
+
+
+
+
+export const getResendAccountVerificationMutationKey = () => ['resendAccountVerification'] as const;
+
+export const getResendAccountVerificationMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendAccountVerification>>, TError,ResendAccountVerificationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resendAccountVerification>>, TError,ResendAccountVerificationMutationVariables, TContext> => {
+
+const mutationKey = getResendAccountVerificationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resendAccountVerification>>, ResendAccountVerificationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  resendAccountVerification(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResendAccountVerificationMutationResult = NonNullable<Awaited<ReturnType<typeof resendAccountVerification>>>
+    export type ResendAccountVerificationMutationBody = BodyType<AuthActionEmailInput>
+    export type ResendAccountVerificationMutationError = ErrorType<unknown>
+    export type ResendAccountVerificationMutationVariables = {data: BodyType<AuthActionEmailInput>}
+
+    /**
+ * Returns the same response whether the account exists or is already verified.
+ * @summary Request another verification email
+ */
+export const useResendAccountVerification = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendAccountVerification>>, TError,ResendAccountVerificationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resendAccountVerification>>,
+        TError,
+        ResendAccountVerificationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResendAccountVerificationMutationOptions(options), queryClient);
+    }
+
+export const getRequestAccountPasswordResetUrl = () => {
+
+
+
+
+  return `/api/v1/auth/request-password-reset`
+}
+
+/**
+ * Returns the same response whether the account exists or is eligible for reset.
+ * @summary Request a password reset email
+ */
+export const requestAccountPasswordReset = async (authActionEmailInput: AuthActionEmailInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRequestAccountPasswordResetUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(authActionEmailInput)
+  }
+);}
+
+
+
+
+
+export const getRequestAccountPasswordResetMutationKey = () => ['requestAccountPasswordReset'] as const;
+
+export const getRequestAccountPasswordResetMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestAccountPasswordReset>>, TError,RequestAccountPasswordResetMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestAccountPasswordReset>>, TError,RequestAccountPasswordResetMutationVariables, TContext> => {
+
+const mutationKey = getRequestAccountPasswordResetMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestAccountPasswordReset>>, RequestAccountPasswordResetMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestAccountPasswordReset(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestAccountPasswordResetMutationResult = NonNullable<Awaited<ReturnType<typeof requestAccountPasswordReset>>>
+    export type RequestAccountPasswordResetMutationBody = BodyType<AuthActionEmailInput>
+    export type RequestAccountPasswordResetMutationError = ErrorType<unknown>
+    export type RequestAccountPasswordResetMutationVariables = {data: BodyType<AuthActionEmailInput>}
+
+    /**
+ * Returns the same response whether the account exists or is eligible for reset.
+ * @summary Request a password reset email
+ */
+export const useRequestAccountPasswordReset = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestAccountPasswordReset>>, TError,RequestAccountPasswordResetMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof requestAccountPasswordReset>>,
+        TError,
+        RequestAccountPasswordResetMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestAccountPasswordResetMutationOptions(options), queryClient);
+    }
+
+export const getConfirmAccountPasswordResetUrl = () => {
+
+
+
+
+  return `/api/v1/auth/confirm-password-reset`
+}
+
+/**
+ * @summary Reset a password with a one-time token
+ */
+export const confirmAccountPasswordReset = async (passwordResetConfirmationInput: PasswordResetConfirmationInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getConfirmAccountPasswordResetUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(passwordResetConfirmationInput)
+  }
+);}
+
+
+
+
+
+export const getConfirmAccountPasswordResetMutationKey = () => ['confirmAccountPasswordReset'] as const;
+
+export const getConfirmAccountPasswordResetMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmAccountPasswordReset>>, TError,ConfirmAccountPasswordResetMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmAccountPasswordReset>>, TError,ConfirmAccountPasswordResetMutationVariables, TContext> => {
+
+const mutationKey = getConfirmAccountPasswordResetMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmAccountPasswordReset>>, ConfirmAccountPasswordResetMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  confirmAccountPasswordReset(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmAccountPasswordResetMutationResult = NonNullable<Awaited<ReturnType<typeof confirmAccountPasswordReset>>>
+    export type ConfirmAccountPasswordResetMutationBody = BodyType<PasswordResetConfirmationInput>
+    export type ConfirmAccountPasswordResetMutationError = ErrorType<void>
+    export type ConfirmAccountPasswordResetMutationVariables = {data: BodyType<PasswordResetConfirmationInput>}
+
+    /** @summary Reset a password with a one-time token */
+export const useConfirmAccountPasswordReset = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmAccountPasswordReset>>, TError,ConfirmAccountPasswordResetMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmAccountPasswordReset>>,
+        TError,
+        ConfirmAccountPasswordResetMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmAccountPasswordResetMutationOptions(options), queryClient);
+    }
 
 export const getLookupNearbyMasjidCitiesUrl = () => {
 

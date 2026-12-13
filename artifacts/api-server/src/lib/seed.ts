@@ -77,20 +77,20 @@ async function storeDemoImage(key: string, fileName: string) {
 const judgeDemoAccounts = {
   admin: {
     id: randomUUID(),
-    email: 'judge-admin@openmasjidnetwork.org',
+    email: 'admin0@openmasjidnetwork.org',
     name: 'OMN Judge Demo Admin',
     password: 'OmnJudgeAdmin2026!',
     mfaCode: '482910',
   },
   owner: {
     id: randomUUID(),
-    email: 'judge-owner@openmasjidnetwork.org',
+    email: 'masjid0@openmasjidnetwork.org',
     name: 'OMN Judge Demo Masjid Owner',
     password: 'OmnJudgeOwner2026!',
   },
   volunteer: {
     id: randomUUID(),
-    email: 'judge-volunteer@openmasjidnetwork.org',
+    email: 'volunteer0@openmasjidnetwork.org',
     name: 'OMN Judge Demo Volunteer',
     password: 'OmnJudgeVolunteer2026!',
   },
@@ -98,17 +98,17 @@ const judgeDemoAccounts = {
 
 const JUDGE_DEMO_EMAIL_MIGRATIONS = [
   {
-    oldEmail: 'judge-admin@openmasjid.org',
+    oldEmails: ['judge-admin@openmasjidnetwork.org', 'judge-admin@openmasjid.org'],
     newEmail: judgeDemoAccounts.admin.email,
     expectedName: judgeDemoAccounts.admin.name,
   },
   {
-    oldEmail: 'judge-owner@openmasjid.org',
+    oldEmails: ['judge-owner@openmasjidnetwork.org', 'judge-owner@openmasjid.org'],
     newEmail: judgeDemoAccounts.owner.email,
     expectedName: judgeDemoAccounts.owner.name,
   },
   {
-    oldEmail: 'judge-volunteer@openmasjid.org',
+    oldEmails: ['judge-volunteer@openmasjidnetwork.org', 'judge-volunteer@openmasjid.org'],
     newEmail: judgeDemoAccounts.volunteer.email,
     expectedName: judgeDemoAccounts.volunteer.name,
   },
@@ -203,7 +203,7 @@ export async function seedJudgeDemoData(): Promise<'seeded' | 'already-seeded' |
     judgeDemoAccounts.admin.email,
     judgeDemoAccounts.owner.email,
     judgeDemoAccounts.volunteer.email,
-    ...JUDGE_DEMO_EMAIL_MIGRATIONS.map((migration) => migration.oldEmail),
+    ...JUDGE_DEMO_EMAIL_MIGRATIONS.flatMap((migration) => migration.oldEmails),
   ]
   const existingAccounts = await db
     .select({ email: users.email })
@@ -415,7 +415,7 @@ export async function seedJudgeDemoData(): Promise<'seeded' | 'already-seeded' |
 async function migrateJudgeDemoEmails(): Promise<boolean> {
   return db.transaction(async (tx) => {
     const allFixtureEmails = JUDGE_DEMO_EMAIL_MIGRATIONS.flatMap((migration) => [
-      migration.oldEmail,
+      ...migration.oldEmails,
       migration.newEmail,
     ])
     const fixtureUsers = await tx
@@ -425,19 +425,21 @@ async function migrateJudgeDemoEmails(): Promise<boolean> {
     const userByEmail = new Map(fixtureUsers.map((user) => [user.email, user]))
 
     for (const migration of JUDGE_DEMO_EMAIL_MIGRATIONS) {
-      const oldUser = userByEmail.get(migration.oldEmail)
       const newUser = userByEmail.get(migration.newEmail)
-      if (
-        (oldUser && oldUser.name !== migration.expectedName) ||
-        (newUser && newUser.name !== migration.expectedName) ||
-        (oldUser && newUser && oldUser.id !== newUser.id)
-      ) {
+      const oldUsers = migration.oldEmails
+        .map((email) => userByEmail.get(email))
+        .filter((user): user is (typeof fixtureUsers)[number] => Boolean(user))
+      const matchingUsers = [...oldUsers, ...(newUser ? [newUser] : [])]
+      const matchingIds = new Set(matchingUsers.map((user) => user.id))
+      if (matchingUsers.some((user) => user.name !== migration.expectedName) || matchingIds.size > 1) {
         return false
       }
     }
 
     for (const migration of JUDGE_DEMO_EMAIL_MIGRATIONS) {
-      const oldUser = userByEmail.get(migration.oldEmail)
+      const oldUser = migration.oldEmails
+        .map((email) => userByEmail.get(email))
+        .find((user): user is (typeof fixtureUsers)[number] => Boolean(user))
       if (oldUser && !userByEmail.has(migration.newEmail)) {
         await tx.update(users).set({ email: migration.newEmail }).where(eq(users.id, oldUser.id))
       }

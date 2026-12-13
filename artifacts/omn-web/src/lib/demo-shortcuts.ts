@@ -2,16 +2,16 @@ export const demoShortcuts =
   import.meta.env.VITE_DEMO_MODE === 'true'
     ? {
         admin: {
-          email: 'judge-admin@openmasjidnetwork.org',
+          email: 'admin0@openmasjidnetwork.org',
           password: 'OmnJudgeAdmin2026!',
           mfaCode: '482910',
         },
         owner: {
-          email: 'judge-owner@openmasjidnetwork.org',
+          email: 'masjid0@openmasjidnetwork.org',
           password: 'OmnJudgeOwner2026!',
         },
         volunteer: {
-          email: 'judge-volunteer@openmasjidnetwork.org',
+          email: 'volunteer0@openmasjidnetwork.org',
           password: 'OmnJudgeVolunteer2026!',
         },
       }

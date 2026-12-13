@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Account registration, verification, and recovery
   - name: masjids
     description: Public masjid discovery and profiles
   - name: verification
@@ -30,6 +32,108 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /v1/auth/register:
+    post:
+      operationId: registerAccount
+      tags: [auth]
+      summary: Create an account and send an email verification link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterAccountInput"
+      responses:
+        "201":
+          description: Account created; email verification is pending
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegistrationResultEnvelope"
+        "400":
+          description: Invalid registration details
+        "409":
+          description: Email address is already registered
+  /v1/auth/login:
+    post:
+      operationId: loginAccount
+      tags: [auth]
+      summary: Sign in to a web or admin session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginAccountInput"
+      responses:
+        "200":
+          description: Authenticated
+        "401":
+          description: Invalid email or password
+        "403":
+          description: Email verification, suspension, or access policy blocked sign-in
+  /v1/auth/verify-email:
+    post:
+      operationId: verifyAccountEmail
+      tags: [auth]
+      summary: Verify an account email with a one-time token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthActionTokenInput"
+      responses:
+        "200":
+          description: Email verified
+        "400":
+          description: Token is invalid or expired
+  /v1/auth/resend-verification:
+    post:
+      operationId: resendAccountVerification
+      tags: [auth]
+      summary: Request another verification email
+      description: Returns the same response whether the account exists or is already verified.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthActionEmailInput"
+      responses:
+        "200":
+          description: Request accepted
+  /v1/auth/request-password-reset:
+    post:
+      operationId: requestAccountPasswordReset
+      tags: [auth]
+      summary: Request a password reset email
+      description: Returns the same response whether the account exists or is eligible for reset.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthActionEmailInput"
+      responses:
+        "200":
+          description: Request accepted
+  /v1/auth/confirm-password-reset:
+    post:
+      operationId: confirmAccountPasswordReset
+      tags: [auth]
+      summary: Reset a password with a one-time token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetConfirmationInput"
+      responses:
+        "200":
+          description: Password reset and active sessions revoked
+        "400":
+          description: Token or password is invalid
   /v1/masjids/nearby-cities:
     post:
       operationId: lookupNearbyMasjidCities
@@ -441,6 +545,97 @@ paths:
           description: Private object storage is not configured
 components:
   schemas:
+    RegisterAccountInput:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 255
+        name:
+          type: string
+          minLength: 2
+          maxLength: 160
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+        phone:
+          type: string
+          description: International E.164 number with country code.
+          pattern: "^\\+[1-9][0-9]{6,14}$"
+      required: [email, name, password, phone]
+    LoginAccountInput:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 1
+        audience:
+          type: string
+          enum: [web, admin]
+          default: web
+      required: [email, password]
+    AuthActionEmailInput:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 255
+      required: [email]
+    AuthActionTokenInput:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 32
+          maxLength: 256
+      required: [token]
+    PasswordResetConfirmationInput:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 32
+          maxLength: 256
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+      required: [token, password]
+    RegistrationResultEnvelope:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          const: true
+        data:
+          type: object
+          properties:
+            user:
+              type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                email:
+                  type: string
+                  format: email
+                name:
+                  type: string
+                role:
+                  type: string
+                emailVerified:
+                  type: boolean
+              required: [id, email, name, role, emailVerified]
+            emailSent:
+              type: boolean
+          required: [user, emailSent]
+      required: [ok, data]
     NearbyMasjidLocationInput:
       type: object
       properties:

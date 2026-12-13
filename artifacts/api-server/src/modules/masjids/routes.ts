@@ -30,7 +30,7 @@ import {
   ObjectStorageConfigurationError,
   putPrivateObject,
 } from '../../lib/object-storage'
-import { sendTransactionalEmail } from '../../lib/email'
+import { escapeEmailHtml, publicAppUrl, sendTransactionalEmail } from '../../lib/email'
 import { toPublicEvent } from '../../lib/event-images'
 import { MAX_MASJID_IMAGE_BYTES, MasjidImageValidationError, storeMasjidImage } from '../../lib/masjid-images'
 
@@ -932,10 +932,12 @@ export function registerMasjidRoutes(app: Hono) {
 
     let emailSent = false
     try {
+      const dashboardUrl = publicAppUrl('/dashboard')
       await sendTransactionalEmail({
         to: invitee.email,
         subject: `You have been invited to volunteer with ${masjid?.name ?? 'a masjid'}`,
-        text: `${session.name} invited you to volunteer with ${masjid?.name ?? 'a masjid'} on Open Masjid Network. Sign in with your own account and accept the invitation from your dashboard. Your account can be invited to help with multiple masjids.`,
+        text: `${session.name} invited you to volunteer with ${masjid?.name ?? 'a masjid'} on Open Masjid Network. Sign in with your own account and accept the invitation from your dashboard: ${dashboardUrl}\n\nYour account can be invited to help with multiple masjids.`,
+        html: `<!doctype html><html><body style="margin:0;background:#f4f6ef;padding:32px;font-family:Arial,sans-serif;color:#123c32"><main style="max-width:560px;margin:auto;background:#fff;border:1px solid #dce5d9;border-radius:18px;padding:32px"><p style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#547468">Open Masjid Network</p><h1 style="font-size:25px">Volunteer invitation</h1><p style="line-height:1.6">${escapeEmailHtml(session.name)} invited you to volunteer with ${escapeEmailHtml(masjid?.name ?? 'a masjid')}.</p><p style="margin:28px 0"><a href="${escapeEmailHtml(dashboardUrl)}" style="display:inline-block;background:#124b3c;color:#fff;text-decoration:none;padding:13px 20px;border-radius:10px;font-weight:700">Open your dashboard</a></p><p style="font-size:13px;color:#597066">Sign in with your own account to accept. Volunteers can help with multiple masjids.</p></main></body></html>`,
       })
       emailSent = true
     } catch (error) {

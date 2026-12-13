@@ -89,6 +89,11 @@
   let accessPath = $state<'owner' | 'volunteer'>('owner')
   let email = $state('')
   let password = $state('')
+  let showAuthPassword = $state(false)
+  let authPhone = $state('')
+  let authPhoneCountryCode = $state<PhoneCountryCode>('IN')
+  let resendAvailable = $state(false)
+  let resendSubmitting = $state(false)
   let fullName = $state('')
   let statusMsg = $state('')
   let errorMsg = $state('')
@@ -574,17 +579,41 @@
           method: 'POST',
           body: JSON.stringify({ email, password, audience: 'web' }),
         })
+        resendAvailable = false
       } else {
-        await apiFetch('/v1/auth/register', {
+        const phone = normalizePhoneNumber(authPhone, authPhoneCountryCode)
+        if (!phone) throw new Error('Enter a valid phone number for the selected country.')
+        const registered = await apiFetch<{ user: UserInfo; emailSent: boolean }>('/v1/auth/register', {
           method: 'POST',
-          body: JSON.stringify({ email, password, name: fullName }),
+          body: JSON.stringify({ email, password, name: fullName, phone }),
         })
+        statusMsg = registered.data.emailSent
+          ? 'Account created. Check your email for a verification link before signing in.'
+          : 'Account created, but we could not send the verification email yet. You can request another link below.'
+        authMode = 'login'
+        resendAvailable = !registered.data.emailSent
+        password = ''
       }
-      await loadSession()
+      if (authMode === 'login') await loadSession()
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : 'Authentication failed.'
+      resendAvailable = Boolean(err instanceof ApiRequestError && err.code === 'EMAIL_NOT_VERIFIED')
     } finally {
       authSubmitting = false
+    }
+  }
+
+  async function resendVerification() {
+    resendSubmitting = true
+    errorMsg = ''
+    try {
+      await apiFetch('/v1/auth/resend-verification', { method: 'POST', body: JSON.stringify({ email }) })
+      statusMsg = 'If this address is registered, a fresh verification link is on its way.'
+      resendAvailable = false
+    } catch (err) {
+      errorMsg = err instanceof Error ? err.message : 'Could not resend verification.'
+    } finally {
+      resendSubmitting = false
     }
   }
 
@@ -1061,10 +1090,12 @@
   <div class="manager-head" class:manager-auth-head={!loading && !user}>
     <div>
       <a href="/" class="workspace-identity" aria-label="Open the public Open Masjid Network site"><OmnLogo size={34} /><span><small>OPEN MASJID NETWORK</small><strong>MASJID WORKSPACE</strong></span></a>
-      <h1>Masjid workspace</h1>
-      <p class="muted" style="margin-top: 4px;">
-        Owners register one masjid. Volunteers can help manage multiple masjids by invitation.
-      </p>
+      {#if user}
+        <h1>Masjid workspace</h1>
+        <p class="muted" style="margin-top: 4px;">
+          Owners manage one masjid; volunteers can join multiple masjids by invitation.
+        </p>
+      {/if}
     </div>
     {#if user}
       <div style="display: flex; align-items: center; gap: 12px;">
@@ -1079,22 +1110,15 @@
   {:else if !user}
     <section class="manager-auth-stage" aria-labelledby="manager-auth-title">
       <div class="panel manager-auth-card">
-        <div class="manager-auth-brand">
-          <OmnLogo size={50} />
-          <div>
-            <span>OPEN MASJID NETWORK</span>
-            <strong>MASJID WORKSPACE</strong>
-          </div>
-        </div>
         <div class="manager-auth-heading">
-          <span class="manager-auth-kicker">YOUR PERSONAL OMN ACCOUNT</span>
+          <span class="manager-auth-kicker">{accessPath === 'owner' ? 'MASJID OWNER' : 'VOLUNTEER ACCESS'}</span>
           <h2 id="manager-auth-title">{authMode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
-          <p>Choose whether you’re registering a masjid or volunteering with one.</p>
         </div>
         <div class="journey-switcher" role="group" aria-label="Choose how you want to help">
           <button
             type="button"
             class="journey-option"
+            data-testid="auth-path-owner"
             class:journey-option-active={accessPath === 'owner'}
             aria-pressed={accessPath === 'owner'}
             onclick={() => (accessPath = 'owner')}
@@ -1105,6 +1129,7 @@
           <button
             type="button"
             class="journey-option"
+            data-testid="auth-path-volunteer"
             class:journey-option-active={accessPath === 'volunteer'}
             aria-pressed={accessPath === 'volunteer'}
             onclick={() => (accessPath = 'volunteer')}
@@ -1113,23 +1138,13 @@
             <span>Join with an invitation from a masjid owner.</span>
           </button>
         </div>
-        <p class="auth-intro" id="manager-auth-intro">
-          {#if accessPath === 'owner'}
-            {authMode === 'register'
-              ? 'Create a personal OMN account to register one masjid. You can still volunteer with other masjids if their owners invite you.'
-              : 'Sign in to register a masjid if your account does not already own one, or open your current masjid workspace.'}
-          {:else}
-            {authMode === 'register'
-              ? 'Create a personal OMN account, then ask each masjid owner to invite this email. One account can volunteer with multiple masjids.'
-              : 'Sign in with your personal OMN account to accept invitations and help manage one or more masjids.'}
-          {/if}
-        </p>
         <div class="auth-mode-switcher">
           <button
             type="button"
             class="btn btn-sm"
             class:btn-primary={authMode === 'login'}
-            onclick={() => (authMode = 'login')}
+            data-testid="auth-mode-login"
+            onclick={() => { authMode = 'login'; errorMsg = ''; resendAvailable = false }}
           >
             Sign in
           </button>
@@ -1137,14 +1152,15 @@
             type="button"
             class="btn btn-sm"
             class:btn-primary={authMode === 'register'}
-            onclick={() => (authMode = 'register')}
+            data-testid="auth-mode-register"
+            onclick={() => { authMode = 'register'; errorMsg = ''; resendAvailable = false }}
           >
             Create account
           </button>
         </div>
 
         {#if demoShortcuts}
-          <div class="auth-demo-shortcuts" aria-label="Judge demo accounts">
+          <div class="auth-demo-shortcuts" aria-label="Demo accounts">
             <div class="auth-demo-heading">
               <strong>Try the demo</strong>
               <span>Public sample accounts. Click once to fill each login.</span>
@@ -1163,30 +1179,34 @@
         {/if}
 
         {#if errorMsg}
-          <div class="notice" role="alert">
+          <div class="notice" role="alert" data-testid="auth-error">
             <strong>[!]</strong>
             <span>{errorMsg}</span>
           </div>
         {/if}
+        {#if statusMsg}<div class="notice notice-pine" role="status" aria-live="polite" data-testid="auth-status">{statusMsg}</div>{/if}
 
-        <form onsubmit={handleAuth} class="manager-auth-form" aria-describedby="manager-auth-intro">
+        <form onsubmit={handleAuth} class="manager-auth-form">
           {#if authMode === 'register'}
             <div class="field">
               <label class="label" for="reg-name">Full name</label>
-              <input id="reg-name" class="input" bind:value={fullName} autocomplete="name" required />
+              <input id="reg-name" data-testid="auth-name" class="input" bind:value={fullName} autocomplete="name" required />
             </div>
+            <PhoneNumberField id="auth-phone" label="Mobile number" bind:number={authPhone} bind:countryCode={authPhoneCountryCode} />
           {/if}
           <div class="field">
             <label class="label" for="auth-email">Email</label>
-            <input id="auth-email" class="input" type="email" bind:value={email} autocomplete="email" required />
+            <input id="auth-email" data-testid="auth-email" class="input" type="email" bind:value={email} autocomplete="email" required />
           </div>
           <div class="field">
             <label class="label" for="auth-pass">Password</label>
-            <input id="auth-pass" class="input" type="password" bind:value={password} autocomplete={authMode === 'login' ? 'current-password' : 'new-password'} required />
+            <div class="password-control"><input id="auth-pass" data-testid="auth-password" class="input" type={showAuthPassword ? 'text' : 'password'} bind:value={password} autocomplete={authMode === 'login' ? 'current-password' : 'new-password'} required /><button type="button" class="password-toggle" data-testid="auth-password-toggle" aria-label={showAuthPassword ? 'Hide password' : 'Show password'} aria-pressed={showAuthPassword} onclick={() => (showAuthPassword = !showAuthPassword)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="3" />{#if showAuthPassword}<path d="m4 4 16 16" />{/if}</svg></button></div>
           </div>
-          <button type="submit" class="btn btn-primary" disabled={authSubmitting}>
+          {#if authMode === 'login'}<a class="auth-recovery" data-testid="forgot-password-link" href="/forgot-password">Forgot password?</a>{/if}
+          <button type="submit" data-testid="auth-submit" class="btn btn-primary" disabled={authSubmitting}>
             {authSubmitting ? 'Please wait…' : authMode === 'login' ? 'Sign in to dashboard' : 'Create my account'}
           </button>
+          {#if resendAvailable}<button type="button" class="btn" data-testid="resend-verification" onclick={resendVerification} disabled={resendSubmitting}>{resendSubmitting ? 'Sending…' : 'Resend verification email'}</button>{/if}
         </form>
       </div>
     </section>
@@ -2345,27 +2365,26 @@
     .selected-context { margin:12px 0; }
   }
   .table-card { overflow-x: auto; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-md); background: var(--color-surface); }
-  .auth-intro { margin: 0 0 var(--space-md); padding: var(--space-sm) var(--space-md); border: var(--rule-hair) solid var(--color-accent-line); border-radius: var(--radius-sm); background: var(--color-accent-soft); color: var(--color-ink-2); font-size: var(--text-sm); }
   .manager-head.manager-auth-head { justify-content:center; text-align:center; }
   .manager-head.manager-auth-head > div:first-child { display:grid; justify-items:center; }
   .manager-head.manager-auth-head .workspace-identity { justify-content:center; }
   .manager-head.manager-auth-head h1 { margin-top:12px; }
+  .manager-head.manager-auth-head > div:first-child > p { display:none; }
   .manager-auth-stage { display:grid; place-items:center; padding-top:clamp(20px,4vw,44px); }
   .manager-auth-card { width:min(100%,640px); margin:0; padding:clamp(20px,4vw,36px); border:1px solid var(--color-lime-line); border-radius:24px; background:linear-gradient(155deg,var(--color-surface),#fbfdf8); box-shadow:var(--shadow-md); }
-  .manager-auth-brand { display:flex; align-items:center; gap:12px; margin-bottom:20px; padding-bottom:16px; border-bottom:1px solid var(--color-rule); }
-  .manager-auth-brand > div { display:grid; gap:3px; }
-  .manager-auth-brand span { color:var(--color-subtle); font-size:9px; font-weight:800; letter-spacing:.16em; }
-  .manager-auth-brand strong { color:var(--color-forest); font-size:11px; letter-spacing:.12em; }
   .manager-auth-heading { display:grid; gap:7px; margin-bottom:20px; }
   .manager-auth-kicker { color:var(--color-accent); font-size:10px; font-weight:800; letter-spacing:.14em; }
   .manager-auth-heading h2 { color:var(--color-forest); font-size:clamp(1.45rem,3vw,1.8rem); letter-spacing:-.035em; }
-  .manager-auth-heading p { color:var(--color-muted); font-size:14px; line-height:1.5; }
   .manager-auth-card .journey-switcher { margin-bottom:16px; }
   .manager-auth-card .journey-option { min-height:94px; padding:14px; border-radius:14px; transition:background-color var(--dur-short) var(--ease-out),border-color var(--dur-short) var(--ease-out),box-shadow var(--dur-short) var(--ease-out),transform var(--dur-short) var(--ease-out); }
   .manager-auth-card .journey-option-active { border-color:var(--color-lime-line); box-shadow:inset 0 0 0 1px var(--color-lime-line),var(--shadow-xs); }
   .manager-auth-card .journey-option:hover { transform:translateY(-1px); }
-  .manager-auth-card .auth-intro { margin-bottom:18px; }
   .manager-auth-form { display:grid; gap:14px; }
+  .password-control { position:relative; }
+  .password-control .input { padding-right:68px; }
+  .password-toggle { position:absolute; right:8px; top:6px; min-height:34px; padding:0 10px; border:0; border-radius:8px; background:transparent; color:var(--color-accent); font-weight:700; cursor:pointer; }
+  .auth-recovery { justify-self:end; color:var(--color-accent); font-size:13px; font-weight:700; text-decoration:none; }
+  .auth-recovery:hover { text-decoration:underline; }
   .manager-auth-form .input { width:100%; min-height:46px; }
   .manager-auth-form > .btn { width:100%; min-height:48px; }
   .auth-mode-switcher { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
@@ -2373,7 +2392,7 @@
   .auth-demo-heading { display:grid; gap:3px; }
   .auth-demo-heading strong { color:var(--color-forest); font-size:14px; }
   .auth-demo-heading span, .auth-demo-option small { color:var(--color-muted); font-size:12px; line-height:1.4; }
-  .auth-demo-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .auth-demo-options { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
   .auth-demo-option { display:flex; min-width:0; align-items:center; justify-content:space-between; gap:10px; padding:11px 12px; border:1px solid var(--color-lime-line); border-radius:12px; background:var(--color-surface); color:var(--color-ink); text-align:left; cursor:pointer; }
   .auth-demo-option > span:first-child { display:grid; min-width:0; gap:3px; }
   .auth-demo-option strong { font-size:13px; }

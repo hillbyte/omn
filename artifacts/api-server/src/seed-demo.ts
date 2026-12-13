@@ -27,9 +27,9 @@ async function runDemoSeed() {
     .from(users)
     .where(
       inArray(users.email, [
-        'judge-admin@openmasjidnetwork.org',
-        'judge-owner@openmasjidnetwork.org',
-        'judge-volunteer@openmasjidnetwork.org',
+        'admin0@openmasjidnetwork.org',
+        'masjid0@openmasjidnetwork.org',
+        'volunteer0@openmasjidnetwork.org',
       ]),
     )
   const [{ value: eventCount }] = demoMasjid

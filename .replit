@@ -26,3 +26,6 @@ channel = "stable-25_05"
 
 [userenv.development]
 VITE_DEMO_MODE = "true"
+
+[userenv.shared]
+DOMAIN = "https://openmasjidnetwork.ahb.dpdns.org"

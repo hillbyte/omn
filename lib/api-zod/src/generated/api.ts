@@ -18,6 +18,122 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
+ * @summary Create an account and send an email verification link
+ */
+export const registerAccountBodyEmailMax = 255;
+
+export const registerAccountBodyNameMin = 2;
+export const registerAccountBodyNameMax = 160;
+
+export const registerAccountBodyPasswordMin = 8;
+export const registerAccountBodyPasswordMax = 128;
+
+export const registerAccountBodyPhoneRegExp = new RegExp('^\\+[1-9][0-9]{6,14}$');
+
+
+export const RegisterAccountBody = zod.object({
+  "email": zod.email().max(registerAccountBodyEmailMax),
+  "name": zod.string().min(registerAccountBodyNameMin).max(registerAccountBodyNameMax),
+  "password": zod.string().min(registerAccountBodyPasswordMin).max(registerAccountBodyPasswordMax),
+  "phone": zod.string().regex(registerAccountBodyPhoneRegExp).describe('International E.164 number with country code.')
+})
+
+export const RegisterAccountResponse = zod.object({
+  "ok": zod.literal(true),
+  "data": zod.object({
+  "user": zod.object({
+  "id": zod.uuid(),
+  "email": zod.email(),
+  "name": zod.string(),
+  "role": zod.string(),
+  "emailVerified": zod.boolean()
+}),
+  "emailSent": zod.boolean()
+})
+})
+
+
+/**
+ * @summary Sign in to a web or admin session
+ */
+export const loginAccountBodyPasswordMin = 1;
+
+export const loginAccountBodyAudienceDefault = `web`;
+
+export const LoginAccountBody = zod.object({
+  "email": zod.email(),
+  "password": zod.string().min(loginAccountBodyPasswordMin),
+  "audience": zod.enum(['web', 'admin']).default(loginAccountBodyAudienceDefault)
+})
+
+export const LoginAccountResponse = zod.unknown()
+
+
+/**
+ * @summary Verify an account email with a one-time token
+ */
+export const verifyAccountEmailBodyTokenMin = 32;
+export const verifyAccountEmailBodyTokenMax = 256;
+
+
+
+export const VerifyAccountEmailBody = zod.object({
+  "token": zod.string().min(verifyAccountEmailBodyTokenMin).max(verifyAccountEmailBodyTokenMax)
+})
+
+export const VerifyAccountEmailResponse = zod.unknown()
+
+
+/**
+ * Returns the same response whether the account exists or is already verified.
+ * @summary Request another verification email
+ */
+export const resendAccountVerificationBodyEmailMax = 255;
+
+
+
+export const ResendAccountVerificationBody = zod.object({
+  "email": zod.email().max(resendAccountVerificationBodyEmailMax)
+})
+
+export const ResendAccountVerificationResponse = zod.unknown()
+
+
+/**
+ * Returns the same response whether the account exists or is eligible for reset.
+ * @summary Request a password reset email
+ */
+export const requestAccountPasswordResetBodyEmailMax = 255;
+
+
+
+export const RequestAccountPasswordResetBody = zod.object({
+  "email": zod.email().max(requestAccountPasswordResetBodyEmailMax)
+})
+
+export const RequestAccountPasswordResetResponse = zod.unknown()
+
+
+/**
+ * @summary Reset a password with a one-time token
+ */
+export const confirmAccountPasswordResetBodyTokenMin = 32;
+export const confirmAccountPasswordResetBodyTokenMax = 256;
+
+export const confirmAccountPasswordResetBodyPasswordMin = 8;
+export const confirmAccountPasswordResetBodyPasswordMax = 128;
+
+
+
+export const ConfirmAccountPasswordResetBody = zod.object({
+  "token": zod.string().min(confirmAccountPasswordResetBodyTokenMin).max(confirmAccountPasswordResetBodyTokenMax),
+  "password": zod.string().min(confirmAccountPasswordResetBodyPasswordMin).max(confirmAccountPasswordResetBodyPasswordMax)
+})
+
+export const ConfirmAccountPasswordResetResponse = zod.unknown()
+
+
+/**
  * Called after the visitor chooses Near me. Coordinates are used for this lookup only and are not saved to a profile.
  * @summary Identify a visitor country and list its masjid cities
  */
