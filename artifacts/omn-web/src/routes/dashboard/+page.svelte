@@ -2457,11 +2457,13 @@
   .managed-masjids-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
   .managed-masjids h2, .invitation-inbox h2, .team-panel h2 { font-size: var(--text-title); }
   .managed-masjids-heading p, .invitation-inbox > p, .team-invite-form > p { margin-top: var(--space-2xs); font-size: var(--text-xs); }
+  .managed-masjids ul { container-type: inline-size; }
   .managed-masjids ul, .invitation-inbox ul, .team-invitations ul { list-style: none; margin: var(--space-sm) 0 0; padding: 0; }
-  .managed-masjids li, .invitation-inbox li, .team-invitations li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding: var(--space-sm) 0; border-top: var(--rule-hair) solid var(--color-rule); }
+  .managed-masjids li { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: center; gap: var(--space-sm); padding: var(--space-sm) 0; border-top: var(--rule-hair) solid var(--color-rule); }
+  .invitation-inbox li, .team-invitations li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding: var(--space-sm) 0; border-top: var(--rule-hair) solid var(--color-rule); }
   .managed-masjids li > div, .invitation-inbox li > div, .team-invitations li > div { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--space-2xs); min-width: 0; overflow-wrap: anywhere; }
   .managed-masjids li > div span, .invitation-inbox li > div span, .team-invitations li > div span { font-size: var(--text-xs); }
-  .managed-masjids li .btn { max-width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .managed-masjids li .btn { justify-self: end; flex: 0 0 auto; width: max-content; min-width: 104px; max-width: 100%; white-space: nowrap; overflow-wrap: normal; }
   .managed-masjids li.active { background: var(--color-accent-soft); padding: var(--space-sm); border-radius: var(--radius-sm); }
   .team-invite-form, .team-invitations { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-md); }
 
@@ -2529,5 +2531,9 @@
     .managed-masjids li, .invitation-inbox li, .team-invitations li { align-items: flex-start; flex-direction: column; }
     .profile-status, .profile-form-actions { align-items: stretch; flex-direction: column; }
     .profile-image-preview { max-height: 240px; }
+  }
+  @container (max-width: 360px) {
+    .managed-masjids li { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+    .managed-masjids li .btn { justify-self: start; }
   }
 </style>
