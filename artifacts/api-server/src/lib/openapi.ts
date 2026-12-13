@@ -46,6 +46,46 @@ export const openApiSpec = {
         },
       },
     },
+    '/v1/me/follows': {
+      get: {
+        summary: 'List masjids followed by the signed-in user',
+        tags: ['follows'],
+        responses: {
+          '200': { description: 'Followed masjids and private alert preferences' },
+          '401': { description: 'Sign-in required' },
+        },
+      },
+      post: {
+        summary: 'Follow a masjid with all email alerts off by default',
+        tags: ['follows'],
+        responses: {
+          '201': { description: 'Masjid followed' },
+          '401': { description: 'Sign-in required' },
+          '404': { description: 'Masjid not found' },
+          '409': { description: 'Masjid is not available to follow' },
+        },
+      },
+    },
+    '/v1/me/follows/{masjidId}': {
+      patch: {
+        summary: 'Update the signed-in user’s email alert preferences',
+        tags: ['follows'],
+        responses: {
+          '200': { description: 'Alert preferences updated' },
+          '401': { description: 'Sign-in required' },
+          '404': { description: 'Follow not found' },
+        },
+      },
+      delete: {
+        summary: 'Unfollow a masjid and stop its alerts',
+        tags: ['follows'],
+        responses: {
+          '200': { description: 'Follow removed' },
+          '401': { description: 'Sign-in required' },
+          '404': { description: 'Follow not found' },
+        },
+      },
+    },
     '/v1/masjids/{id}/invitations': {
       get: { summary: 'List pending manager invitations for an owned masjid', tags: ['masjids'], responses: { '200': { description: 'Pending invitations' } } },
       post: { summary: 'Invite a registered account to manage a masjid', tags: ['masjids'], responses: { '201': { description: 'Invitation created' } } },

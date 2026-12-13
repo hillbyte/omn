@@ -89,6 +89,14 @@
 
   let showReport = $state(false)
   let reportSuccess = $state('')
+  let followLoading = $state(false)
+  let followSignedIn = $state(false)
+  let isFollowing = $state(false)
+  let followAlertEvents = $state(false)
+  let followAlertNeeds = $state(false)
+  let followBusy = $state(false)
+  let followActionError = $state('')
+  let followStatusMessage = $state('')
 
   const slug = $derived($page.params.slug ?? '')
 
@@ -112,6 +120,97 @@
       : { phone: null, whatsapp: null, directions: '', email: null },
   )
 
+  async function loadFollowStatus(masjidId: string) {
+    followLoading = true
+    followActionError = ''
+    try {
+      const session = await apiFetch<{ user: unknown | null }>('/v1/auth/me?audience=web')
+      followSignedIn = Boolean(session.data.user)
+      if (!session.data.user) {
+        isFollowing = false
+        followAlertEvents = false
+        followAlertNeeds = false
+        return
+      }
+
+      const response = await apiFetch<{ follows: Array<{ masjidId: string; alertEvents: boolean; alertNeeds: boolean }> }>('/v1/me/follows')
+      const follow = response.data.follows.find((item) => item.masjidId === masjidId)
+      isFollowing = Boolean(follow)
+      followAlertEvents = follow?.alertEvents ?? false
+      followAlertNeeds = follow?.alertNeeds ?? false
+    } catch (err) {
+      followActionError = err instanceof Error ? err.message : 'Follow status could not be loaded.'
+    } finally {
+      followLoading = false
+    }
+  }
+
+  async function followMasjid(masjidId: string) {
+    if (followBusy) return
+    followBusy = true
+    followActionError = ''
+    followStatusMessage = ''
+    try {
+      await apiFetch('/v1/me/follows', {
+        method: 'POST',
+        body: JSON.stringify({ masjidId }),
+      })
+      isFollowing = true
+      followAlertEvents = false
+      followAlertNeeds = false
+      followStatusMessage = 'You are following this masjid. Email alerts are off until you choose them.'
+    } catch (err) {
+      followActionError = err instanceof Error ? err.message : 'This masjid could not be followed.'
+    } finally {
+      followBusy = false
+    }
+  }
+
+  async function saveFollowAlerts(key: 'alertEvents' | 'alertNeeds', enabled: boolean) {
+    if (!data || !isFollowing || followBusy) return
+    followBusy = true
+    followActionError = ''
+    followStatusMessage = ''
+    const previousEvents = followAlertEvents
+    const previousNeeds = followAlertNeeds
+    if (key === 'alertEvents') followAlertEvents = enabled
+    else followAlertNeeds = enabled
+    try {
+      await apiFetch(`/v1/me/follows/${data.masjid.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          alertEvents: followAlertEvents,
+          alertNeeds: followAlertNeeds,
+        }),
+      })
+      followStatusMessage = 'Your email alert choices are saved.'
+    } catch (err) {
+      followAlertEvents = previousEvents
+      followAlertNeeds = previousNeeds
+      followActionError = err instanceof Error ? err.message : 'Alert choices could not be saved.'
+    } finally {
+      followBusy = false
+    }
+  }
+
+  async function unfollowMasjid(masjidId: string) {
+    if (followBusy) return
+    followBusy = true
+    followActionError = ''
+    followStatusMessage = ''
+    try {
+      await apiFetch(`/v1/me/follows/${masjidId}`, { method: 'DELETE' })
+      isFollowing = false
+      followAlertEvents = false
+      followAlertNeeds = false
+      followStatusMessage = 'You have unfollowed this masjid. Its email alerts have stopped.'
+    } catch (err) {
+      followActionError = err instanceof Error ? err.message : 'This masjid could not be unfollowed.'
+    } finally {
+      followBusy = false
+    }
+  }
+
   async function load() {
     if (!slug) return
     loading = true
@@ -123,6 +222,7 @@
       ])
       data = detailRes.data
       ledger = ledgerRes.data.ledger
+      void loadFollowStatus(detailRes.data.masjid.id)
       if (activeClaimDay && data.nightStrip) {
         activeClaimDay =
           data.nightStrip.days.find((d) => d.id === activeClaimDay?.id) ?? activeClaimDay
@@ -205,6 +305,49 @@
           </button>
         </div>
       </div>
+
+      <aside class="follow-panel" aria-label="Follow this masjid" data-testid="masjid-follow-panel">
+        <div class="follow-copy">
+          <p class="eyebrow">Stay connected</p>
+          <h2>Keep up with {m.name}</h2>
+          <p class="muted">Follow this masjid, then choose whether you want email about new public events or community needs.</p>
+        </div>
+        {#if followLoading}
+          <p class="muted" aria-live="polite">Checking your follow status…</p>
+        {:else if !followSignedIn}
+          <a href="/dashboard" class="btn btn-sm btn-primary" data-testid="masjid-follow-sign-in">Sign in to follow</a>
+        {:else if isFollowing}
+          <div class="follow-controls">
+            <label class="follow-option">
+              <input type="checkbox" checked={followAlertEvents} disabled={followBusy} onchange={(event) => void saveFollowAlerts('alertEvents', (event.currentTarget as HTMLInputElement).checked)} data-testid="masjid-follow-events-alert" />
+              <span>Public events</span>
+            </label>
+            <label class="follow-option">
+              <input type="checkbox" checked={followAlertNeeds} disabled={followBusy} onchange={(event) => void saveFollowAlerts('alertNeeds', (event.currentTarget as HTMLInputElement).checked)} data-testid="masjid-follow-needs-alert" />
+              <span>Community needs</span>
+            </label>
+            <div class="follow-action-row">
+              <a href="/following">Manage all follows</a>
+              <button type="button" class="btn btn-sm" onclick={() => void unfollowMasjid(m.id)} disabled={followBusy} data-testid="masjid-unfollow">
+                {followBusy ? 'Saving…' : 'Unfollow'}
+              </button>
+            </div>
+          </div>
+        {:else}
+          <div class="follow-invite">
+            <p class="muted">Following keeps this profile in your list. Email alerts stay off until you enable them.</p>
+            <button type="button" class="btn btn-sm btn-primary" onclick={() => void followMasjid(m.id)} disabled={followBusy} data-testid="masjid-follow">
+              {followBusy ? 'Following…' : 'Follow masjid'}
+            </button>
+          </div>
+        {/if}
+        {#if followActionError}
+          <p class="follow-message follow-error" role="alert" data-testid="masjid-follow-error">{followActionError}</p>
+        {/if}
+        {#if followStatusMessage}
+          <p class="follow-message follow-success" role="status" data-testid="masjid-follow-success">{followStatusMessage}</p>
+        {/if}
+      </aside>
 
       {#if m.verified}
         <aside class="profile-trust-note">
@@ -509,6 +652,22 @@
     margin-top: var(--space-2xs);
   }
 
+  .follow-panel { display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; gap:var(--space-lg); margin-top:var(--space-lg); padding:var(--space-md) var(--space-lg); border:var(--rule-hair) solid var(--color-lime-line); border-radius:var(--radius-md); background:linear-gradient(110deg, var(--color-lime-soft), var(--color-surface) 68%); }
+  .follow-copy { max-width:560px; }
+  .follow-copy .eyebrow { color:var(--color-accent); font-size:var(--text-2xs); font-weight:750; letter-spacing:.1em; text-transform:uppercase; }
+  .follow-copy h2 { margin-top:3px; color:var(--color-forest); font-size:var(--text-title); }
+  .follow-copy > p:last-child { margin-top:5px; font-size:var(--text-xs); line-height:1.5; }
+  .follow-controls { display:grid; grid-template-columns:repeat(2, max-content); gap:var(--space-xs) var(--space-md); justify-content:end; }
+  .follow-option { display:inline-flex; align-items:center; gap:7px; min-height:38px; color:var(--color-ink-2); font-size:var(--text-xs); cursor:pointer; }
+  .follow-option input { width:17px; height:17px; accent-color:var(--color-forest); }
+  .follow-action-row { display:flex; align-items:center; justify-content:flex-end; gap:var(--space-sm); grid-column:1 / -1; padding-top:var(--space-2xs); }
+  .follow-action-row a { color:var(--color-accent); font-size:var(--text-xs); font-weight:700; text-underline-offset:3px; }
+  .follow-invite { display:grid; justify-items:start; gap:var(--space-xs); max-width:290px; }
+  .follow-invite p { font-size:var(--text-xs); line-height:1.5; }
+  .follow-message { grid-column:1 / -1; margin:0; font-size:var(--text-xs); }
+  .follow-error { color:var(--color-amber); }
+  .follow-success { color:var(--color-accent); }
+
   .section-head {
     display: flex;
     align-items: flex-end;
@@ -552,4 +711,5 @@
   }
   @media (max-width: 680px) { .profile-feed { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 440px) { .profile-post { grid-template-columns: minmax(0, 1fr); } .profile-post-image, .profile-post-image img, .profile-post-image .image-fallback { min-height: 180px; } }
+  @media (max-width: 640px) { .follow-panel { grid-template-columns:minmax(0, 1fr); padding:var(--space-md); } .follow-controls { grid-template-columns:minmax(0, 1fr); justify-content:start; } .follow-action-row { grid-column:auto; justify-content:space-between; } .follow-invite { max-width:none; } }
 </style>

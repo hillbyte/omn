@@ -184,6 +184,107 @@ export const GetMyGivingHistoryResponse = zod.object({
 
 
 /**
+ * @summary List masjids followed by the signed-in user
+ */
+export const ListMyMasjidFollowsResponse = zod.object({
+  "ok": zod.literal(true),
+  "data": zod.object({
+  "follows": zod.array(zod.object({
+  "masjidId": zod.uuid(),
+  "name": zod.string(),
+  "slug": zod.string(),
+  "city": zod.string(),
+  "country": zod.string(),
+  "status": zod.string(),
+  "verified": zod.boolean(),
+  "imageUrl": zod.string().nullable(),
+  "alertEvents": zod.boolean(),
+  "alertNeeds": zod.boolean(),
+  "followedAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+})
+})
+
+
+/**
+ * @summary Follow a public masjid without opting into email alerts
+ */
+export const FollowMasjidBody = zod.object({
+  "masjidId": zod.uuid()
+})
+
+export const FollowMasjidResponse = zod.object({
+  "ok": zod.literal(true),
+  "data": zod.object({
+  "follow": zod.object({
+  "masjidId": zod.uuid(),
+  "name": zod.string(),
+  "slug": zod.string(),
+  "city": zod.string(),
+  "country": zod.string(),
+  "status": zod.string(),
+  "verified": zod.boolean(),
+  "imageUrl": zod.string().nullable(),
+  "alertEvents": zod.boolean(),
+  "alertNeeds": zod.boolean(),
+  "followedAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+})
+})
+
+
+/**
+ * @summary Update explicit email alert preferences for a followed masjid
+ */
+export const UpdateMasjidFollowParams = zod.object({
+  "masjidId": zod.uuid()
+})
+
+export const UpdateMasjidFollowBody = zod.object({
+  "alertEvents": zod.boolean(),
+  "alertNeeds": zod.boolean()
+})
+
+export const UpdateMasjidFollowResponse = zod.object({
+  "ok": zod.literal(true),
+  "data": zod.object({
+  "follow": zod.object({
+  "masjidId": zod.uuid(),
+  "name": zod.string(),
+  "slug": zod.string(),
+  "city": zod.string(),
+  "country": zod.string(),
+  "status": zod.string(),
+  "verified": zod.boolean(),
+  "imageUrl": zod.string().nullable(),
+  "alertEvents": zod.boolean(),
+  "alertNeeds": zod.boolean(),
+  "followedAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+})
+})
+
+
+/**
+ * @summary Unfollow a masjid and stop all its email alerts
+ */
+export const UnfollowMasjidParams = zod.object({
+  "masjidId": zod.uuid()
+})
+
+export const UnfollowMasjidResponse = zod.object({
+  "ok": zod.literal(true),
+  "data": zod.object({
+  "masjidId": zod.uuid(),
+  "unfollowed": zod.boolean()
+})
+})
+
+
+/**
  * Called after the visitor chooses Near me. Coordinates are used for this lookup only and are not saved to a profile.
  * @summary Identify a visitor country and list its masjid cities
  */

@@ -34,14 +34,19 @@ import type {
   HealthStatus,
   ListCommunityEventsParams,
   LoginAccountInput,
+  MasjidFollowEnvelope,
+  MasjidFollowInput,
+  MasjidFollowPreferences,
   MasjidProfileImageUpload,
   MasjidProfileUpdate,
   MyGivingHistoryEnvelope,
+  MyMasjidFollowsEnvelope,
   NearbyMasjidCitiesEnvelope,
   NearbyMasjidLocationInput,
   PasswordResetConfirmationInput,
   RegisterAccountInput,
   RegistrationResultEnvelope,
+  UnfollowMasjidEnvelope,
   VerificationDocumentList,
   VerificationDocumentUpload,
   VerificationDocumentUploadResponse
@@ -761,6 +766,324 @@ export function useGetMyGivingHistory<TData = Awaited<ReturnType<typeof getMyGiv
 
 
 
+
+export const getListMyMasjidFollowsUrl = () => {
+
+
+
+
+  return `/api/v1/me/follows`
+}
+
+/**
+ * @summary List masjids followed by the signed-in user
+ */
+export const listMyMasjidFollows = async ( options?: Parameters<typeof customFetch>[1]): Promise<MyMasjidFollowsEnvelope> => {
+
+  return customFetch<MyMasjidFollowsEnvelope>(getListMyMasjidFollowsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMyMasjidFollowsQueryKey = () => {
+    return [
+    `/api/v1/me/follows`
+    ] as const;
+    }
+
+
+export const getListMyMasjidFollowsQueryOptions = <TData = Awaited<ReturnType<typeof listMyMasjidFollows>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyMasjidFollows>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMyMasjidFollowsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyMasjidFollows>>> = ({ signal }) => listMyMasjidFollows({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMyMasjidFollows>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListMyMasjidFollowsQueryResult = NonNullable<Awaited<ReturnType<typeof listMyMasjidFollows>>>
+export type ListMyMasjidFollowsQueryError = ErrorType<void>
+
+
+/** @summary List masjids followed by the signed-in user */
+export function useListMyMasjidFollows<TData = Awaited<ReturnType<typeof listMyMasjidFollows>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyMasjidFollows>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMyMasjidFollows>>,
+          TError,
+          Awaited<ReturnType<typeof listMyMasjidFollows>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List masjids followed by the signed-in user */
+export function useListMyMasjidFollows<TData = Awaited<ReturnType<typeof listMyMasjidFollows>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyMasjidFollows>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMyMasjidFollows>>,
+          TError,
+          Awaited<ReturnType<typeof listMyMasjidFollows>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List masjids followed by the signed-in user */
+export function useListMyMasjidFollows<TData = Awaited<ReturnType<typeof listMyMasjidFollows>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyMasjidFollows>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List masjids followed by the signed-in user */
+export function useListMyMasjidFollows<TData = Awaited<ReturnType<typeof listMyMasjidFollows>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyMasjidFollows>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListMyMasjidFollowsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getFollowMasjidUrl = () => {
+
+
+
+
+  return `/api/v1/me/follows`
+}
+
+/**
+ * @summary Follow a public masjid without opting into email alerts
+ */
+export const followMasjid = async (masjidFollowInput: MasjidFollowInput, options?: Parameters<typeof customFetch>[1]): Promise<MasjidFollowEnvelope> => {
+
+  return customFetch<MasjidFollowEnvelope>(getFollowMasjidUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(masjidFollowInput)
+  }
+);}
+
+
+
+
+
+export const getFollowMasjidMutationKey = () => ['followMasjid'] as const;
+
+export const getFollowMasjidMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof followMasjid>>, TError,FollowMasjidMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof followMasjid>>, TError,FollowMasjidMutationVariables, TContext> => {
+
+const mutationKey = getFollowMasjidMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof followMasjid>>, FollowMasjidMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  followMasjid(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FollowMasjidMutationResult = NonNullable<Awaited<ReturnType<typeof followMasjid>>>
+    export type FollowMasjidMutationBody = BodyType<MasjidFollowInput>
+    export type FollowMasjidMutationError = ErrorType<void>
+    export type FollowMasjidMutationVariables = {data: BodyType<MasjidFollowInput>}
+
+    /** @summary Follow a public masjid without opting into email alerts */
+export const useFollowMasjid = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof followMasjid>>, TError,FollowMasjidMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof followMasjid>>,
+        TError,
+        FollowMasjidMutationVariables,
+        TContext
+      > => {
+      return useMutation(getFollowMasjidMutationOptions(options), queryClient);
+    }
+
+export const getUpdateMasjidFollowUrl = (masjidId: string,) => {
+
+
+
+
+  return `/api/v1/me/follows/${masjidId}`
+}
+
+/**
+ * @summary Update explicit email alert preferences for a followed masjid
+ */
+export const updateMasjidFollow = async (masjidId: string,
+    masjidFollowPreferences: MasjidFollowPreferences, options?: Parameters<typeof customFetch>[1]): Promise<MasjidFollowEnvelope> => {
+
+  return customFetch<MasjidFollowEnvelope>(getUpdateMasjidFollowUrl(masjidId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(masjidFollowPreferences)
+  }
+);}
+
+
+
+
+
+export const getUpdateMasjidFollowMutationKey = () => ['updateMasjidFollow'] as const;
+
+export const getUpdateMasjidFollowMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMasjidFollow>>, TError,UpdateMasjidFollowMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMasjidFollow>>, TError,UpdateMasjidFollowMutationVariables, TContext> => {
+
+const mutationKey = getUpdateMasjidFollowMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMasjidFollow>>, UpdateMasjidFollowMutationVariables> = (props) => {
+          const {masjidId,data} = props ?? {};
+
+          return  updateMasjidFollow(masjidId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMasjidFollowMutationResult = NonNullable<Awaited<ReturnType<typeof updateMasjidFollow>>>
+    export type UpdateMasjidFollowMutationBody = BodyType<MasjidFollowPreferences>
+    export type UpdateMasjidFollowMutationError = ErrorType<void>
+    export type UpdateMasjidFollowMutationVariables = {masjidId: string;data: BodyType<MasjidFollowPreferences>}
+
+    /** @summary Update explicit email alert preferences for a followed masjid */
+export const useUpdateMasjidFollow = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMasjidFollow>>, TError,UpdateMasjidFollowMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateMasjidFollow>>,
+        TError,
+        UpdateMasjidFollowMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateMasjidFollowMutationOptions(options), queryClient);
+    }
+
+export const getUnfollowMasjidUrl = (masjidId: string,) => {
+
+
+
+
+  return `/api/v1/me/follows/${masjidId}`
+}
+
+/**
+ * @summary Unfollow a masjid and stop all its email alerts
+ */
+export const unfollowMasjid = async (masjidId: string, options?: Parameters<typeof customFetch>[1]): Promise<UnfollowMasjidEnvelope> => {
+
+  return customFetch<UnfollowMasjidEnvelope>(getUnfollowMasjidUrl(masjidId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnfollowMasjidMutationKey = () => ['unfollowMasjid'] as const;
+
+export const getUnfollowMasjidMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unfollowMasjid>>, TError,UnfollowMasjidMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unfollowMasjid>>, TError,UnfollowMasjidMutationVariables, TContext> => {
+
+const mutationKey = getUnfollowMasjidMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unfollowMasjid>>, UnfollowMasjidMutationVariables> = (props) => {
+          const {masjidId} = props ?? {};
+
+          return  unfollowMasjid(masjidId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnfollowMasjidMutationResult = NonNullable<Awaited<ReturnType<typeof unfollowMasjid>>>
+
+    export type UnfollowMasjidMutationError = ErrorType<void>
+    export type UnfollowMasjidMutationVariables = {masjidId: string}
+
+    /** @summary Unfollow a masjid and stop all its email alerts */
+export const useUnfollowMasjid = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unfollowMasjid>>, TError,UnfollowMasjidMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unfollowMasjid>>,
+        TError,
+        UnfollowMasjidMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnfollowMasjidMutationOptions(options), queryClient);
+    }
 
 export const getLookupNearbyMasjidCitiesUrl = () => {
 

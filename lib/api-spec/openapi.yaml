@@ -18,6 +18,8 @@ tags:
     description: Private masjid verification documents
   - name: events
     description: Public masjid needs and events
+  - name: follows
+    description: Private masjid follows and alert preferences
 paths:
   /healthz:
     get:
@@ -149,6 +151,94 @@ paths:
                 $ref: "#/components/schemas/MyGivingHistoryEnvelope"
         "401":
           description: Sign-in required
+  /v1/me/follows:
+    get:
+      operationId: listMyMasjidFollows
+      tags: [follows]
+      summary: List masjids followed by the signed-in user
+      responses:
+        "200":
+          description: Followed masjids and private alert preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyMasjidFollowsEnvelope"
+        "401":
+          description: Sign-in required
+    post:
+      operationId: followMasjid
+      tags: [follows]
+      summary: Follow a public masjid without opting into email alerts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MasjidFollowInput"
+      responses:
+        "201":
+          description: Masjid followed; alert preferences are off by default
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MasjidFollowEnvelope"
+        "401":
+          description: Sign-in required
+        "404":
+          description: Masjid not found
+        "409":
+          description: Masjid is not available to follow
+  /v1/me/follows/{masjidId}:
+    patch:
+      operationId: updateMasjidFollow
+      tags: [follows]
+      summary: Update explicit email alert preferences for a followed masjid
+      parameters:
+        - name: masjidId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MasjidFollowPreferences"
+      responses:
+        "200":
+          description: Updated follow preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MasjidFollowEnvelope"
+        "401":
+          description: Sign-in required
+        "404":
+          description: Follow not found
+    delete:
+      operationId: unfollowMasjid
+      tags: [follows]
+      summary: Unfollow a masjid and stop all its email alerts
+      parameters:
+        - name: masjidId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Follow removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnfollowMasjidEnvelope"
+        "401":
+          description: Sign-in required
+        "404":
+          description: Follow not found
   /v1/masjids/nearby-cities:
     post:
       operationId: lookupNearbyMasjidCities
@@ -745,6 +835,110 @@ components:
           const: true
         data:
           $ref: "#/components/schemas/MyGivingHistory"
+      required: [ok, data]
+    MasjidFollowInput:
+      type: object
+      properties:
+        masjidId:
+          type: string
+          format: uuid
+      required: [masjidId]
+    MasjidFollowPreferences:
+      type: object
+      properties:
+        alertEvents:
+          type: boolean
+        alertNeeds:
+          type: boolean
+      required: [alertEvents, alertNeeds]
+    MyMasjidFollow:
+      type: object
+      properties:
+        masjidId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        city:
+          type: string
+        country:
+          type: string
+        status:
+          type: string
+        verified:
+          type: boolean
+        imageUrl:
+          type: ["string", "null"]
+        alertEvents:
+          type: boolean
+        alertNeeds:
+          type: boolean
+        followedAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - masjidId
+        - name
+        - slug
+        - city
+        - country
+        - status
+        - verified
+        - imageUrl
+        - alertEvents
+        - alertNeeds
+        - followedAt
+        - updatedAt
+    MyMasjidFollows:
+      type: object
+      properties:
+        follows:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyMasjidFollow"
+      required: [follows]
+    MyMasjidFollowsEnvelope:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          const: true
+        data:
+          $ref: "#/components/schemas/MyMasjidFollows"
+      required: [ok, data]
+    MasjidFollowEnvelope:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          const: true
+        data:
+          type: object
+          properties:
+            follow:
+              $ref: "#/components/schemas/MyMasjidFollow"
+          required: [follow]
+      required: [ok, data]
+    UnfollowMasjidEnvelope:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          const: true
+        data:
+          type: object
+          properties:
+            masjidId:
+              type: string
+              format: uuid
+            unfollowed:
+              type: boolean
+          required: [masjidId, unfollowed]
       required: [ok, data]
     NearbyMasjidLocationInput:
       type: object

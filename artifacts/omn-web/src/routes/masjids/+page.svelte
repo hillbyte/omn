@@ -35,6 +35,47 @@
   let nearbyCoords = $state<{ lat: number; lng: number } | null>(null)
   let locationBusy = $state(false)
   let locationMessage = $state('')
+  let followAccess = $state<'loading' | 'signed-in' | 'signed-out' | 'error'>('loading')
+  let followedMasjidIds = $state<string[]>([])
+  let followActionId = $state('')
+  let followActionMessage = $state('')
+
+  async function loadFollowAccess() {
+    try {
+      const session = await apiFetch<{ user: unknown | null }>('/v1/auth/me?audience=web')
+      if (!session.data.user) {
+        followAccess = 'signed-out'
+        return
+      }
+
+      const response = await apiFetch<{ follows: Array<{ masjidId: string }> }>('/v1/me/follows')
+      followedMasjidIds = response.data.follows.map((follow) => follow.masjidId)
+      followAccess = 'signed-in'
+    } catch {
+      followAccess = 'error'
+      followActionMessage = 'Follow controls are unavailable. You can still manage follows from your account.'
+    }
+  }
+
+  async function followMasjid(masjid: MasjidRow) {
+    if (followActionId) return
+    followActionId = masjid.id
+    followActionMessage = ''
+    try {
+      await apiFetch('/v1/me/follows', {
+        method: 'POST',
+        body: JSON.stringify({ masjidId: masjid.id }),
+      })
+      if (!followedMasjidIds.includes(masjid.id)) {
+        followedMasjidIds = [...followedMasjidIds, masjid.id]
+      }
+      followActionMessage = `${masjid.name} is now in your followed masjids. Email alerts remain off until you choose them.`
+    } catch (error) {
+      followActionMessage = error instanceof Error ? error.message : 'This masjid could not be followed.'
+    } finally {
+      followActionId = ''
+    }
+  }
 
   async function loadMasjids() {
     loading = true
@@ -128,6 +169,7 @@
   onMount(() => {
     q = $page.url.searchParams.get('q') ?? ''
     void loadMasjids()
+    void loadFollowAccess()
   })
 </script>
 
@@ -250,6 +292,9 @@
           {locationMessage}
         </p>
       {/if}
+      {#if followActionMessage}
+        <p class="follow-action-message" role="status" data-testid="directory-follow-status">{followActionMessage}</p>
+      {/if}
 
       {#if errorMsg}
         <div class="state-card error-card" role="alert">
@@ -332,12 +377,29 @@
                     {masjid.distanceKm < 10 ? masjid.distanceKm.toFixed(1) : Math.round(masjid.distanceKm)} km away
                   </span>
                 {/if}
-                <a class="profile-link" href="/masjid/{masjid.slug}" aria-label="View {masjid.name} profile" data-testid="link-directory-masjid-profile-{masjid.id}">
-                  View profile
-                  <svg viewBox="0 0 20 20" aria-hidden="true">
-                    <path d="M4 10h11M10 5l5 5-5 5"></path>
-                  </svg>
-                </a>
+                <div class="card-footer-actions">
+                  {#if followAccess === 'signed-in'}
+                    {#if followedMasjidIds.includes(masjid.id)}
+                      <a class="following-link" href="/following" aria-label="Manage followed masjids">Following</a>
+                    {:else}
+                      <button
+                        type="button"
+                        class="follow-button"
+                        onclick={() => void followMasjid(masjid)}
+                        disabled={followActionId === masjid.id}
+                        data-testid="directory-follow-{masjid.id}"
+                      >
+                        {followActionId === masjid.id ? 'Saving…' : 'Follow'}
+                      </button>
+                    {/if}
+                  {/if}
+                  <a class="profile-link" href="/masjid/{masjid.slug}" aria-label="View {masjid.name} profile" data-testid="link-directory-masjid-profile-{masjid.id}">
+                    View profile
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                      <path d="M4 10h11M10 5l5 5-5 5"></path>
+                    </svg>
+                  </a>
+                </div>
               </div>
             </article>
           {/each}
@@ -508,6 +570,12 @@
   .card-location { margin: 0; font-size: 0.77rem; }
   .card-address { display: -webkit-box; margin: 10px 0 18px; overflow: hidden; color: var(--color-muted); font-size: 0.77rem; line-height: 1.55; line-clamp: 2; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .card-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--color-paper-2); }
+  .card-footer-actions { display:flex; align-items:center; justify-content:flex-end; gap:12px; min-width:0; }
+  .follow-button { min-height:34px; padding:0 11px; border:1px solid var(--color-lime-line); border-radius:var(--radius-pill); background:var(--color-lime-soft); color:var(--color-forest); font:inherit; font-size:.72rem; font-weight:750; cursor:pointer; }
+  .follow-button:hover:not(:disabled) { background:var(--color-lime); }
+  .follow-button:disabled { cursor:progress; opacity:.7; }
+  .following-link { color:var(--color-muted); font-size:.7rem; font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+  .follow-action-message { margin:12px 0 0; padding:10px 12px; border-radius:var(--radius-sm); background:var(--color-accent-soft); color:var(--color-accent); font-size:var(--text-xs); line-height:1.5; }
   .distance { display: inline-flex; align-items: center; gap: 5px; color: var(--color-muted); font-size: 0.69rem; }
   .distance svg { width: 14px; height: 14px; fill: none; stroke: var(--color-accent); stroke-width: 1.4; }
   .profile-link { display: inline-flex; align-items: center; gap: 6px; color: var(--color-accent); font-size: 0.75rem; font-weight: 700; text-decoration: none; }

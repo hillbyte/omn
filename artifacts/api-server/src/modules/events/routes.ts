@@ -18,6 +18,7 @@ import { addDaysIso, todayIsoDate } from '../../lib/geo'
 import { getProgramByEventId } from '../../lib/fund-summary'
 import { getEventFundingSummaries } from '../../lib/event-funding'
 import { logger } from '../../lib/logger'
+import { notifyMasjidFollowers } from '../../lib/follow-alerts'
 import { writeAuditLog } from '../../lib/audit'
 import {
   deletePrivateObject,
@@ -430,6 +431,20 @@ export function registerEventRoutes(app: Hono) {
           needWater: d.needWaterPerDay,
           needVolunteers: d.needVolunteersPerDay,
         })),
+      )
+    }
+
+    try {
+      await notifyMasjidFollowers({
+        id: createdEvent.id,
+        masjidId: createdEvent.masjidId,
+        type: createdEvent.type,
+        title: createdEvent.title,
+      })
+    } catch (error) {
+      logger.warn(
+        { errorName: errorName(error), eventId: createdEvent.id },
+        'The public post was created, but follower alerts could not be processed',
       )
     }
 

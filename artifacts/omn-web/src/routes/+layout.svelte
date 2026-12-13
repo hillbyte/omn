@@ -94,6 +94,10 @@
               <span>My giving</span>
               <small>Check your contribution status</small>
             </a>
+            <a href="/following" class="workspace-menu-link" class:active={currentPath.startsWith('/following')} data-testid="nav-followed-masjids">
+              <span>Followed masjids</span>
+              <small>Choose public email alerts</small>
+            </a>
             <span class="workspace-menu-label">MASJID ACCESS</span>
             <a href="/dashboard" class="workspace-menu-link" class:active={currentPath.startsWith('/dashboard')}>
               <span>Volunteer workspace</span>
@@ -154,6 +158,7 @@
             <a href="/discover" class="mobile-link" class:active={currentPath.startsWith('/discover')} onclick={closeMenu}>Discover map &amp; campaigns</a>
             <a href="/masjids" class="mobile-link" class:active={currentPath === '/masjids' || currentPath.startsWith('/masjids/')} onclick={closeMenu}>Masjid Directory</a>
             <a href="/giving" class="mobile-link" class:active={currentPath.startsWith('/giving')} onclick={closeMenu} data-testid="mobile-nav-my-giving">My giving</a>
+            <a href="/following" class="mobile-link" class:active={currentPath.startsWith('/following')} onclick={closeMenu} data-testid="mobile-nav-followed-masjids">Followed masjids &amp; alerts</a>
             <a href="/legal" class="mobile-link" class:active={currentPath.startsWith('/legal')} onclick={closeMenu}>Trust &amp; privacy</a>
           </div>
           <div class="mobile-workspaces" aria-label="Workspaces">
@@ -194,6 +199,7 @@
           <a href="/">Home</a>
           <a href="/discover">Masjid map &amp; campaigns</a>
           <a href="/masjids">Masjid Directory</a>
+          <a href="/following">Followed masjids &amp; alerts</a>
           <a href="/legal">Trust &amp; privacy</a>
         </div>
         <div class="footer-col">

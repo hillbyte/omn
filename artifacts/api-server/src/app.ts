@@ -10,6 +10,7 @@ import { registerEventRoutes } from './modules/events/routes'
 import { registerClaimRoutes } from './modules/claims/routes'
 import { registerAdminAndReportRoutes } from './modules/admin/routes'
 import { registerLaunchGoodRoutes } from './modules/launchgood/routes'
+import { registerFollowRoutes } from './modules/follows/routes'
 import { expireStaleClaims } from './lib/claim-expiration'
 
 const root = new Hono()
@@ -65,6 +66,7 @@ registerEventRoutes(api)
 registerClaimRoutes(api)
 registerAdminAndReportRoutes(api)
 registerLaunchGoodRoutes(api)
+registerFollowRoutes(api)
 
 root.route('/api', api)
 

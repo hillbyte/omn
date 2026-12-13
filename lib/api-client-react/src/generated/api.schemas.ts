@@ -162,6 +162,59 @@ export interface MyGivingHistoryEnvelope {
   data: MyGivingHistory;
 }
 
+export interface MasjidFollowInput {
+  masjidId: string;
+}
+
+export interface MasjidFollowPreferences {
+  alertEvents: boolean;
+  alertNeeds: boolean;
+}
+
+export interface MyMasjidFollow {
+  masjidId: string;
+  name: string;
+  slug: string;
+  city: string;
+  country: string;
+  status: string;
+  verified: boolean;
+  /** @nullable */
+  imageUrl: string | null;
+  alertEvents: boolean;
+  alertNeeds: boolean;
+  followedAt: string;
+  updatedAt: string;
+}
+
+export interface MyMasjidFollows {
+  follows: MyMasjidFollow[];
+}
+
+export interface MyMasjidFollowsEnvelope {
+  ok: true;
+  data: MyMasjidFollows;
+}
+
+export type MasjidFollowEnvelopeData = {
+  follow: MyMasjidFollow;
+};
+
+export interface MasjidFollowEnvelope {
+  ok: true;
+  data: MasjidFollowEnvelopeData;
+}
+
+export type UnfollowMasjidEnvelopeData = {
+  masjidId: string;
+  unfollowed: boolean;
+};
+
+export interface UnfollowMasjidEnvelope {
+  ok: true;
+  data: UnfollowMasjidEnvelopeData;
+}
+
 export interface NearbyMasjidLocationInput {
   /**
      * @minimum -90
