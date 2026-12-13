@@ -90,6 +90,10 @@
           </summary>
           <div class="workspace-menu-panel">
             <span class="workspace-menu-label">DONOR ACCESS</span>
+            <a href="/account" class="workspace-menu-link" class:active={currentPath.startsWith('/account')} data-testid="nav-community-account">
+              <span>Community account</span>
+              <small>Sign in or create an account</small>
+            </a>
             <a href="/giving" class="workspace-menu-link" class:active={currentPath.startsWith('/giving')} data-testid="nav-my-giving">
               <span>My giving</span>
               <small>Check your contribution status</small>
@@ -157,6 +161,7 @@
             <a href="/" class="mobile-link" class:active={currentPath === '/'} onclick={closeMenu}>Home</a>
             <a href="/discover" class="mobile-link" class:active={currentPath.startsWith('/discover')} onclick={closeMenu}>Discover map &amp; campaigns</a>
             <a href="/masjids" class="mobile-link" class:active={currentPath === '/masjids' || currentPath.startsWith('/masjids/')} onclick={closeMenu}>Masjid Directory</a>
+            <a href="/account" class="mobile-link" class:active={currentPath.startsWith('/account')} onclick={closeMenu} data-testid="mobile-nav-community-account">Community account</a>
             <a href="/giving" class="mobile-link" class:active={currentPath.startsWith('/giving')} onclick={closeMenu} data-testid="mobile-nav-my-giving">My giving</a>
             <a href="/following" class="mobile-link" class:active={currentPath.startsWith('/following')} onclick={closeMenu} data-testid="mobile-nav-followed-masjids">Followed masjids &amp; alerts</a>
             <a href="/legal" class="mobile-link" class:active={currentPath.startsWith('/legal')} onclick={closeMenu}>Trust &amp; privacy</a>

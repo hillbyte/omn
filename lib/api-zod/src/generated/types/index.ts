@@ -7,6 +7,7 @@
  */
 
 export * from './authActionEmailInput';
+export * from './authActionEmailInputReturnTo';
 export * from './authActionTokenInput';
 export * from './communityEventCard';
 export * from './communityEventCreate';
@@ -43,6 +44,7 @@ export * from './nearbyMasjidCitiesResult';
 export * from './nearbyMasjidLocationInput';
 export * from './passwordResetConfirmationInput';
 export * from './registerAccountInput';
+export * from './registerAccountInputReturnTo';
 export * from './registrationResultEnvelope';
 export * from './registrationResultEnvelopeData';
 export * from './registrationResultEnvelopeDataUser';

@@ -13,6 +13,8 @@ async function runDemoSeed() {
     console.info('Demo seed skipped: a fixture conflict was found. No database records were changed.')
   } else if (result === 'already-seeded') {
     console.info('Demo fixture already exists; no duplicate records were added.')
+  } else if (result === 'updated') {
+    console.info('Demo fixture updated with the community account; existing records were preserved.')
   } else {
     console.info('Demo fixture added without deleting any existing database records.')
   }
@@ -30,6 +32,7 @@ async function runDemoSeed() {
         'admin0@openmasjidnetwork.org',
         'masjid0@openmasjidnetwork.org',
         'volunteer0@openmasjidnetwork.org',
+        'donor0@openmasjidnetwork.org',
       ]),
     )
   const [{ value: eventCount }] = demoMasjid
@@ -40,7 +43,7 @@ async function runDemoSeed() {
     : [{ value: 0 }]
 
   console.info(
-    `Demo fixture verification: ${Number(accountCount)}/3 accounts, ${Number(eventCount)}/8 events.`,
+    `Demo fixture verification: ${Number(accountCount)}/4 accounts, ${Number(eventCount)}/8 events.`,
   )
 }
 

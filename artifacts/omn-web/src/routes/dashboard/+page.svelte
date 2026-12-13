@@ -585,7 +585,7 @@
         if (!phone) throw new Error('Enter a valid phone number for the selected country.')
         const registered = await apiFetch<{ user: UserInfo; emailSent: boolean }>('/v1/auth/register', {
           method: 'POST',
-          body: JSON.stringify({ email, password, name: fullName, phone }),
+      body: JSON.stringify({ email, password, name: fullName, phone, returnTo: '/dashboard' }),
         })
         statusMsg = registered.data.emailSent
           ? 'Account created. Check your email for a verification link before signing in.'
@@ -607,7 +607,7 @@
     resendSubmitting = true
     errorMsg = ''
     try {
-      await apiFetch('/v1/auth/resend-verification', { method: 'POST', body: JSON.stringify({ email }) })
+      await apiFetch('/v1/auth/resend-verification', { method: 'POST', body: JSON.stringify({ email, returnTo: '/dashboard' }) })
       statusMsg = 'If this address is registered, a fresh verification link is on its way.'
       resendAvailable = false
     } catch (err) {
@@ -1114,6 +1114,7 @@
           <span class="manager-auth-kicker">{accessPath === 'owner' ? 'MASJID OWNER' : 'VOLUNTEER ACCESS'}</span>
           <h2 id="manager-auth-title">{authMode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
         </div>
+        <p class="community-account-hint">Looking for My Giving or followed masjids? <a href="/account">Use your community account</a>.</p>
         <div class="journey-switcher" role="group" aria-label="Choose how you want to help">
           <button
             type="button"
@@ -1202,7 +1203,7 @@
             <label class="label" for="auth-pass">Password</label>
             <div class="password-control"><input id="auth-pass" data-testid="auth-password" class="input" type={showAuthPassword ? 'text' : 'password'} bind:value={password} autocomplete={authMode === 'login' ? 'current-password' : 'new-password'} required /><button type="button" class="password-toggle" data-testid="auth-password-toggle" aria-label={showAuthPassword ? 'Hide password' : 'Show password'} aria-pressed={showAuthPassword} onclick={() => (showAuthPassword = !showAuthPassword)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="3" />{#if showAuthPassword}<path d="m4 4 16 16" />{/if}</svg></button></div>
           </div>
-          {#if authMode === 'login'}<a class="auth-recovery" data-testid="forgot-password-link" href="/forgot-password">Forgot password?</a>{/if}
+          {#if authMode === 'login'}<a class="auth-recovery" data-testid="forgot-password-link" href="/forgot-password?returnTo=%2Fdashboard">Forgot password?</a>{/if}
           <button type="submit" data-testid="auth-submit" class="btn btn-primary" disabled={authSubmitting}>
             {authSubmitting ? 'Please wait…' : authMode === 'login' ? 'Sign in to dashboard' : 'Create my account'}
           </button>
@@ -2375,6 +2376,8 @@
   .manager-auth-heading { display:grid; gap:7px; margin-bottom:20px; }
   .manager-auth-kicker { color:var(--color-accent); font-size:10px; font-weight:800; letter-spacing:.14em; }
   .manager-auth-heading h2 { color:var(--color-forest); font-size:clamp(1.45rem,3vw,1.8rem); letter-spacing:-.035em; }
+  .community-account-hint { margin:-5px 0 18px; color:var(--color-muted); font-size:var(--text-xs); line-height:1.5; }
+  .community-account-hint a { color:var(--color-accent); font-weight:750; text-underline-offset:3px; }
   .manager-auth-card .journey-switcher { margin-bottom:16px; }
   .manager-auth-card .journey-option { min-height:94px; padding:14px; border-radius:14px; transition:background-color var(--dur-short) var(--ease-out),border-color var(--dur-short) var(--ease-out),box-shadow var(--dur-short) var(--ease-out),transform var(--dur-short) var(--ease-out); }
   .manager-auth-card .journey-option-active { border-color:var(--color-lime-line); box-shadow:inset 0 0 0 1px var(--color-lime-line),var(--shadow-xs); }

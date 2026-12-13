@@ -13,6 +13,7 @@ out-tsc
 .nuxt
 .output
 .vercel
+/VERCEL_DEPLOYMENT.md
 
 # dependencies
 node_modules

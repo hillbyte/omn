@@ -3,7 +3,9 @@
   import { replaceState } from '$app/navigation'
   import { page } from '$app/state'
   import { apiFetch } from '$lib/api'
+  import { parseAuthReturnPath, type AuthReturnPath } from '$lib/auth-return-to'
   import OmnLogo from '$lib/components/OmnLogo.svelte'
+  let returnTo = $state<AuthReturnPath>('/dashboard')
   let token = $state('')
   let password = $state('')
   let confirmation = $state('')
@@ -12,6 +14,7 @@
   let message = $state('Checking your reset link…')
   let showPassword = $state(false)
   onMount(() => {
+    returnTo = parseAuthReturnPath(new URLSearchParams(window.location.search).get('returnTo'))
     token = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('token') ?? ''
     if (!token) {
       pageState = 'error'
@@ -41,8 +44,8 @@
 <a href="/" class="brand" aria-label="Open Masjid Network home"><OmnLogo size={42}/><span>OPEN MASJID NETWORK</span></a><div class="eyebrow">ACCOUNT RECOVERY</div>
 <h1 id="reset-title">{pageState === 'success' ? 'Password updated' : 'Choose a new password'}</h1>
 {#if pageState === 'loading'}<p role="status" data-testid="reset-loading">{message}</p><div class="skeleton"></div>
-{:else if pageState === 'success'}<p class="feedback" role="status" aria-live="polite" data-testid="reset-status">{message}</p><a class="primary" href="/dashboard" data-testid="reset-sign-in">Continue to sign in</a>
-{:else if pageState === 'error'}<p class="error" role="alert" aria-live="polite" data-testid="reset-error">{message}</p><div class="actions"><a class="primary" href="/forgot-password" data-testid="reset-recovery">Request another link</a><a class="secondary" href="/dashboard">Return to sign in</a></div>
+{:else if pageState === 'success'}<p class="feedback" role="status" aria-live="polite" data-testid="reset-status">{message}</p><a class="primary" href={returnTo} data-testid="reset-sign-in">Continue to sign in</a>
+{:else if pageState === 'error'}<p class="error" role="alert" aria-live="polite" data-testid="reset-error">{message}</p><div class="actions"><a class="primary" href="/forgot-password?returnTo={encodeURIComponent(returnTo)}" data-testid="reset-recovery">Request another link</a><a class="secondary" href={returnTo}>Return to sign in</a></div>
 {:else}<p class="lede">Use a new password you haven’t used for this account before.</p><form onsubmit={reset}>
 <label for="new-password">New password</label><div class="password-control"><input id="new-password" data-testid="reset-password" type={showPassword?'text':'password'} bind:value={password} autocomplete="new-password" minlength="8" required /><button class="toggle" type="button" data-testid="reset-password-toggle" onclick={()=>showPassword=!showPassword} aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="3" />{#if showPassword}<path d="m4 4 16 16" />{/if}</svg></button></div>
 <label for="confirm-password">Confirm new password</label><input id="confirm-password" data-testid="reset-confirm" type={showPassword?'text':'password'} bind:value={confirmation} autocomplete="new-password" minlength="8" required />

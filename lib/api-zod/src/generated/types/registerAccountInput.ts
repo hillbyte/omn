@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { RegisterAccountInputReturnTo } from './registerAccountInputReturnTo';
 
 export interface RegisterAccountInput {
   /** @maxLength 255 */
@@ -24,4 +25,6 @@ export interface RegisterAccountInput {
      * @pattern ^\+[1-9][0-9]{6,14}$
      */
   phone: string;
+  /** Safe page to return to after email verification. */
+  returnTo?: RegisterAccountInputReturnTo;
 }

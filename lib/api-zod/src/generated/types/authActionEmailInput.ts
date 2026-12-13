@@ -5,8 +5,11 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AuthActionEmailInputReturnTo } from './authActionEmailInputReturnTo';
 
 export interface AuthActionEmailInput {
   /** @maxLength 255 */
   email: string;
+  /** Safe sign-in page to return to after email verification or password reset. */
+  returnTo?: AuthActionEmailInputReturnTo;
 }

@@ -35,7 +35,8 @@ export const RegisterAccountBody = zod.object({
   "email": zod.email().max(registerAccountBodyEmailMax),
   "name": zod.string().min(registerAccountBodyNameMin).max(registerAccountBodyNameMax),
   "password": zod.string().min(registerAccountBodyPasswordMin).max(registerAccountBodyPasswordMax),
-  "phone": zod.string().regex(registerAccountBodyPhoneRegExp).describe('International E.164 number with country code.')
+  "phone": zod.string().regex(registerAccountBodyPhoneRegExp).describe('International E.164 number with country code.'),
+  "returnTo": zod.enum(['/account', '/dashboard']).optional().describe('Safe page to return to after email verification.')
 })
 
 export const RegisterAccountResponse = zod.object({
@@ -93,7 +94,8 @@ export const resendAccountVerificationBodyEmailMax = 255;
 
 
 export const ResendAccountVerificationBody = zod.object({
-  "email": zod.email().max(resendAccountVerificationBodyEmailMax)
+  "email": zod.email().max(resendAccountVerificationBodyEmailMax),
+  "returnTo": zod.enum(['/account', '/dashboard']).optional().describe('Safe sign-in page to return to after email verification or password reset.')
 })
 
 export const ResendAccountVerificationResponse = zod.unknown()
@@ -108,7 +110,8 @@ export const requestAccountPasswordResetBodyEmailMax = 255;
 
 
 export const RequestAccountPasswordResetBody = zod.object({
-  "email": zod.email().max(requestAccountPasswordResetBodyEmailMax)
+  "email": zod.email().max(requestAccountPasswordResetBodyEmailMax),
+  "returnTo": zod.enum(['/account', '/dashboard']).optional().describe('Safe sign-in page to return to after email verification or password reset.')
 })
 
 export const RequestAccountPasswordResetResponse = zod.unknown()

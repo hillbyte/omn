@@ -315,7 +315,7 @@
         {#if followLoading}
           <p class="muted" aria-live="polite">Checking your follow status…</p>
         {:else if !followSignedIn}
-          <a href="/dashboard" class="btn btn-sm btn-primary" data-testid="masjid-follow-sign-in">Sign in to follow</a>
+          <a href="/account?next=/masjid/{m.slug}" class="btn btn-sm btn-primary" data-testid="masjid-follow-sign-in">Sign in to follow</a>
         {:else if isFollowing}
           <div class="follow-controls">
             <label class="follow-option">

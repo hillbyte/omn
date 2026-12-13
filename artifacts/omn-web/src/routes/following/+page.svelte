@@ -125,7 +125,7 @@
         <div>
           <h2>Sign in to follow masjids</h2>
           <p class="muted">Follow a masjid to keep it here and choose the updates you want.</p>
-          <a href="/dashboard" class="btn btn-primary">Sign in or create an account</a>
+          <a href="/account?next=%2Ffollowing" class="btn btn-primary">Sign in or create an account</a>
         </div>
       </div>
     {:else if pageError}

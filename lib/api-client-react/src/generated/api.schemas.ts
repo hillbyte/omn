@@ -5,6 +5,17 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+/**
+ * Safe page to return to after email verification.
+ */
+export type RegisterAccountInputReturnTo = typeof RegisterAccountInputReturnTo[keyof typeof RegisterAccountInputReturnTo];
+
+
+export const RegisterAccountInputReturnTo = {
+  '/account': '/account',
+  '/dashboard': '/dashboard',
+} as const;
+
 export interface RegisterAccountInput {
   /** @maxLength 255 */
   email: string;
@@ -23,6 +34,8 @@ export interface RegisterAccountInput {
      * @pattern ^\+[1-9][0-9]{6,14}$
      */
   phone: string;
+  /** Safe page to return to after email verification. */
+  returnTo?: RegisterAccountInputReturnTo;
 }
 
 export type LoginAccountInputAudience = typeof LoginAccountInputAudience[keyof typeof LoginAccountInputAudience];
@@ -40,9 +53,22 @@ export interface LoginAccountInput {
   audience?: LoginAccountInputAudience;
 }
 
+/**
+ * Safe sign-in page to return to after email verification or password reset.
+ */
+export type AuthActionEmailInputReturnTo = typeof AuthActionEmailInputReturnTo[keyof typeof AuthActionEmailInputReturnTo];
+
+
+export const AuthActionEmailInputReturnTo = {
+  '/account': '/account',
+  '/dashboard': '/dashboard',
+} as const;
+
 export interface AuthActionEmailInput {
   /** @maxLength 255 */
   email: string;
+  /** Safe sign-in page to return to after email verification or password reset. */
+  returnTo?: AuthActionEmailInputReturnTo;
 }
 
 export interface AuthActionTokenInput {

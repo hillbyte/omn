@@ -14,5 +14,9 @@ export const demoShortcuts =
           email: 'volunteer0@openmasjidnetwork.org',
           password: 'OmnJudgeVolunteer2026!',
         },
+        donor: {
+          email: 'donor0@openmasjidnetwork.org',
+          password: 'OmnJudgeDonor2026!',
+        },
       }
     : null

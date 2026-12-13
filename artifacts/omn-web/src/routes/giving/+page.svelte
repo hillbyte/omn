@@ -189,7 +189,7 @@
       <p class="muted">
         Contributions made while signed in are saved here. Guest giving is still available, but guest records are not linked to an account.
       </p>
-      <a href="/dashboard" class="btn btn-primary" data-testid="giving-sign-in">Sign in or create an account</a>
+      <a href="/account?next=%2Fgiving" class="btn btn-primary" data-testid="giving-sign-in">Sign in or create an account</a>
     </section>
   {:else if errorMessage}
     <section class="panel history-state" role="alert" data-testid="giving-error">

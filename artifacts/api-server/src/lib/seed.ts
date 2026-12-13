@@ -94,6 +94,12 @@ const judgeDemoAccounts = {
     name: 'OMN Judge Demo Volunteer',
     password: 'OmnJudgeVolunteer2026!',
   },
+  donor: {
+    id: randomUUID(),
+    email: 'donor0@openmasjidnetwork.org',
+    name: 'OMN Judge Demo Donor',
+    password: 'OmnJudgeDonor2026!',
+  },
 } as const
 
 const JUDGE_DEMO_EMAIL_MIGRATIONS = [
@@ -174,7 +180,7 @@ const JUDGE_DEMO_EVENT_TEMPLATES = [
   },
 ] as const
 
-export async function seedJudgeDemoData(): Promise<'seeded' | 'already-seeded' | 'skipped'> {
+export async function seedJudgeDemoData(): Promise<'seeded' | 'updated' | 'already-seeded' | 'skipped'> {
   const [existingMasjid] = await db
     .select()
     .from(masjids)
@@ -188,11 +194,54 @@ export async function seedJudgeDemoData(): Promise<'seeded' | 'already-seeded' |
       existingEvents.length === JUDGE_DEMO_EVENT_TEMPLATES.length &&
       existingEvents.every((event) => event.imageKey)
     ) {
+      const [existingDonor] = await db
+        .select({
+          id: users.id,
+          name: users.name,
+          role: users.role,
+          emailVerifiedAt: users.emailVerifiedAt,
+        })
+        .from(users)
+        .where(eq(users.email, judgeDemoAccounts.donor.email))
+        .limit(1)
+      if (
+        existingDonor &&
+        (
+          existingDonor.name !== judgeDemoAccounts.donor.name ||
+          existingDonor.role !== 'member' ||
+          !existingDonor.emailVerifiedAt
+        )
+      ) {
+        logger.warn('Judge demo donor email conflicts with an existing account; no account was changed.')
+        return 'skipped'
+      }
+
       const emailsUpdated = await migrateJudgeDemoEmails()
       if (!emailsUpdated) {
         logger.warn('Judge demo email migration found a conflict; no account emails were changed.')
         return 'skipped'
       }
+
+      if (!existingDonor) {
+        const [createdDonor] = await db
+          .insert(users)
+          .values({
+            id: judgeDemoAccounts.donor.id,
+            email: judgeDemoAccounts.donor.email,
+            name: judgeDemoAccounts.donor.name,
+            passwordHash: hashPassword(judgeDemoAccounts.donor.password),
+            role: 'member',
+            emailVerifiedAt: new Date(),
+          })
+          .onConflictDoNothing({ target: users.email })
+          .returning({ id: users.id })
+        if (!createdDonor) {
+          logger.warn('Judge demo donor account could not be added because its email was claimed.')
+          return 'skipped'
+        }
+        return 'updated'
+      }
+
       return 'already-seeded'
     }
     logger.warn('Judge demo masjid exists but is incomplete; seed skipped to avoid duplicate records.')
@@ -203,6 +252,7 @@ export async function seedJudgeDemoData(): Promise<'seeded' | 'already-seeded' |
     judgeDemoAccounts.admin.email,
     judgeDemoAccounts.owner.email,
     judgeDemoAccounts.volunteer.email,
+    judgeDemoAccounts.donor.email,
     ...JUDGE_DEMO_EMAIL_MIGRATIONS.flatMap((migration) => migration.oldEmails),
   ]
   const existingAccounts = await db
@@ -291,6 +341,14 @@ export async function seedJudgeDemoData(): Promise<'seeded' | 'already-seeded' |
           email: judgeDemoAccounts.volunteer.email,
           name: judgeDemoAccounts.volunteer.name,
           passwordHash: hashPassword(judgeDemoAccounts.volunteer.password),
+          role: 'member',
+          emailVerifiedAt: now,
+        },
+        {
+          id: judgeDemoAccounts.donor.id,
+          email: judgeDemoAccounts.donor.email,
+          name: judgeDemoAccounts.donor.name,
+          passwordHash: hashPassword(judgeDemoAccounts.donor.password),
           role: 'member',
           emailVerifiedAt: now,
         },

@@ -39,6 +39,7 @@ const mfaSchema = z.object({
 })
 
 type AuthActionPurpose = 'email_verification' | 'password_reset'
+type AuthReturnPath = '/account' | '/dashboard'
 
 const verificationTtlMs = 24 * 60 * 60 * 1000
 const passwordResetTtlMs = 60 * 60 * 1000
@@ -114,6 +115,7 @@ async function markActionTokenUsed(token: string): Promise<void> {
 async function sendAccountActionEmail(
   user: { id: string; email: string; name: string },
   purpose: AuthActionPurpose,
+  returnTo: AuthReturnPath = '/dashboard',
 ): Promise<boolean> {
   const isVerification = purpose === 'email_verification'
   const rawToken = await issueActionToken(
@@ -126,8 +128,8 @@ async function sendAccountActionEmail(
   try {
     const url = publicAppUrl(
       isVerification
-        ? `/verify-email#token=${encodeURIComponent(rawToken)}`
-        : `/reset-password#token=${encodeURIComponent(rawToken)}`,
+        ? `/verify-email?returnTo=${encodeURIComponent(returnTo)}#token=${encodeURIComponent(rawToken)}`
+        : `/reset-password?returnTo=${encodeURIComponent(returnTo)}#token=${encodeURIComponent(rawToken)}`,
     )
     const heading = isVerification ? 'Verify your email address' : 'Reset your password'
     const message = isVerification
@@ -183,7 +185,7 @@ export function registerAuthRoutes(app: Hono) {
 
     let emailSent = false
     try {
-      emailSent = await sendAccountActionEmail(created, 'email_verification')
+      emailSent = await sendAccountActionEmail(created, 'email_verification', parsed.data.returnTo)
     } catch (error) {
       logger.warn({ errorName: error instanceof Error ? error.name : 'UnknownError' }, 'Registration verification email was not sent')
     }
@@ -258,7 +260,7 @@ export function registerAuthRoutes(app: Hono) {
     const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1)
     if (user && !user.emailVerifiedAt && !user.suspendedAt) {
       try {
-        await sendAccountActionEmail(user, 'email_verification')
+        await sendAccountActionEmail(user, 'email_verification', parsed.data.returnTo)
       } catch (error) {
         logger.warn({ errorName: error instanceof Error ? error.name : 'UnknownError' }, 'Verification resend email was not sent')
       }
@@ -275,7 +277,7 @@ export function registerAuthRoutes(app: Hono) {
     const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1)
     if (user?.emailVerifiedAt && !user.suspendedAt) {
       try {
-        await sendAccountActionEmail(user, 'password_reset')
+        await sendAccountActionEmail(user, 'password_reset', parsed.data.returnTo)
       } catch (error) {
         logger.warn({ errorName: error instanceof Error ? error.name : 'UnknownError' }, 'Password reset email was not sent')
       }
