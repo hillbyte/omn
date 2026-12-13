@@ -423,15 +423,15 @@
 
   <div class="container hero-stage">
     <div class="hero-copy-center">
-      <h1>
-        Support local and global masjids and
-        <em class="hero-serif-lime">trusted campaigns.</em>
-      </h1>
-
       <p class="hero-faith-line">
         <span>Give for the sake of</span>
         <strong>Allah</strong>
       </p>
+
+      <h1>
+        Support local and global masjids and
+        <em class="hero-serif-lime">trusted campaigns.</em>
+      </h1>
 
       <p class="hero-lead">
         Cover tonight’s Ramadan iftar gaps and local masjid needs directly, alongside staff-curated
@@ -1315,26 +1315,25 @@
 
   .hero-faith-line {
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin-top: 14px;
-    line-height: 1;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0.32em;
+    margin-bottom: 18px;
+    line-height: 1.1;
   }
 
   .hero-faith-line span {
     color: var(--color-forest-2);
-    font-size: clamp(1rem, 1.5vw, 1.125rem);
+    font-size: clamp(1rem, 1.6vw, 1.2rem);
     font-weight: 600;
-    line-height: 1.35;
   }
 
   .hero-faith-line strong {
-    color: var(--color-accent-bright);
+    color: var(--color-amber);
     font-family: var(--font-serif-accent);
-    font-size: clamp(2.75rem, 5vw, 4rem);
+    font-size: clamp(1.9rem, 3.2vw, 2.6rem);
     font-weight: 400;
-    letter-spacing: -0.035em;
-    line-height: 0.95;
+    letter-spacing: -0.025em;
   }
 
   .hero-actions {
