@@ -43,6 +43,7 @@
     currency = 'INR',
     paymentMethods = [],
     paymentsPaused = false,
+    hasApprovedPaymentMethods = true,
     onClose,
     onClaimUpdated,
   }: {
@@ -51,6 +52,7 @@
     currency?: string
     paymentMethods: VerifiedPayment[]
     paymentsPaused?: boolean
+    hasApprovedPaymentMethods?: boolean
     onClose: () => void
     onClaimUpdated: () => void
   } = $props()
@@ -227,10 +229,14 @@
             </div>
           </div>
 
-          {#if kind === 'money' && paymentsPaused}
+          {#if kind === 'money' && (paymentsPaused || !hasApprovedPaymentMethods)}
             <div class="notice">
               <strong>[!]</strong>
-              <span>Payment details are under admin re-verification. Pledge meals, water, or time instead.</span>
+              <span>
+                {paymentsPaused
+                  ? 'Payment details are under admin re-verification. Pledge meals, water, or time instead.'
+                  : 'No approved payment method is available for money contributions right now. Pledge meals, water, or time instead.'}
+              </span>
             </div>
           {:else}
             <div class="field">
@@ -270,7 +276,11 @@
               class="btn btn-primary"
               disabled={submitting || (kind === 'money' && day.shortageMinor === 0)}
             >
-              {submitting ? 'Reserving...' : 'Reserve gap'}
+              {submitting
+                ? 'Setting up...'
+                : kind === 'money'
+                  ? 'Continue to payment'
+                  : 'Reserve gap'}
             </button>
           {/if}
         </form>

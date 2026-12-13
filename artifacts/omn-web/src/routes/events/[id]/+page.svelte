@@ -6,10 +6,10 @@
   import Mascot from '$lib/components/Mascot.svelte'
   import PublicReportForm from '$lib/components/PublicReportForm.svelte'
   import NightStrip from '$lib/components/NightStrip.svelte'
+  import ClaimSheet, { type ClaimDay, type VerifiedPayment } from '$lib/components/ClaimSheet.svelte'
   import EventContributionSheet from '$lib/components/EventContributionSheet.svelte'
   import CountryLocation from '$lib/components/CountryLocation.svelte'
   import { paymentMethodTypeLabel } from '$lib/payment-methods'
-  import type { ClaimDay } from '$lib/components/ClaimSheet.svelte'
 
   interface EventDetail {
     event: {
@@ -50,20 +50,7 @@
       label: string
       details: { upiId?: string }
     } | null
-    paymentMethods: Array<{
-      id: string
-      type: string
-      label: string
-      details: {
-        upiId?: string
-        payeeName?: string
-        accountName?: string
-        accountNumber?: string
-        ifsc?: string
-        bankName?: string
-        paymentUrl?: string
-      }
-    }>
+    paymentMethods: VerifiedPayment[]
     paymentsPausedForReview: boolean
   }
 
@@ -73,6 +60,7 @@
   let qrDataUrl = $state('')
   let liveUrl = $state('')
   let showContributionSheet = $state(false)
+  let activeClaimDay = $state<ClaimDay | null>(null)
   let selectedPaymentMethodId = $state('')
   let showReport = $state(false)
   let reportSuccess = $state('')
@@ -85,6 +73,10 @@
     try {
       const res = await apiFetch<EventDetail>(`/v1/events/${id}`)
       data = res.data
+      if (activeClaimDay && data.nightStrip) {
+        activeClaimDay =
+          data.nightStrip.days.find((day) => day.id === activeClaimDay?.id) ?? activeClaimDay
+      }
       const targetPath = res.data.masjid ? `/masjid/${res.data.masjid.slug}` : `/events/${id}`
       liveUrl = `${window.location.origin}${targetPath}`
       qrDataUrl = await QRCode.toDataURL(liveUrl, {
@@ -248,10 +240,15 @@
                   {:else if data.paymentMethods.length === 0}
                     No approved methods
                   {:else}
-                    Contribute directly
+                    {data.nightStrip ? 'Give to Ramadan fund' : 'Contribute directly'}
                   {/if}
                 </button>
               </div>
+              {#if data.nightStrip}
+                <p class="muted giving-scope-note">
+                  This supports the overall Ramadan fund. To give to a specific night, select it in the calendar below.
+                </p>
+              {/if}
               <div
                 class="progress-track"
                 role="progressbar"
@@ -320,8 +317,20 @@
 
           {#if data.nightStrip}
             <div style="margin-top: 24px;">
-              <h3 style="margin-bottom: 12px;">30-night calendar</h3>
-              <NightStrip view="calendar" days={data.nightStrip.days} currency={data.nightStrip.currency} />
+              <h3 style="margin-bottom: 4px;">Choose a Ramadan night</h3>
+              <p class="muted night-choice-note">
+                Select a night to support its remaining needs. Your contribution will be recorded for that night and await masjid confirmation.
+              </p>
+              <NightStrip
+                view="calendar"
+                days={data.nightStrip.days}
+                currency={data.nightStrip.currency}
+                selectedDayNumber={activeClaimDay?.dayNumber ?? null}
+                onSelect={(day) => {
+                  const fullDay = data?.nightStrip?.days.find((item) => item.dayNumber === day.dayNumber)
+                  if (fullDay) activeClaimDay = fullDay
+                }}
+              />
               <p class="muted num" style="font-size: 14px; margin-top: 10px;">
                 Confirmed: {formatMoney(data.nightStrip.totalConfirmedMinor, data.nightStrip.currency)}
                 · Remaining: {formatMoney(data.nightStrip.totalShortageMinor, data.nightStrip.currency)}
@@ -382,6 +391,18 @@
         onContributionSubmitted={loadEvent}
       />
     {/if}
+    {#if activeClaimDay && data.nightStrip && data.masjid}
+      <ClaimSheet
+        day={activeClaimDay}
+        masjidName={data.masjid.name}
+        currency={data.nightStrip.currency}
+        paymentMethods={data.paymentMethods}
+        paymentsPaused={data.paymentsPausedForReview}
+        hasApprovedPaymentMethods={data.paymentMethods.length > 0}
+        onClose={() => (activeClaimDay = null)}
+        onClaimUpdated={loadEvent}
+      />
+    {/if}
   {/if}
 </div>
 
@@ -393,6 +414,8 @@
   .funding-heading h2 { font-size: var(--text-title); }
   .funding-title { display: flex; align-items: center; gap: var(--space-xs); }
   .funding-heading p, .pending-metric { font-size: var(--text-xs); }
+  .giving-scope-note, .night-choice-note { font-size: var(--text-xs); line-height: 1.5; }
+  .night-choice-note { margin: 0 0 var(--space-sm); }
   .funding-metrics { display: flex; justify-content: space-between; gap: var(--space-sm); font-size: var(--text-sm); }
   .pending-metric { margin-top: calc(var(--space-sm) * -1); }
   .accepted-payment-methods {

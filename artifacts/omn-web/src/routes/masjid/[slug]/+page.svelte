@@ -579,6 +579,7 @@
         currency={strip.currency}
         paymentMethods={data.paymentMethods}
         paymentsPaused={data.paymentsPausedForReview}
+          hasApprovedPaymentMethods={data.paymentMethods.length > 0}
         onClose={() => (activeClaimDay = null)}
         onClaimUpdated={load}
       />
