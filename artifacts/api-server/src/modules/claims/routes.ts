@@ -12,6 +12,7 @@ import {
   masjids,
   paymentMethods,
 } from '@workspace/db'
+import { GetMyGivingHistoryResponse } from '@workspace/api-zod'
 import { ok, fail } from '../../lib/response'
 import { getSession } from '../../lib/auth'
 import { writeAuditLog } from '../../lib/audit'
@@ -35,6 +36,60 @@ const eventContributionDecisionSchema = z.object({
 })
 
 export function registerClaimRoutes(app: Hono) {
+  app.get('/v1/me/giving', async (c) => {
+    const session = await getSession(c, 'web')
+    if (!session) return fail(c, 'UNAUTHORIZED', 'Sign in to view your giving history.', 401)
+
+    const [eventContributionsForDonor, ramadanClaimsForDonor] = await Promise.all([
+      db
+        .select({
+          id: eventContributions.id,
+          eventTitle: events.title,
+          masjidName: masjids.name,
+          amountMinor: eventContributions.amountMinor,
+          currency: eventContributions.currency,
+          status: eventContributions.status,
+          createdAt: eventContributions.createdAt,
+        })
+        .from(eventContributions)
+        .innerJoin(events, eq(eventContributions.eventId, events.id))
+        .innerJoin(masjids, eq(events.masjidId, masjids.id))
+        .where(eq(eventContributions.userId, session.userId))
+        .orderBy(desc(eventContributions.createdAt))
+        .limit(100),
+      db
+        .select({
+          id: claims.id,
+          programTitle: fundPrograms.title,
+          eventTitle: events.title,
+          masjidName: masjids.name,
+          dayNumber: fundDays.dayNumber,
+          dayDate: fundDays.date,
+          kind: claims.kind,
+          quantity: claims.quantity,
+          amountMinor: claims.amountMinor,
+          currency: claims.currency,
+          status: claims.status,
+          createdAt: claims.createdAt,
+        })
+        .from(claims)
+        .innerJoin(fundDays, eq(claims.fundDayId, fundDays.id))
+        .innerJoin(fundPrograms, eq(fundDays.programId, fundPrograms.id))
+        .innerJoin(events, eq(fundPrograms.eventId, events.id))
+        .innerJoin(masjids, eq(fundPrograms.masjidId, masjids.id))
+        .where(eq(claims.userId, session.userId))
+        .orderBy(desc(claims.createdAt))
+        .limit(100),
+    ])
+
+    const history = {
+      eventContributions: eventContributionsForDonor,
+      ramadanClaims: ramadanClaimsForDonor,
+    }
+    GetMyGivingHistoryResponse.parse({ ok: true, data: history })
+    return ok(c, history)
+  })
+
   // Atomic claim creation: locks fund_day row in a transaction so claims NEVER overbook
   app.post('/v1/claims', async (c) => {
     const body = await c.req.json().catch(() => null)

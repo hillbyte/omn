@@ -157,6 +157,10 @@
           <p>
             Your transfer reference has been sent to the masjid. This amount will appear as raised only after an authorized masjid volunteer confirms receipt.
           </p>
+          <p class="muted giving-history-note">
+            Signed-in contributions are tracked in <a href="/giving">My Giving</a>. Guest contributions remain available but are not attached to an account.
+          </p>
+          <a class="btn btn-sm" href="/giving" data-testid="giving-history-link">View My Giving</a>
           <button type="button" class="btn btn-primary" onclick={onClose}>Done</button>
         </div>
       {:else if paymentsPaused || paymentMethods.length === 0}
@@ -172,6 +176,9 @@
         <form class="giving-form" onsubmit={submitContribution}>
           <p class="payment-note">
             Send your contribution using one of the masjid’s approved payment methods below. Then enter the transfer reference so the masjid can confirm receipt.
+          </p>
+          <p class="giving-history-note" data-testid="giving-history-hint">
+            Contributions submitted while signed in appear in <a href="/giving">My Giving</a>. Guest giving still works, but it is not linked to an account.
           </p>
 
           <div class="field">
@@ -271,7 +278,9 @@
   .event-title { margin-top: var(--space-2xs); font-size: var(--text-xs); }
   .sheet-body { padding: var(--space-lg); }
   .giving-form { display: flex; flex-direction: column; gap: var(--space-md); }
-  .payment-note, .legal-note { font-size: var(--text-xs); }
+  .payment-note, .legal-note, .giving-history-note { font-size: var(--text-xs); }
+  .giving-history-note { line-height:1.5; }
+  .giving-history-note a { color:var(--color-forest); font-weight:700; text-underline-offset:2px; }
   .legal-note { margin-top: calc(var(--space-sm) * -1); }
   .field-hint { font-size: var(--text-2xs); }
   .payment-card, .success-panel {

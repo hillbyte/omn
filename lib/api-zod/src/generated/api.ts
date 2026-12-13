@@ -134,6 +134,56 @@ export const ConfirmAccountPasswordResetResponse = zod.unknown()
 
 
 /**
+ * Returns only records owned by the current web account and excludes payment references.
+ * @summary Get the signed-in donor's private giving history
+ */
+export const getMyGivingHistoryResponseDataEventContributionsItemAmountMinorMin = 0;
+
+export const getMyGivingHistoryResponseDataEventContributionsItemCurrencyMin = 3;
+export const getMyGivingHistoryResponseDataEventContributionsItemCurrencyMax = 3;
+
+export const getMyGivingHistoryResponseDataRamadanClaimsItemDayNumberMin = 1;
+
+export const getMyGivingHistoryResponseDataRamadanClaimsItemQuantityMin = 0;
+
+export const getMyGivingHistoryResponseDataRamadanClaimsItemAmountMinorMin = 0;
+
+export const getMyGivingHistoryResponseDataRamadanClaimsItemCurrencyMin = 3;
+export const getMyGivingHistoryResponseDataRamadanClaimsItemCurrencyMax = 3;
+
+
+
+export const GetMyGivingHistoryResponse = zod.object({
+  "ok": zod.literal(true),
+  "data": zod.object({
+  "eventContributions": zod.array(zod.object({
+  "id": zod.uuid(),
+  "eventTitle": zod.string(),
+  "masjidName": zod.string(),
+  "amountMinor": zod.int().min(getMyGivingHistoryResponseDataEventContributionsItemAmountMinorMin),
+  "currency": zod.string().min(getMyGivingHistoryResponseDataEventContributionsItemCurrencyMin).max(getMyGivingHistoryResponseDataEventContributionsItemCurrencyMax),
+  "status": zod.enum(['pending', 'confirmed', 'rejected']),
+  "createdAt": zod.coerce.date()
+})),
+  "ramadanClaims": zod.array(zod.object({
+  "id": zod.uuid(),
+  "programTitle": zod.string(),
+  "eventTitle": zod.string(),
+  "masjidName": zod.string(),
+  "dayNumber": zod.int().min(getMyGivingHistoryResponseDataRamadanClaimsItemDayNumberMin),
+  "dayDate": zod.coerce.date(),
+  "kind": zod.enum(['money', 'meals', 'water', 'volunteer']),
+  "quantity": zod.int().min(getMyGivingHistoryResponseDataRamadanClaimsItemQuantityMin),
+  "amountMinor": zod.int().min(getMyGivingHistoryResponseDataRamadanClaimsItemAmountMinorMin),
+  "currency": zod.string().min(getMyGivingHistoryResponseDataRamadanClaimsItemCurrencyMin).max(getMyGivingHistoryResponseDataRamadanClaimsItemCurrencyMax),
+  "status": zod.enum(['pledged', 'paid', 'confirmed', 'rejected', 'cancelled', 'expired']),
+  "createdAt": zod.coerce.date()
+}))
+})
+})
+
+
+/**
  * Called after the visitor chooses Near me. Coordinates are used for this lookup only and are not saved to a profile.
  * @summary Identify a visitor country and list its masjid cities
  */

@@ -134,6 +134,21 @@ paths:
           description: Password reset and active sessions revoked
         "400":
           description: Token or password is invalid
+  /v1/me/giving:
+    get:
+      operationId: getMyGivingHistory
+      tags: [auth]
+      summary: Get the signed-in donor's private giving history
+      description: Returns only records owned by the current web account and excludes payment references.
+      responses:
+        "200":
+          description: The donor's event contributions and Ramadan claims
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyGivingHistoryEnvelope"
+        "401":
+          description: Sign-in required
   /v1/masjids/nearby-cities:
     post:
       operationId: lookupNearbyMasjidCities
@@ -635,6 +650,101 @@ components:
             emailSent:
               type: boolean
           required: [user, emailSent]
+      required: [ok, data]
+    MyGivingEventContribution:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        eventTitle:
+          type: string
+        masjidName:
+          type: string
+        amountMinor:
+          type: integer
+          minimum: 0
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+        status:
+          type: string
+          enum: [pending, confirmed, rejected]
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, eventTitle, masjidName, amountMinor, currency, status, createdAt]
+    MyGivingRamadanClaim:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        programTitle:
+          type: string
+        eventTitle:
+          type: string
+        masjidName:
+          type: string
+        dayNumber:
+          type: integer
+          minimum: 1
+        dayDate:
+          type: string
+          format: date
+        kind:
+          type: string
+          enum: [money, meals, water, volunteer]
+        quantity:
+          type: integer
+          minimum: 0
+        amountMinor:
+          type: integer
+          minimum: 0
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+        status:
+          type: string
+          enum: [pledged, paid, confirmed, rejected, cancelled, expired]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - programTitle
+        - eventTitle
+        - masjidName
+        - dayNumber
+        - dayDate
+        - kind
+        - quantity
+        - amountMinor
+        - currency
+        - status
+        - createdAt
+    MyGivingHistory:
+      type: object
+      properties:
+        eventContributions:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyGivingEventContribution"
+        ramadanClaims:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyGivingRamadanClaim"
+      required: [eventContributions, ramadanClaims]
+    MyGivingHistoryEnvelope:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          const: true
+        data:
+          $ref: "#/components/schemas/MyGivingHistory"
       required: [ok, data]
     NearbyMasjidLocationInput:
       type: object

@@ -35,6 +35,17 @@ export const openApiSpec = {
     '/v1/auth/me': {
       get: { summary: 'Current session user', tags: ['auth'], responses: { '200': { description: 'Session info' } } },
     },
+    '/v1/me/giving': {
+      get: {
+        summary: 'List the signed-in donor’s private giving history',
+        description: 'Returns only the current account’s event contributions and Ramadan claims; payment references are excluded.',
+        tags: ['giving'],
+        responses: {
+          '200': { description: 'Private event contribution and Ramadan claim history' },
+          '401': { description: 'Sign-in required' },
+        },
+      },
+    },
     '/v1/masjids/{id}/invitations': {
       get: { summary: 'List pending manager invitations for an owned masjid', tags: ['masjids'], responses: { '200': { description: 'Pending invitations' } } },
       post: { summary: 'Invite a registered account to manage a masjid', tags: ['masjids'], responses: { '201': { description: 'Invitation created' } } },

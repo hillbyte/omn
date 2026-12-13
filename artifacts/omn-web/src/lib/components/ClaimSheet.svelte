@@ -176,6 +176,9 @@
         <Mascot variant="badge" size={26} />
         <span>Renew your intention. Give sincerely, for the sake of Allah alone.</span>
       </div>
+      <p class="giving-history-note" data-testid="giving-history-hint">
+        Giving submitted while signed in appears in <a href="/giving">My Giving</a>. Guest giving remains available, but it is not linked to an account.
+      </p>
 
       <table class="omn-table" style="margin-bottom: 18px;">
         <tbody>
@@ -284,6 +287,10 @@
             </p>
           </div>
         </div>
+        <p class="giving-history-note" style="margin-bottom: 12px;">
+          Signed-in giving is tracked in <a href="/giving">My Giving</a>. Guest contributions remain available but are not attached to an account.
+        </p>
+        <a class="btn btn-sm" href="/giving" style="margin-bottom: 16px;">View My Giving</a>
 
         {#if createdClaim.kind === 'money' && primaryPayment}
           <div class="panel" style="margin-bottom: 16px;">
@@ -374,6 +381,19 @@
     background: var(--color-accent-soft);
     font-size: var(--text-xs);
     margin-bottom: var(--space-md);
+  }
+
+  .giving-history-note {
+    margin: 0 0 var(--space-md);
+    color: var(--color-muted);
+    font-size: var(--text-xs);
+    line-height: 1.5;
+  }
+
+  .giving-history-note a {
+    color: var(--color-forest);
+    font-weight: 700;
+    text-underline-offset: 2px;
   }
 
   .claim-form {

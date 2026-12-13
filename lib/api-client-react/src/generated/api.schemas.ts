@@ -84,6 +84,84 @@ export interface RegistrationResultEnvelope {
   data: RegistrationResultEnvelopeData;
 }
 
+export type MyGivingEventContributionStatus = typeof MyGivingEventContributionStatus[keyof typeof MyGivingEventContributionStatus];
+
+
+export const MyGivingEventContributionStatus = {
+  pending: 'pending',
+  confirmed: 'confirmed',
+  rejected: 'rejected',
+} as const;
+
+export interface MyGivingEventContribution {
+  id: string;
+  eventTitle: string;
+  masjidName: string;
+  /** @minimum 0 */
+  amountMinor: number;
+  /**
+     * @minLength 3
+     * @maxLength 3
+     */
+  currency: string;
+  status: MyGivingEventContributionStatus;
+  createdAt: string;
+}
+
+export type MyGivingRamadanClaimKind = typeof MyGivingRamadanClaimKind[keyof typeof MyGivingRamadanClaimKind];
+
+
+export const MyGivingRamadanClaimKind = {
+  money: 'money',
+  meals: 'meals',
+  water: 'water',
+  volunteer: 'volunteer',
+} as const;
+
+export type MyGivingRamadanClaimStatus = typeof MyGivingRamadanClaimStatus[keyof typeof MyGivingRamadanClaimStatus];
+
+
+export const MyGivingRamadanClaimStatus = {
+  pledged: 'pledged',
+  paid: 'paid',
+  confirmed: 'confirmed',
+  rejected: 'rejected',
+  cancelled: 'cancelled',
+  expired: 'expired',
+} as const;
+
+export interface MyGivingRamadanClaim {
+  id: string;
+  programTitle: string;
+  eventTitle: string;
+  masjidName: string;
+  /** @minimum 1 */
+  dayNumber: number;
+  dayDate: string;
+  kind: MyGivingRamadanClaimKind;
+  /** @minimum 0 */
+  quantity: number;
+  /** @minimum 0 */
+  amountMinor: number;
+  /**
+     * @minLength 3
+     * @maxLength 3
+     */
+  currency: string;
+  status: MyGivingRamadanClaimStatus;
+  createdAt: string;
+}
+
+export interface MyGivingHistory {
+  eventContributions: MyGivingEventContribution[];
+  ramadanClaims: MyGivingRamadanClaim[];
+}
+
+export interface MyGivingHistoryEnvelope {
+  ok: true;
+  data: MyGivingHistory;
+}
+
 export interface NearbyMasjidLocationInput {
   /**
      * @minimum -90

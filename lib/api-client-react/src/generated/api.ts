@@ -36,6 +36,7 @@ import type {
   LoginAccountInput,
   MasjidProfileImageUpload,
   MasjidProfileUpdate,
+  MyGivingHistoryEnvelope,
   NearbyMasjidCitiesEnvelope,
   NearbyMasjidLocationInput,
   PasswordResetConfirmationInput,
@@ -646,6 +647,120 @@ export const useConfirmAccountPasswordReset = <TError = ErrorType<void>,
       > => {
       return useMutation(getConfirmAccountPasswordResetMutationOptions(options), queryClient);
     }
+
+export const getGetMyGivingHistoryUrl = () => {
+
+
+
+
+  return `/api/v1/me/giving`
+}
+
+/**
+ * Returns only records owned by the current web account and excludes payment references.
+ * @summary Get the signed-in donor's private giving history
+ */
+export const getMyGivingHistory = async ( options?: Parameters<typeof customFetch>[1]): Promise<MyGivingHistoryEnvelope> => {
+
+  return customFetch<MyGivingHistoryEnvelope>(getGetMyGivingHistoryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyGivingHistoryQueryKey = () => {
+    return [
+    `/api/v1/me/giving`
+    ] as const;
+    }
+
+
+export const getGetMyGivingHistoryQueryOptions = <TData = Awaited<ReturnType<typeof getMyGivingHistory>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyGivingHistory>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyGivingHistoryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyGivingHistory>>> = ({ signal }) => getMyGivingHistory({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyGivingHistory>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMyGivingHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof getMyGivingHistory>>>
+export type GetMyGivingHistoryQueryError = ErrorType<void>
+
+
+/**
+ * Returns only records owned by the current web account and excludes payment references.
+ * @summary Get the signed-in donor's private giving history
+ */
+export function useGetMyGivingHistory<TData = Awaited<ReturnType<typeof getMyGivingHistory>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyGivingHistory>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyGivingHistory>>,
+          TError,
+          Awaited<ReturnType<typeof getMyGivingHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Returns only records owned by the current web account and excludes payment references.
+ * @summary Get the signed-in donor's private giving history
+ */
+export function useGetMyGivingHistory<TData = Awaited<ReturnType<typeof getMyGivingHistory>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyGivingHistory>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyGivingHistory>>,
+          TError,
+          Awaited<ReturnType<typeof getMyGivingHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Returns only records owned by the current web account and excludes payment references.
+ * @summary Get the signed-in donor's private giving history
+ */
+export function useGetMyGivingHistory<TData = Awaited<ReturnType<typeof getMyGivingHistory>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyGivingHistory>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Returns only records owned by the current web account and excludes payment references.
+ * @summary Get the signed-in donor's private giving history
+ */
+export function useGetMyGivingHistory<TData = Awaited<ReturnType<typeof getMyGivingHistory>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyGivingHistory>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMyGivingHistoryQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getLookupNearbyMasjidCitiesUrl = () => {
 
