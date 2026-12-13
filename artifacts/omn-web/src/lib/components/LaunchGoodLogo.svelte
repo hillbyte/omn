@@ -5,6 +5,8 @@
     officialLink?: boolean
     tone?: 'default' | 'light'
   } = $props()
+
+  const visualWidth = $derived(Math.round(width * 1.12))
 </script>
 
 {#if officialLink}
@@ -12,8 +14,8 @@
     <img
       src="https://launchgood.s3.amazonaws.com/static/logos/launchgood-logo-primary.svg"
       alt="LaunchGood"
-      width={width}
-      style={`width:${width}px`}
+      width={visualWidth}
+      style={`width:${visualWidth}px`}
       class:compact
       class:reversed={tone === 'light'}
     />
@@ -22,8 +24,8 @@
   <img
     src="https://launchgood.s3.amazonaws.com/static/logos/launchgood-logo-primary.svg"
     alt="LaunchGood"
-    width={width}
-    style={`width:${width}px`}
+    width={visualWidth}
+    style={`width:${visualWidth}px`}
     class:compact
     class:reversed={tone === 'light'}
   />
@@ -43,13 +45,13 @@
     display: inline-block;
     height: auto;
     max-width: 100%;
-    max-height: 28px;
+    max-height: 32px;
     vertical-align: middle;
     object-fit: contain;
   }
 
   img.compact {
-    max-height: 19px;
+    max-height: 22px;
   }
 
   img.reversed {

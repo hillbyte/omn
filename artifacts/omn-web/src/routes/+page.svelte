@@ -477,7 +477,6 @@
   <div class="container">
     <div class="section-top" use:reveal>
       <div>
-        <span class="section-eyebrow">Direct &amp; curated giving</span>
         <h2>Fundraising &amp; community needs</h2>
         <p class="muted section-sub">
           OMN direct masjid needs and staff-curated
@@ -743,7 +742,6 @@
   <div class="container">
     <div class="section-top" use:reveal>
       <div>
-        <span class="section-eyebrow">Ramadan · Direct to masjid</span>
         <h2 id="ramadan-fundraisers-title">Ramadan iftar fundraisers</h2>
         <p class="muted section-sub">
           Dedicated iftar funds from masjids. Only active Ramadan fundraiser posts appear here.
@@ -917,7 +915,6 @@
   <div class="container">
     <div class="section-top" use:reveal>
       <div>
-        <span class="section-eyebrow">Verified masjid directory</span>
         <h2>{nearbyMode === 'device' ? 'Masjids near you' : 'Find a masjid'}</h2>
         <p class="muted section-sub">
           {nearbyMode === 'device'
@@ -945,7 +942,6 @@
       <div class="city-suggestions" use:reveal={{ delay: 60 }}>
         <div class="city-suggestions-heading">
           <div>
-            <span class="section-eyebrow">Cities in {detectedCountry}</span>
             <p class="muted">Popular in OMN’s directory. Choose one to narrow the results.</p>
           </div>
           <span class="city-suggestion-count">{countryCities.length} cities</span>
@@ -979,7 +975,6 @@
     <section class="directory-map-card" aria-labelledby="directory-map-title">
       <div class="directory-map-heading">
         <div>
-          <span class="section-eyebrow">Explore the directory</span>
           <h3 id="directory-map-title">Masjids on the map</h3>
           <p class="muted">Open a pin to view a masjid profile. Search or use Near me to update the map.</p>
         </div>
@@ -1433,19 +1428,6 @@
   /* =========================================================================
    * SECTION HEADERS & FILTER CHIPS
    * ========================================================================= */
-  .section-eyebrow {
-    display: inline-flex;
-    align-items: center;
-    padding: 4px 12px;
-    border-radius: var(--radius-pill);
-    background: var(--color-lime-soft);
-    border: 1px solid var(--color-lime-line);
-    color: var(--color-forest);
-    font-size: var(--text-xs);
-    font-weight: 700;
-    margin-bottom: 10px;
-  }
-
   .section-top {
     display: flex;
     align-items: flex-end;
