@@ -423,14 +423,13 @@
 
   <div class="container hero-stage">
     <div class="hero-copy-center">
-      <p class="hero-faith-line">
-        <span>Give for the sake of</span>
-        <strong>Allah</strong>
-      </p>
-
       <h1>
         Support local and global masjids and
         <em class="hero-serif-lime">trusted campaigns.</em>
+        <span class="hero-purpose">
+          <span class="hero-purpose-prefix">For the sake of</span>
+          <span class="hero-allah">Allah.</span>
+        </span>
       </h1>
 
       <p class="hero-lead">
@@ -1313,27 +1312,26 @@
     max-width: 54ch;
   }
 
-  .hero-faith-line {
-    display: flex;
-    align-items: baseline;
-    justify-content: center;
-    gap: 0.32em;
-    margin-bottom: 18px;
-    line-height: 1.1;
+  .hero-purpose {
+    display: block;
+    margin-top: 0.12em;
+    color: inherit;
+    font-style: normal;
   }
 
-  .hero-faith-line span {
-    color: var(--color-forest-2);
-    font-size: clamp(1rem, 1.6vw, 1.2rem);
-    font-weight: 600;
+  .hero-purpose-prefix {
+    display: inline-block;
+    white-space: nowrap;
   }
 
-  .hero-faith-line strong {
-    color: var(--color-amber);
-    font-family: var(--font-serif-accent);
-    font-size: clamp(1.9rem, 3.2vw, 2.6rem);
-    font-weight: 400;
-    letter-spacing: -0.025em;
+  .hero-allah {
+    display: inline-block;
+    color: inherit;
+    font-size: 1.28em;
+    font-weight: 800;
+    letter-spacing: -0.055em;
+    line-height: 0.92;
+    vertical-align: -0.04em;
   }
 
   .hero-actions {
