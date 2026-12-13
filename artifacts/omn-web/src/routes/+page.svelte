@@ -1302,6 +1302,7 @@
     text-decoration-color: var(--color-lime-line);
     text-decoration-thickness: 3px;
     text-underline-offset: 8px;
+    white-space: nowrap;
   }
 
   .hero-lead {
@@ -1326,7 +1327,7 @@
 
   .hero-allah {
     display: inline-block;
-    color: #526b22;
+    color: #748f3b;
     font-size: 1.28em;
     font-weight: 800;
     letter-spacing: -0.055em;
@@ -2435,6 +2436,12 @@
     .trust-sanctuary {
       border-radius: var(--radius-lg);
       padding: 24px 18px;
+    }
+  }
+
+  @media (max-width: 360px) {
+    .hero-copy-center h1 {
+      font-size: 2.15rem;
     }
   }
 </style>
