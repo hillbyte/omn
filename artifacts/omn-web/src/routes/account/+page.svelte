@@ -22,6 +22,7 @@
   let password = $state('')
   let showPassword = $state(false)
   let submitting = $state(false)
+  let signOutSubmitting = $state(false)
   let resendSubmitting = $state(false)
   let resendAvailable = $state(false)
   let checkingSession = $state(true)
@@ -109,6 +110,26 @@
     }
   }
 
+  async function signOut() {
+    signOutSubmitting = true
+    errorMessage = ''
+    statusMessage = ''
+
+    try {
+      await apiFetch('/v1/auth/logout?audience=web', { method: 'POST' })
+      signedInUser = null
+      email = ''
+      password = ''
+      mode = 'login'
+      statusMessage = 'You have signed out.'
+      window.dispatchEvent(new Event('omn:auth-changed'))
+    } catch (error) {
+      errorMessage = error instanceof Error ? error.message : 'We could not sign you out.'
+    } finally {
+      signOutSubmitting = false
+    }
+  }
+
   function fillDemoDonor() {
     if (!demoShortcuts) return
     mode = 'login'
@@ -150,10 +171,22 @@
       <p class="eyebrow">COMMUNITY ACCOUNT</p>
       <h1 id="account-title">You’re signed in</h1>
       <p class="lede">Signed in as <strong>{signedInUser.name}</strong> · {signedInUser.email}</p>
+      {#if errorMessage}
+        <p class="notice notice-error" role="alert" data-testid="community-auth-error">{errorMessage}</p>
+      {/if}
       <div class="member-actions">
         <a class="primary" href="/giving">Open My Giving</a>
         <a class="secondary" href="/following">Manage followed masjids</a>
         <a class="text-link" href="/dashboard">Open volunteer workspace</a>
+        <button
+          class="secondary sign-out-button"
+          type="button"
+          onclick={signOut}
+          disabled={signOutSubmitting}
+          data-testid="community-sign-out"
+        >
+          {signOutSubmitting ? 'Signing out…' : 'Sign out'}
+        </button>
       </div>
     {:else}
       <p class="eyebrow">COMMUNITY ACCOUNT</p>

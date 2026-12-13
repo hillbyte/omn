@@ -83,15 +83,20 @@
         workspaceMenuElement?.querySelector('summary')?.focus()
       }
     }
+    const onAuthChanged = () => {
+      void refreshCommunitySession()
+    }
 
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     document.addEventListener('pointerdown', onDocumentPointerDown)
     document.addEventListener('keydown', onDocumentKeyDown)
+    window.addEventListener('omn:auth-changed', onAuthChanged)
     return () => {
       window.removeEventListener('scroll', onScroll)
       document.removeEventListener('pointerdown', onDocumentPointerDown)
       document.removeEventListener('keydown', onDocumentKeyDown)
+      window.removeEventListener('omn:auth-changed', onAuthChanged)
     }
   })
 </script>
