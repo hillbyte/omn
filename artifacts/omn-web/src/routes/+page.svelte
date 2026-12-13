@@ -424,8 +424,9 @@
   <div class="container hero-stage">
     <div class="hero-copy-center">
       <h1>
-        Support local and global masjids and
-        <em class="hero-serif-lime">trusted campaigns</em>
+        <span class="hero-heading-line">Support local and global</span>
+        {' '}
+        <span class="hero-heading-line">masjids and <em class="hero-serif-lime">trusted campaigns</em></span>
         <span class="hero-purpose">
           <span class="hero-purpose-prefix">for the sake of</span>
           <span class="hero-allah">Allah</span>
@@ -1289,6 +1290,10 @@
     line-height: 1.05;
     max-width: 19ch;
     letter-spacing: -0.035em;
+  }
+
+  .hero-heading-line {
+    display: inline;
   }
 
   .hero-serif-lime {
@@ -2442,6 +2447,21 @@
   @media (max-width: 360px) {
     .hero-copy-center h1 {
       font-size: 2.15rem;
+    }
+  }
+
+  @media (min-width: 900px) {
+    .hero-copy-center {
+      max-width: 1000px;
+    }
+
+    .hero-copy-center h1 {
+      max-width: none;
+      font-size: clamp(2.4rem, 3.2vw, 3.2rem);
+    }
+
+    .hero-heading-line {
+      display: block;
     }
   }
 </style>
