@@ -425,10 +425,10 @@
     <div class="hero-copy-center">
       <h1>
         Support local and global masjids and
-        <em class="hero-serif-lime">trusted campaigns.</em>
+        <em class="hero-serif-lime">trusted campaigns</em>
         <span class="hero-purpose">
-          <span class="hero-purpose-prefix">For the sake of</span>
-          <span class="hero-allah">Allah.</span>
+          <span class="hero-purpose-prefix">for the sake of</span>
+          <span class="hero-allah">Allah</span>
         </span>
       </h1>
 
@@ -1326,7 +1326,7 @@
 
   .hero-allah {
     display: inline-block;
-    color: inherit;
+    color: #526b22;
     font-size: 1.28em;
     font-weight: 800;
     letter-spacing: -0.055em;
