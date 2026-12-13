@@ -600,7 +600,7 @@
       <div class="panel empty-state">
         <Mascot variant="badge" size={44} />
         <h3>No masjid posts in this view</h3>
-        <p class="muted">Try another category or view all community posts.</p>
+        <p class="muted">Looking for a way to help? Explore masjids and current community needs.</p>
         {#if feedFilter !== 'all'}
           <button type="button" class="btn btn-primary btn-sm btn-pill" onclick={() => loadDiscovery('all')}>Show all</button>
         {/if}
@@ -903,7 +903,7 @@
       <div>
         <h2 id="ramadan-fundraisers-title">Ramadan iftar fundraisers</h2>
         <p class="muted section-sub">
-          Dedicated iftar funds from masjids. Only active Ramadan fundraiser posts appear here.
+          Support Ramadan at a masjid. Only active Ramadan fundraiser posts appear here.
         </p>
       </div>
     </div>

@@ -139,7 +139,7 @@
     <header class="sheet-header">
       <div>
         <p class="eyebrow">Direct to {masjidName}</p>
-        <h2 id="giving-title">Contribute to this need</h2>
+        <h2 id="giving-title">Support this need</h2>
         <p class="muted event-title">{eventTitle}</p>
       </div>
       <button type="button" class="btn btn-sm" onclick={onClose}>Close</button>
@@ -155,7 +155,7 @@
           <span class="badge badge-verified">Awaiting masjid confirmation</span>
           <h3>{formatMoney(submitted.amountMinor, submitted.currency)} reported</h3>
           <p>
-            Your transfer reference has been sent to the masjid. This amount will appear as raised only after an authorized masjid volunteer confirms receipt.
+            Your transfer reference has been sent to the masjid. May Allah accept your giving. This amount will appear as raised only after an authorized masjid volunteer confirms receipt.
           </p>
           <p class="muted giving-history-note">
             Signed-in contributions are tracked in <a href="/giving">My Giving</a>. Guest contributions remain available but are not attached to an account.

@@ -204,9 +204,9 @@
       <span class="state-mark" aria-hidden="true">OMN</span>
       <h2>Your giving history will appear here</h2>
       <p class="muted">
-        When you contribute while signed in, this page will show the masjid, campaign, amount, and latest status.
+        When you give while signed in, you can track your contributions to masjids, Ramadan needs, and events here.
       </p>
-      <a href="/discover" class="btn btn-primary" data-testid="giving-discover">Explore masjids and campaigns</a>
+      <a href="/discover" class="btn btn-primary" data-testid="giving-discover">Explore masjids and community needs</a>
     </section>
   {:else}
     <div class="history-toolbar">

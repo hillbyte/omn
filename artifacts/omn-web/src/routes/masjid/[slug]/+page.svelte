@@ -499,7 +499,7 @@
     <section class="section">
       <h2 style="margin-bottom: 12px;">Masjid needs &amp; events</h2>
       {#if data.events.length === 0}
-        <div class="profile-empty"><Mascot variant="badge" size={36} /><p class="muted">No active posts right now.</p></div>
+        <div class="profile-empty"><Mascot variant="badge" size={36} /><p class="muted">No current needs or events are posted. Check back to see how you can support this community.</p></div>
       {:else}
         <div class="profile-feed">
           {#each data.events as ev (ev.id)}
@@ -532,7 +532,7 @@
                     {/if}
                   </div>
                 {/if}
-                <a class="btn btn-sm" href="/events/{ev.id}">Open &amp; QR</a>
+                <a class="btn btn-sm" href="/events/{ev.id}">View event and support</a>
               </div>
             </article>
           {/each}

@@ -246,7 +246,7 @@
                   {:else if data.paymentMethods.length === 0}
                     No approved methods
                   {:else}
-                    {data.nightStrip ? 'Give to Ramadan fund' : 'Contribute directly'}
+                    {data.nightStrip ? 'Support Ramadan fund' : 'Support this need'}
                   {/if}
                 </button>
               </div>
@@ -323,9 +323,9 @@
 
           {#if data.nightStrip}
             <div style="margin-top: 24px;">
-              <h3 style="margin-bottom: 4px;">Choose a Ramadan night</h3>
+              <h3 style="margin-bottom: 4px;">Choose a night to give</h3>
               <p class="muted night-choice-note">
-                Select a night to support its remaining needs. Your contribution will be recorded for that night and await masjid confirmation.
+                Select a night to give toward its remaining needs. Your contribution will be recorded for that night and await masjid confirmation.
               </p>
               <NightStrip
                 view="calendar"
